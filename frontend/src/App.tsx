@@ -1,0 +1,43 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ProveedorSesion, useSesion } from './auth/AuthContext'
+import { Layout } from './components/Layout'
+import { Cargando } from './components/ui'
+import { Acceso } from './pages/Acceso'
+import { AnalisisDetalle } from './pages/AnalisisDetalle'
+import { AnalisisLista } from './pages/AnalisisLista'
+import { Movimientos } from './pages/Movimientos'
+import { Patrimonio } from './pages/Patrimonio'
+import { Periodos } from './pages/Periodos'
+import { Resumen } from './pages/Resumen'
+
+function Rutas() {
+  const { iniciando, usuario } = useSesion()
+  if (iniciando) return <Cargando texto="Iniciando…" />
+  // Sin sesión solo existe la pantalla de acceso. Si la sesión expira a mitad de uso, `usuario` pasa a null y se llega aquí.
+  if (!usuario) return <Acceso />
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Resumen />} />
+        <Route path="movimientos" element={<Movimientos />} />
+        <Route path="patrimonio" element={<Patrimonio />} />
+        <Route path="periodos" element={<Periodos />} />
+        <Route path="analisis" element={<AnalisisLista />} />
+        <Route path="analisis/:id" element={<AnalisisDetalle />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
+
+// HashRouter: las rutas viven tras el "#", así no hace falta que el servidor devuelva index.html para cada ruta
+// (supuesto de la versión inicial; ver docs/frontend.md).
+export function App() {
+  return (
+    <ProveedorSesion>
+      <HashRouter>
+        <Rutas />
+      </HashRouter>
+    </ProveedorSesion>
+  )
+}

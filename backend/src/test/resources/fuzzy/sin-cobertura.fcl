@@ -1,0 +1,65 @@
+(*
+  FCL de PRUEBA con cobertura deliberadamente incompleta: solo hay una regla por bloque, para una combinacion muy
+  concreta de entradas. Sirve para comprobar que el adaptador trata "ninguna regla se activo" como fallo tecnico
+  y no devuelve el valor por defecto (DEFAULT := 0) como si fuera un resultado. NO es el modelo de FinSana.
+*)
+
+FUNCTION_BLOCK finsana
+
+VAR_INPUT
+    tasa_ahorro      : REAL;
+    deuda_ingreso    : REAL;
+    meses_emergencia : REAL;
+END_VAR
+
+VAR_OUTPUT
+    salud_financiera  : REAL;
+    riesgo_financiero : REAL;
+END_VAR
+
+FUZZIFY tasa_ahorro
+    TERM baja  := (0, 1) (5, 1) (12, 0);
+    TERM alta  := (22, 0) (30, 1) (50, 1);
+END_FUZZIFY
+
+FUZZIFY deuda_ingreso
+    TERM baja  := (0, 1) (15, 1) (30, 0);
+    TERM alta  := (40, 0) (55, 1) (100, 1);
+END_FUZZIFY
+
+FUZZIFY meses_emergencia
+    TERM insuficiente := (0, 1) (1, 1) (3, 0);
+    TERM solido       := (5, 0) (7, 1) (12, 1);
+END_FUZZIFY
+
+DEFUZZIFY salud_financiera
+    TERM critica   := (0, 1) (10, 1) (25, 0);
+    TERM excelente := (80, 0) (90, 1) (100, 1);
+    METHOD : COG;
+    DEFAULT := 0;
+    RANGE := (0 .. 100);
+END_DEFUZZIFY
+
+DEFUZZIFY riesgo_financiero
+    TERM bajo  := (0, 1) (20, 1) (45, 0);
+    TERM alto  := (55, 0) (80, 1) (100, 1);
+    METHOD : COG;
+    DEFAULT := 0;
+    RANGE := (0 .. 100);
+END_DEFUZZIFY
+
+RULEBLOCK salud
+    AND  : MIN;
+    ACT  : MIN;
+    ACCU : MAX;
+    RULE 1 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN salud_financiera IS excelente;
+END_RULEBLOCK
+
+RULEBLOCK riesgo
+    AND  : MIN;
+    ACT  : MIN;
+    ACCU : MAX;
+    RULE 2 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+END_RULEBLOCK
+
+END_FUNCTION_BLOCK

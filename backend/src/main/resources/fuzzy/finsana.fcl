@@ -1,0 +1,141 @@
+(*
+  FinSana - Motor difuso (Mamdani, defuzzificacion COG).
+
+  Entradas : tasa_ahorro [0,50] %, deuda_ingreso [0,100] %, meses_emergencia [0,12] meses.
+  Salidas  : salud_financiera [0,100], riesgo_financiero [0,100].
+
+  Inferencia : AND = MIN, activacion = MIN, acumulacion = MAX  (Mamdani).
+  Defuzzificacion : COG (centro de gravedad).
+
+  Los valores fuera de rango se recortan en el adaptador ANTES de evaluar este archivo.
+  Los parametros de las funciones de pertenencia son supuestos de modelado (no calibrados con datos reales).
+
+  Reglas: tabla completa 3 x 3 x 3 para cada salida (27 + 27 = 54), lo que garantiza que ninguna
+  combinacion de entradas deje todas las reglas inactivas.
+
+  Salud: puntos = ahorro(baja 0, media 1, alta 2) + deuda(alta 0, media 1, baja 2)
+                  + emergencia(insuficiente 0, aceptable 1, solido 2)
+         0 -> critica | 1-2 -> baja | 3 -> media | 4-5 -> buena | 6 -> excelente
+  Riesgo: puntos = ahorro(baja 1, media 0, alta 0) + deuda(alta 2, media 1, baja 0)
+                   + emergencia(insuficiente 2, aceptable 1, solido 0)
+         <=1 -> bajo | 2-3 -> medio | >=4 -> alto
+*)
+
+FUNCTION_BLOCK finsana
+
+VAR_INPUT
+    tasa_ahorro      : REAL;
+    deuda_ingreso    : REAL;
+    meses_emergencia : REAL;
+END_VAR
+
+VAR_OUTPUT
+    salud_financiera  : REAL;
+    riesgo_financiero : REAL;
+END_VAR
+
+FUZZIFY tasa_ahorro
+    TERM baja  := (0, 1) (5, 1) (12, 0);
+    TERM media := (5, 0) (12, 1) (22, 1) (30, 0);
+    TERM alta  := (22, 0) (30, 1) (50, 1);
+END_FUZZIFY
+
+FUZZIFY deuda_ingreso
+    TERM baja  := (0, 1) (15, 1) (30, 0);
+    TERM media := (15, 0) (30, 1) (40, 1) (55, 0);
+    TERM alta  := (40, 0) (55, 1) (100, 1);
+END_FUZZIFY
+
+FUZZIFY meses_emergencia
+    TERM insuficiente := (0, 1) (1, 1) (3, 0);
+    TERM aceptable    := (1, 0) (3, 1) (5, 1) (7, 0);
+    TERM solido       := (5, 0) (7, 1) (12, 1);
+END_FUZZIFY
+
+DEFUZZIFY salud_financiera
+    TERM critica   := (0, 1) (10, 1) (25, 0);
+    TERM baja      := (10, 0) (25, 1) (40, 0);
+    TERM media     := (30, 0) (50, 1) (70, 0);
+    TERM buena     := (60, 0) (75, 1) (90, 0);
+    TERM excelente := (80, 0) (90, 1) (100, 1);
+    METHOD : COG;
+    DEFAULT := 0;
+    RANGE := (0 .. 100);
+END_DEFUZZIFY
+
+DEFUZZIFY riesgo_financiero
+    TERM bajo  := (0, 1) (20, 1) (45, 0);
+    TERM medio := (25, 0) (50, 1) (75, 0);
+    TERM alto  := (55, 0) (80, 1) (100, 1);
+    METHOD : COG;
+    DEFAULT := 0;
+    RANGE := (0 .. 100);
+END_DEFUZZIFY
+
+RULEBLOCK salud
+    AND  : MIN;
+    ACT  : MIN;
+    ACCU : MAX;
+    RULE  1 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN salud_financiera IS critica;
+    RULE  2 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN salud_financiera IS baja;
+    RULE  3 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN salud_financiera IS baja;
+    RULE  4 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN salud_financiera IS baja;
+    RULE  5 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN salud_financiera IS baja;
+    RULE  6 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS solido THEN salud_financiera IS media;
+    RULE  7 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN salud_financiera IS baja;
+    RULE  8 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN salud_financiera IS media;
+    RULE  9 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN salud_financiera IS buena;
+    RULE 10 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN salud_financiera IS baja;
+    RULE 11 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN salud_financiera IS baja;
+    RULE 12 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN salud_financiera IS media;
+    RULE 13 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN salud_financiera IS baja;
+    RULE 14 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN salud_financiera IS media;
+    RULE 15 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS solido THEN salud_financiera IS buena;
+    RULE 16 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN salud_financiera IS media;
+    RULE 17 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN salud_financiera IS buena;
+    RULE 18 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN salud_financiera IS buena;
+    RULE 19 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN salud_financiera IS baja;
+    RULE 20 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN salud_financiera IS media;
+    RULE 21 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN salud_financiera IS buena;
+    RULE 22 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN salud_financiera IS media;
+    RULE 23 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN salud_financiera IS buena;
+    RULE 24 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS solido THEN salud_financiera IS buena;
+    RULE 25 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN salud_financiera IS buena;
+    RULE 26 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN salud_financiera IS buena;
+    RULE 27 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN salud_financiera IS excelente;
+END_RULEBLOCK
+
+RULEBLOCK riesgo
+    AND  : MIN;
+    ACT  : MIN;
+    ACCU : MAX;
+    RULE 28 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN riesgo_financiero IS alto;
+    RULE 29 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN riesgo_financiero IS alto;
+    RULE 30 : IF tasa_ahorro IS baja AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN riesgo_financiero IS medio;
+    RULE 31 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN riesgo_financiero IS alto;
+    RULE 32 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 33 : IF tasa_ahorro IS baja AND deuda_ingreso IS media AND meses_emergencia IS solido THEN riesgo_financiero IS medio;
+    RULE 34 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN riesgo_financiero IS medio;
+    RULE 35 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 36 : IF tasa_ahorro IS baja AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+    RULE 37 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN riesgo_financiero IS alto;
+    RULE 38 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 39 : IF tasa_ahorro IS media AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN riesgo_financiero IS medio;
+    RULE 40 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN riesgo_financiero IS medio;
+    RULE 41 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 42 : IF tasa_ahorro IS media AND deuda_ingreso IS media AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+    RULE 43 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN riesgo_financiero IS medio;
+    RULE 44 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN riesgo_financiero IS bajo;
+    RULE 45 : IF tasa_ahorro IS media AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+    RULE 46 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS insuficiente THEN riesgo_financiero IS alto;
+    RULE 47 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 48 : IF tasa_ahorro IS alta AND deuda_ingreso IS alta AND meses_emergencia IS solido THEN riesgo_financiero IS medio;
+    RULE 49 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS insuficiente THEN riesgo_financiero IS medio;
+    RULE 50 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS aceptable THEN riesgo_financiero IS medio;
+    RULE 51 : IF tasa_ahorro IS alta AND deuda_ingreso IS media AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+    RULE 52 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS insuficiente THEN riesgo_financiero IS medio;
+    RULE 53 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS aceptable THEN riesgo_financiero IS bajo;
+    RULE 54 : IF tasa_ahorro IS alta AND deuda_ingreso IS baja AND meses_emergencia IS solido THEN riesgo_financiero IS bajo;
+END_RULEBLOCK
+
+END_FUNCTION_BLOCK

@@ -1,0 +1,17 @@
+# Perfil DEV: SOLO desarrollo local. Se activa de forma explícita:
+#   .\gradlew.bat bootRun --args="--spring.profiles.active=dev"
+# No concede identidad alguna: se inicia sesión como en cualquier entorno (ver docs/seguridad.md). Lo único que cambia:
+#   - el servidor escucha solo en 127.0.0.1 (DevProfileGuard impide arrancar si no);
+#   - la cookie de sesión y la CSRF no llevan Secure, porque en local se usa HTTP (un cliente HTTP no las enviaría);
+#   - el registro de usuarios está abierto.
+# Nunca se activa por defecto, no se usa desde el celular ni se publica.
+server:
+  address: 127.0.0.1
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+finsana:
+  seguridad:
+    registro-habilitado: true

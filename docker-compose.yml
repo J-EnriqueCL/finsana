@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: finsana-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${FINSANA_DB_NAME:-finsana}
+      POSTGRES_USER: ${FINSANA_DB_USER:-finsana}
+      POSTGRES_PASSWORD: ${FINSANA_DB_PASSWORD:-finsana_dev}
+    ports:
+      - "${FINSANA_DB_PORT:-5432}:5432"
+    volumes:
+      - finsana-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  finsana-pgdata:
