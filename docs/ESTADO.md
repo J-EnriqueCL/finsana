@@ -345,17 +345,101 @@ proyecto se modificó.
 7. **Entradas fuera del universo sin recortar** dan el mismo resultado que recortadas (la librería extiende el borde);
    el recorte del adaptador es redundante para el valor evaluado, pero se conserva y se registra.
 
-## 5d. Módulo 5: frontend (código escrito, SIN compilar ni probar por falta de Node; autorizado a avanzar sin pausas el 2026-11-04)
+## 5d. Módulo 5: frontend (compila y pasa sus 14 pruebas automatizadas; pruebas de navegador PENDIENTES)
 
-**Bloqueo 1 — Node.js y npm no están instalados** en esta máquina (`node`, `npm`, `npx`, `pnpm`, `yarn` no existen en el
-PATH ni en las rutas habituales; comprobado por Claude el 2026-11-04). Las reglas de la autorización prohíben instalar
-herramientas globales o modificar Windows, así que **no se instaló ni se descargó un runtime de Node**. Consecuencias:
-- No se puede ejecutar `npm install`, `vite build`, `tsc`, `vitest` ni abrir la aplicación.
-- El código del frontend se escribe **sin compilar ni probar**: puede tener errores de tipos o de ejecución que solo
-  aparecerán en el primer `npm run build`. **Nada del frontend está verificado** hasta que alguien lo ejecute.
-- Para desbloquear: instalar Node.js LTS (>= 20) y ejecutar los comandos de [frontend.md](frontend.md#comandos).
+### Validación con Node (Claude, 2026-11-04, Windows PowerShell 5.1)
 
-**Hecho (código escrito el 2026-11-04, SIN compilar ni probar; detalle en [frontend.md](frontend.md)):**
+Node.js v26.13.0 y npm 11.20.0 (instalados por el desarrollador). Mi terminal no los tenía en el PATH porque la sesión era
+anterior a la instalación; añadí `C:\Program Files\nodejs` al PATH **solo de mi proceso** (no se modificó Windows).
+`package.json` no declara `engines`; no existía `package-lock.json`, así que se usó `npm.cmd install` (139 paquetes, sin errores;
+creó `package-lock.json`, **pendiente de commit**).
+
+| Comprobación | Resultado |
+|---|---|
+| `npm.cmd run typecheck` (`tsc --noEmit`) | 1.ª ejecución: **2 errores** TS2322 en `Patrimonio.tsx` (líneas 138 y 145: `normalizarTasa` devuelve `null`, el DTO espera `undefined`). Corregido con `?? undefined`. 2.ª ejecución: **limpio** |
+| `npm.cmd test` (1.ª pasada, vitest 2.1.9; repetida abajo con vitest 4.1.12) | **14 de 14 pasan** (9 de `http.test.ts` + 5 de `formato.test.ts`); idéntico antes y después de la corrección |
+| `npm.cmd run build` (`tsc` + `vite build`, vite 5.4.21) | **OK**: 645 módulos; `index-*.js` 605 kB (176 kB gzip), CSS 7.6 kB. Aviso de vite: chunk > 500 kB (Recharts), no es error |
+
+Único cambio de código: `frontend/src/pages/Patrimonio.tsx` (una línea: `normalizarTasa(...) ?? undefined`). No se tocó backend,
+migraciones, FCL, fórmulas ni seguridad. Dependencias sin cambios.
+
+### Avisos de seguridad de npm: diagnóstico y corrección (Claude, 2026-11-04)
+
+**Diagnóstico (sin modificar nada).** La primera instalación (vite 5.4.21, vitest 2.1.9, react-router-dom 6.30.6) dio `npm audit` con
+8 avisos (2 críticos, 1 alto, 5 moderados). `npm audit --omit=dev` solo marcaba `react-router`/`react-router-dom` (2 moderados:
+GHSA-wrjc-x8rr-h8h6, redirección abierta con `\` en `Link`/`navigate`; GHSA-337j-9hxr-rhxg, `deserializeErrors()` en SSR). El resto
+eran herramientas de desarrollo: `vite` (8 avisos del servidor de desarrollo, incl. `launch-editor`), `esbuild` (`serve`), `vitest`
+(UI y mocks), `@vitest/mocker` y `tinypool` (contaminación de prototipo). Ninguno parecía explotable con nuestro uso (rutas fijas,
+`HashRouter` sin SSR, sin `vi.mock` ni UI de Vitest, `vite` solo en localhost), pero **no había corrección dentro de las líneas
+vite 5 / vitest 2 / react-router 6**, de modo que el cambio de versión mayor era la única vía.
+
+**Corrección aprobada por el desarrollador** (solo `frontend/package.json`; antes de instalar se verificó en el registro que las
+versiones existen y que `engines`/`peerDependencies` son compatibles con las dependencias reales, sin `--force` ni `--legacy-peer-deps`):
+
+| Paquete | Rango antes → después | Instalado |
+|---|---|---|
+| `vite` | `^5.4.11` → `^6.4.5` | 6.4.5 (con `esbuild` 0.25.12) |
+| `vitest` | `^2.1.8` → `^4.1.12` | 4.1.12 (con `@vitest/mocker` 4.1.12; ya no hay `tinypool` ni `vite-node`) |
+| `react-router-dom` | `^6.28.0` → `^7.18.5` | 7.18.5 (con `react-router` 7.18.5) |
+
+Sin cambios: `react` 18.3.1, `react-dom` 18.3.1, `recharts` 2.15.4, `typescript` 5.6.3, `@vitejs/plugin-react` 4.7.0, `@types/react` 18.3.31,
+`@types/react-dom` 18.3.7. No se añadieron dependencias directas.
+
+**Resultados tras el cambio (Node 26.13.0, npm 11.20.0):**
+
+| Comprobación | Resultado |
+|---|---|
+| `npm.cmd install` | OK (9 añadidos, 9 quitados, 19 cambiados); `found 0 vulnerabilities` |
+| `npm.cmd run typecheck` | Limpio, sin cambios de código |
+| `npm.cmd test` (vitest 4.1.12) | **14 de 14 pasan** (2 archivos), sin tocar las pruebas |
+| `npm.cmd run build` (vite 6.4.5) | OK: 470 módulos; `index-*.js` 633.6 kB (185.2 kB gzip). Mismo aviso de chunk > 500 kB |
+| `npm.cmd audit` | **0 vulnerabilidades** |
+| `npm.cmd audit --omit=dev` | **0 vulnerabilidades** |
+
+La migración no exigió ninguna corrección de código ni de configuración (`vite.config.ts` y las páginas no cambiaron). Un `0` en `npm audit`
+significa «sin avisos conocidos en la base de npm en este momento», no que el código sea seguro. Los archivos de `dist/` no se inspeccionaron.
+
+**Sigue pendiente:**
+- `recharts@2.15.4` está marcado como obsoleto (existe la v3); decisión del desarrollador: no actualizarlo por ahora.
+- `esbuild@0.25.12` tiene un script de instalación aún sin aprobar en la política `allowScripts` de npm 11 (aviso, no error; el build funciona).
+- `package-lock.json` y los cambios de `package.json` y `Patrimonio.tsx` están **sin commit**.
+- Con la nueva mayor de `react-router`, la navegación solo se ejercitó con typecheck y build: **no hay prueba de navegador**.
+
+### Verificación del entorno para el arranque local: BLOQUEADA (Claude, 2026-11-04, esta laptop)
+
+Comprobado en solo lectura; **no se arrancó ni se instaló nada, no se creó ningún usuario ni dato**.
+
+| Elemento | Resultado |
+|---|---|
+| Java | `java version "25.0.2" 2026-01-20 LTS` (Oracle, HotSpot); coincide con el JDK 25 del proyecto. `JAVA_HOME` sin definir (no hace falta) |
+| Gradle (wrapper de `backend`) | `gradlew.bat --version`: Gradle 9.8.2, Kotlin 2.4.10 (de Gradle), JVM lanzadora 25.0.2. Funciona; **no se compiló ni se probó el backend** |
+| Node / npm | v26.13.0 / 11.20.0; `frontend/node_modules` instalado |
+| Puertos 8080, 5173, 5432, 4173, 8081 | Todos **libres** (ningún proceso escuchando) |
+| Variables `FINSANA_*` / `SPRING_*` | Ninguna definida: aplicarían los valores por defecto de `application.yml` |
+| **Docker / Docker Compose** | **No instalado**: `docker` no está en el PATH ni existe `docker.exe`, ni las carpetas de Docker Desktop, Rancher Desktop o Podman; sin procesos ni servicio de Docker. Tampoco se puede consultar contenedores ni volúmenes |
+| PostgreSQL local alternativo | **No hay**: sin servicio, sin `psql`/`pg_ctl`, sin `C:\Program Files\PostgreSQL`, y el 5432 está libre |
+
+**Base de destino según la configuración** (sin credenciales): `docker-compose.yml` define el contenedor `finsana-postgres`
+(`postgres:16`, volumen nombrado `finsana-pgdata`, puerto `${FINSANA_DB_PORT:-5432}`); Spring apunta por defecto a
+`jdbc:postgresql://localhost:5432/finsana` (host local, base `finsana`). Es una base **local de desarrollo**, pero **en esta laptop no
+existe**: no hay contenedor, volumen ni servidor. Los datos y el esquema v6 descritos en este documento pertenecen a la otra PC y
+**no se copiaron con el código**. Por tanto no se pudo revisar versión de esquema ni migraciones pendientes; Flyway aplicaría V1–V6
+sobre una base vacía (sin datos que proteger), pero eso no se comprobó aquí.
+
+**Consecuencia:** no se arrancaron PostgreSQL, backend ni frontend (el backend no inicia sin base: Flyway y `ddl-auto: validate`).
+Para desbloquear hace falta una decisión del desarrollador: instalar Docker Desktop (el flujo documentado) u otra instalación de PostgreSQL 16.
+
+### Lo que NO está verificado
+- **Ninguna prueba de navegador**: no se arrancó el backend ni `npm run dev`/`preview`, no se creó ningún usuario. Pendiente: registro, login,
+  CSRF tras login/logout, movimientos, cierre/reapertura, saldos, análisis, gráficas, diseño responsive.
+- **PWA**: instalación, service worker, Cache Storage sin `/api/**`, Lighthouse.
+- No hay pruebas de componentes ni end-to-end; las 14 pruebas cubren solo el cliente HTTP/CSRF y utilidades.
+- Las 375 pruebas del backend no se volvieron a ejecutar (backend sin cambios).
+
+### Historial: código escrito antes de tener Node
+Hasta esta validación el código estaba escrito sin compilar (Node no instalado). La lista siguiente describe lo escrito.
+
+**Hecho (código escrito el 2026-11-04; ahora compila y pasa pruebas unitarias, ver arriba; sin probar en navegador; detalle en [frontend.md](frontend.md)):**
 - [x] 1. Proyecto React + TypeScript + Vite, cliente HTTP (`api/http.ts`, `servicios.ts`, `tipos.ts` con los DTO reales).
 - [x] 2. Registro (con login encadenado), login, sesión por cookie, renovación de CSRF (inicio, tras login y tras logout), logout.
 - [x] 3. Movimientos: alta, edición, borrado, filtros, paginación, totales del conjunto filtrado.

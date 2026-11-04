@@ -130,7 +130,7 @@ function FormularioDeuda({ deuda, tipos, alCerrar }: { deuda: Deuda | null; tipo
     const pagoMensual = normalizarImporte(cuota)
     if (!pagoMensual) return setAviso('La cuota mensual prevista debe ser un importe válido (hasta 2 decimales).')
     const tasaTexto = tasa.trim()
-    const tasaInteresAnual = tasaTexto ? normalizarTasa(tasaTexto) : undefined
+    const tasaInteresAnual = tasaTexto ? (normalizarTasa(tasaTexto) ?? undefined) : undefined
     if (tasaTexto && !tasaInteresAnual) return setAviso('La tasa anual admite hasta 4 enteros y 2 decimales.')
     setEnviando(true)
     try {
