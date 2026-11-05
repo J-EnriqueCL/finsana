@@ -5,3 +5,6 @@ referencia/vectores-dorados/** -text
 
 # Scripts de Gradle para shells POSIX: deben tener LF en cualquier sistema.
 gradlew eol=lf
+
+# Modelo difuso: su SHA-256 está fijada en las pruebas (HUELLA_FCL_V1), en el manifiesto de los vectores y en cada análisis.
+backend/src/main/resources/fuzzy/*.fcl -text
