@@ -49,6 +49,8 @@ object InformeTexto {
             .append("\"detectadas\":${informe.control.detectadas},\"detalle\":${lista(informe.control.detalle)}},\n")
         append("\"integridad\":").append(comparador(informe.integridad)).append(",\n")
         append("\"secciones\":[\n").append(informe.secciones.joinToString(",\n") { comparador(it) }).append("\n],\n")
+        append("\"puertoTransacciones\":{\"alcance\":${s(Informe.ALCANCE_PUERTO)},\"veredicto\":${s(informe.veredictoPuerto)},")
+            .append("\"resultado\":${comparador(informe.puerto)}},\n")
         append("\"observaciones\":[").append(
             informe.observaciones.joinToString(",") {
                 "{\"nombre\":${s(it.nombre)},\"descripcion\":${s(it.descripcion)},\"casos\":${it.casos},\"distintos\":${it.distintos},\"ejemplos\":${lista(it.ejemplos)}}"
@@ -70,9 +72,12 @@ object InformeTexto {
         appendLine("Integridad: ${informe.integridad.comprobaciones} comprobaciones, ${informe.integridad.fallos} fallos")
         appendLine()
         informe.secciones.forEach { appendLine("%-18s %9d comprobaciones  %6d fallos  %7d ms".format(it.seccion, it.comprobaciones, it.fallos, it.milisegundos)) }
-        appendLine("Total: ${informe.secciones.sumOf { it.comprobaciones }} comprobaciones, ${informe.secciones.sumOf { it.fallos }} fallos, ${informe.milisegundosTotales} ms")
+        appendLine("Total (vectores v1): ${informe.secciones.sumOf { it.comprobaciones }} comprobaciones, ${informe.secciones.sumOf { it.fallos }} fallos, ${informe.milisegundosTotales} ms")
+        appendLine()
+        appendLine("Puerto Transacciones (aparte de v1): ${informe.puerto.comprobaciones} comprobaciones, ${informe.puerto.fallos} fallos -> ${informe.veredictoPuerto}")
+        appendLine("  ${Informe.ALCANCE_PUERTO}.")
         informe.observaciones.forEach { appendLine(); appendLine("Observación ${it.nombre}: ${it.distintos} de ${it.casos} distintos (no es un fallo por sí misma)") }
-        val ejemplos = (listOf(informe.integridad) + informe.secciones).flatMap { c -> c.ejemplos.take(5).map { "[${c.seccion}] $it" } }
+        val ejemplos = (listOf(informe.integridad) + informe.secciones + informe.puerto).flatMap { c -> c.ejemplos.take(5).map { "[${c.seccion}] $it" } }
         if (ejemplos.isNotEmpty()) {
             appendLine()
             appendLine("Primeras discrepancias:")

@@ -101,9 +101,12 @@ class Informe(
     val integridad: Comparador,
     val control: ResultadoControl,
     val secciones: List<Comparador>,
+    /** Uso del puerto Transacciones: contado y juzgado APARTE de los vectores v1. */
+    val puerto: Comparador,
     val observaciones: List<Observacion>,
     val milisegundosTotales: Long,
 ) {
+    /** Veredicto de los vectores v1 (integridad, control negativo y comparaciones). No incluye [puerto]. */
     val veredicto: String
         get() = when {
             !control.correcto -> "CONTROL_NEGATIVO_FALLIDO"
@@ -111,6 +114,12 @@ class Informe(
             secciones.any { it.fallos > 0 } -> "DISCREPANCIAS"
             else -> "COINCIDE"
         }
+
+    val veredictoPuerto: String get() = if (puerto.fallos == 0L) "COINCIDE" else "DISCREPANCIAS"
+
+    companion object {
+        const val ALCANCE_PUERTO = "Uso del puerto Transacciones; no valida atomicidad ni persistencia"
+    }
 }
 
 /**
@@ -176,6 +185,7 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
         val control = controlNegativo(motor, conjuntosMotor.getValue("motor-casos.json").first().obj())
 
         val secciones = ArrayList<Comparador>()
+        val puerto = Comparador("uso-puerto-transacciones")
         secciones += medir(Comparador("membresia")) { compararMembresia(it, motor, membresia) }
         conjuntosMotor.forEach { (nombre, casos) ->
             secciones += medir(Comparador(nombre.removeSuffix(".json"))) { c ->
@@ -185,10 +195,10 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
         }
         secciones += medir(Comparador("puntajes")) { c -> etapa = "Puntajes y niveles"; puntajes.forEachIndexed { i, p -> compararPuntaje(c, p.obj(), "#$i", toStringArt); avanzar() } }
         secciones += medir(Comparador("indicadores")) { c -> etapa = "Indicadores"; indicadores.forEachIndexed { i, x -> compararIndicador(c, x.obj(), "#$i"); avanzar() } }
-        secciones += medir(Comparador("gasto-referencia")) { c -> etapa = "Gasto de referencia"; gasto.forEachIndexed { i, x -> compararGasto(c, x.obj(), "#$i"); avanzar() } }
+        secciones += medir(Comparador("gasto-referencia")) { c -> etapa = "Gasto de referencia"; gasto.forEachIndexed { i, x -> compararGasto(c, puerto, x.obj(), "#$i"); avanzar() } }
 
         progreso.informar(total, total, "Terminado")
-        return Informe(construccionTexto, integridad, control, secciones, listOf(toStringArt), (System.nanoTime() - inicio) / 1_000_000)
+        return Informe(construccionTexto, integridad, control, secciones, puerto, listOf(toStringArt), (System.nanoTime() - inicio) / 1_000_000)
     }
 
     private inline fun medir(c: Comparador, bloque: (Comparador) -> Unit): Comparador {
@@ -411,7 +421,10 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
 
     // ------------------------------------------------------------ gasto de referencia (GastoReferenciaService real)
 
-    private fun compararGasto(c: Comparador, caso: JObj, id: String) {
+    /** Registradora del puerto Transacciones: solo anota entradas. No valida atomicidad ni persistencia. */
+    private val transacciones = TransaccionesRegistradora()
+
+    private fun compararGasto(c: Comparador, puerto: Comparador, caso: JObj, id: String) {
         val mes = YearMonth.parse(caso["mesAnalizado"].str())
         val anteriores = caso["anteriores"].arr().map { it.obj() }
         val estados = anteriores.mapNotNull { a -> a["estado"].strONulo()?.let { YearMonth.parse(a["mes"].str()) to EstadoPeriodo.valueOf(it) } }.toMap()
@@ -432,7 +445,15 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
             gastoEsencialEstimado = caso["gastoEsencialEstimado"].strONulo()?.let { BigDecimal(it) },
             requiereReconfirmacion = false,
         )
-        val ref = GastoReferenciaService(MovimientosEnMemoria(totales), PeriodosEnMemoria(estados)).calcular(1L, mes, saldo)
+        transacciones.reiniciar()
+        val ref = GastoReferenciaService(MovimientosEnMemoria(totales), PeriodosEnMemoria(estados), transacciones).calcular(1L, mes, saldo)
+        // Una comprobación del puerto por caso (contada aparte de v1): una sola entrada de lectura, nueva y no anidada,
+        // con el nombre que ya usaba @Transactional. El literal es a propósito: detecta un cambio de nombre.
+        puerto.igual(
+            "$id entradas al puerto",
+            listOf("lectura:nueva:com.finsana.finanzas.domain.GastoReferenciaService.calcular"),
+            transacciones.entradas.map { it.toString() },
+        )
         val esperado = caso["resultado"].obj()
         when (ref) {
             is ReferenciaGasto.Disponible -> {

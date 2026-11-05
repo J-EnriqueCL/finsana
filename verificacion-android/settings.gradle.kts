@@ -17,3 +17,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "finsana-verificacion-android"
 include(":app")
+
+// Núcleo compartido (Kotlin puro, sin Spring), el MISMO que consume el backend: la dependencia
+// com.finsana:finsana-nucleo:0.1.0-SNAPSHOT se sustituye por el proyecto incluido. La app NO copia fuentes del dominio.
+includeBuild("../nucleo")

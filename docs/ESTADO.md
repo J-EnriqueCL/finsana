@@ -916,7 +916,7 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
   - El motor Kotlin de producción.
   - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
 
-## 17. Fase 4 (G4 `AnalisisService`, `IndicadorFinancieroService`, `GeneradorRecomendacionesPorReglas`): implementada y verificada (Claude, 2026-11-05, ejecución autónoma; commit pendiente de aprobación)
+## 17. Fase 4 (G4 `AnalisisService`, `IndicadorFinancieroService`, `GeneradorRecomendacionesPorReglas`): implementada y verificada (Claude, 2026-11-05, ejecución autónoma; commit `85b7e40`, publicado)
 
 Orden: se inspeccionaron las dependencias antes de mover nada. `AnalisisService` usa los otros dos (por constructor, y el generador por su puerto
 `GeneradorRecomendaciones`), así que se extrajeron primero **B** (indicadores), luego **C** (recomendaciones) y al final **A** (análisis), verificando
@@ -984,5 +984,77 @@ cada bloque antes de pasar al siguiente. Solo PostgreSQL desechable de Testconta
     estructura nueva.
 - **Pendiente:**
   - Verificación en un worktree aislado del commit, cuando se apruebe.
-  - Adaptar `verificacion-android` y el motor Kotlin de producción.
+  - Adaptar `verificacion-android` (hecho después: ver §18) y el motor Kotlin de producción.
   - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
+
+## 18. `verificacion-android` adaptada al núcleo actual (Claude, 2026-11-05; sin commit)
+
+Separado en tres planos: **compilación y análisis estático**, **ejecución en Android (un emulador)** y **persistencia (fuera de alcance, no
+validada)**. No se tocó el teléfono físico, el backend, el frontend, `nucleo/` (fuentes), los vectores v1, el FCL ni los permisos de Claude.
+
+- **Qué estaba desactualizado:** la tarea copiaba `backend/…/{finanzas,difuso,shared}/domain/*.kt`, que ya no tienen el dominio (solo queda
+  `UsuarioActual.kt`); `GastoReferenciaService` pedía un tercer parámetro (`Transacciones`); las anotaciones vacías de Spring sobraban; el README
+  hablaba de «19 archivos del backend». El APK `daadde19…` y su informe del teléfono **no validan** la estructura nueva.
+- **Decisiones aprobadas:** opción A (consumir `com.finsana:finsana-nucleo:0.1.0-SNAPSHOT` con `includeBuild("../nucleo")`, sin copiar el
+  dominio); `TransaccionesRegistradora`; 314 comprobaciones del puerto aparte de v1; v2, rejilla de recomendaciones y secuencias G2/G3/G4 fuera
+  de esta etapa.
+- **Cambios:** `settings.gradle.kts` (`includeBuild`), `app/build.gradle.kts` (dependencia, tarea sin dominio y con trazabilidad del núcleo,
+  `versionCode` 2, `versionName` `2-vectores-v1-nucleo`), `Verificador.kt` (constructor y sección del puerto), `InformeTexto.kt`, nuevo
+  `TransaccionesRegistradora.kt`, eliminadas `AnotacionesVacias.kt` y `Transactional.kt`, `README.md` y las referencias de `CLAUDE.md`. Sin
+  cambios en `applicationId`, manifest, `MainActivity`, wrapper ni otras dependencias; las comparaciones, casos y controles de v1 quedan intactos.
+- **`TransaccionesRegistradora`:** ejecuta el bloque y registra operación, modo y anidamiento; deja pasar las excepciones. **Uso del puerto
+  Transacciones; no valida atomicidad ni persistencia**: no simula confirmación, rollback, rollback-only, aislamiento ni bloqueos. Un adaptador
+  real para Android (p. ej. SQLite) es otra fase, con sus propias pruebas en dispositivo; SQLite no tiene bloqueo por fila, así que el protocolo
+  de bloqueo del backend no se traslada tal cual.
+
+### Compilación y análisis estático (no es ejecución)
+
+- **`assembleDebug`:** BUILD SUCCESSFUL. Primer intento fallido por un error de **mi script** (`java.util.zip.ZipFile` no se resolvía como
+  `java.…` dentro del DSL de Gradle, donde `java` es una extensión); se importó `ZipFile` y el segundo intento compiló. Sin cambiar versiones.
+- **Trazabilidad del núcleo:** referencia capturada **antes** de compilar la app, a partir del `nucleo/build/libs` del backend (construido con
+  Gradle 9.8.2 y JDK 25): JAR de 199 027 B, SHA-256 `51700b6ede520944c3287b74e07e01496a06e02f4dc3dada9eccbbbc6ffe2428`, 110 clases. Luego la
+  app **reconstruyó** el núcleo (`:nucleo:compileKotlin` y `:nucleo:jar` se ejecutaron, no estaban al día) con Gradle 9.3.0 y JBR 21. El JAR
+  resultante, que es el que registra `construccion.json` (`includeBuild ../nucleo`, ruta relativa `nucleo/build/libs/…`), tiene el **mismo
+  SHA-256** y las 110 clases con el mismo hash que la referencia. Los JAR son reproducibles (entradas con fecha 1980-02-01). Es identidad de este
+  JAR en esta PC con estas herramientas; no se generaliza a otras versiones de Gradle o JDK.
+- **APK nuevo** (`app/build/outputs/apk/debug/app-debug.apk`, fuera de Git): 1 791 220 B, SHA-256
+  `a8dc3e016e9c6c45c0cb6a096d44148f935e9902051d16a9b5b9b5f52ae7997d`; `versionCode` 2. El anterior (`daadde19ca32a84f5c5f6d7f408effc8b016dafb70e9399f1bbf01eec0a9885d`)
+  se conservó aparte. `aapt2`: **0 permisos**, minSdk 26, targetSdk 36, depurable, actividad `com.finsana.verificacion.MainActivity`.
+- **Contenido:** 8 `classes*.dex` con 1 327 clases: 60 de la app, 12 del motor de referencia y 148 del núcleo (las 110 del JAR, todas presentes, más
+  38 clases sintéticas de D8 `$$ExternalSyntheticLambda`). **0** clases de `org.springframework`, `jakarta` ni `org.hibernate`. Los 9 vectores v1 y el
+  FCL empaquetados son **byte a byte** los originales (FCL `d45f840a…`). `construccion.json` no contiene rutas locales. La tarea solo copia
+  `MotorDifusoReferencia.kt`; ninguna fuente del núcleo ni anotación de Spring queda en la app.
+- **`lintDebug`:** 0 errores y 8 avisos (Gradle 9.3.0 con 9.8.2 disponible, `allowBackup`, falta de icono y 5 de textos fijos en `MainActivity`);
+  **ninguno de compatibilidad de API**. Importante: lint solo analiza las fuentes de la app, **no el JAR del núcleo**.
+- **minSdk 26, análisis estático adicional del núcleo** (script temporal fuera del proyecto, `javap` + `api-versions.xml` de android-36.1): las **94**
+  referencias distintas a `java.*` de las 110 clases existen en la API 26 o antes (máximo requerido: 26, por `java.time`). No cubre la stdlib de
+  Kotlin (va empaquetada) ni sustituye a ejecutar en un dispositivo con API 26. **minSdk 26 sigue siendo provisional y no está validado por ejecución.**
+
+### Ejecución en Android: un emulador (NO el teléfono físico)
+
+- **Dispositivo:** AVD `Pixel_9` ya existente (no se cambió su configuración ni se descargó nada): `Google sdk_gphone16k_x86_64`, **Android 17, API 37**,
+  x86_64 (QEMU, WHPX), imagen Google APIs Play Store con páginas de 16 KB. Arrancado sin ventana y con `-no-snapshot-save`; instalado el APK solo en
+  `emulator-5554`. Tras la prueba se desinstaló la app del emulador y se cerró; el teléfono físico no estaba conectado.
+- **Resultado:** `VEREDICTO: COINCIDE`. Control negativo **6/6**; integridad **21/21**; vectores v1: **384 697** comprobaciones, **0 fallos**, con los
+  mismos recuentos por sección que el informe del teléfono (membresía 58 613, motor-casos 208, motor-frontera 243 560, motor-aleatorio 77 864,
+  puntajes 340, indicadores 2 873, gasto de referencia 1 239). `Double.toString` de Android igual al literal de JDK 25 en 32 426 de 32 426. Tiempo
+  total 112 285 ms (el teléfono tardó 182 942 ms).
+- **Puerto Transacciones (aparte de v1):** **314** comprobaciones, **0 fallos**, veredicto propio `COINCIDE`. Cada llamada a
+  `GastoReferenciaService.calcular` registró una sola entrada `lectura`, nueva y no anidada, con el nombre `…GastoReferenciaService.calcular`.
+  **Uso del puerto Transacciones; no valida atomicidad ni persistencia.** Esta sección no tiene control negativo propio.
+- **Informes** (nuevos, en `verificacion-android/informes/`, fuera de Git): `emulador-api37-nucleo-informe-verificacion.json` (24 716 B, SHA-256
+  `d8c52e819aa15f8886d709808450c0c92c61f92b433cf3b2eceed5f986200318`) y `….txt` (1 144 B, `653630b1e724a9b2d4a41c8cac9bb858d7289b026c541b01cd84a0346adfce32`),
+  con la misma huella en el emulador y en la PC. Los informes anteriores del teléfono, **sin cambios** (comparados por huella). Se leyeron solo esos
+  dos archivos de la app con `run-as`; no se leyeron registros generales.
+- **Alcance de la conclusión:** en **este emulador (API 37, x86_64)**, con **este APK**, el núcleo consumido como artefacto y el motor de referencia
+  reproducen exactamente los vectores v1. Es evidencia adicional; no sustituye a una ejecución en el teléfono con este APK (pendiente, con
+  aprobación aparte) y no valida otras versiones de Android desde minSdk 26, ni la rejilla de 499 849 puntos no guardada, ni la persistencia.
+
+### Pendiente y limitaciones
+
+- Instalar y ejecutar este APK en el teléfono (aprobación aparte; solo `--user 0`, sin tocar el segundo perfil ni ajustes).
+- Adaptador real de persistencia/transacciones para Android y sus pruebas; el motor Kotlin de producción; vectores v2, rejilla de
+  recomendaciones y secuencias G2/G3/G4 en Android (etapa 2 aparte).
+- El puerto se comprueba solo en `GastoReferenciaService.calcular`; los demás servicios del núcleo no se ejecutan en Android en esta etapa.
+- La app tarda unos 2 min por la lectura y análisis de los JSON; no se optimizó.
+- Avisos de lint sin tratar. El servidor de desarrollo (`127.0.0.1:8080`) no se reinició.

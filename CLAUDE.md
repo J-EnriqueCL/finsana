@@ -46,7 +46,8 @@ cd backend
   (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`, `ServiciosPeriodoMovimientoConfig`, `ServiciosAnalisisConfig`). Una llamada interna
   entre métodos públicos usa una función privada sin transacción (como la auto-invocación sin proxy). Ya no queda ningún servicio con `@Transactional`
   en el backend. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
-  núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` aún lee las rutas anteriores: pendiente de adaptar.
+  núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` (app aislada de verificación) consume el JAR del núcleo con `includeBuild("../nucleo")`, sin copiar el dominio
+  (`docs/ESTADO.md` §18); su `TransaccionesRegistradora` solo registra el uso del puerto: no valida atomicidad ni persistencia.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
 - `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)
 
