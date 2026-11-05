@@ -1,0 +1,7 @@
+# Archivos que deben conservarse byte a byte, sin conversión de fin de línea (core.autocrlf incluido).
+
+# Vectores dorados: el manifiesto fija la SHA-256 de cada archivo; la app de verificación la comprueba en Android.
+referencia/vectores-dorados/** -text
+
+# Scripts de Gradle para shells POSIX: deben tener LF en cualquier sistema.
+gradlew eol=lf
