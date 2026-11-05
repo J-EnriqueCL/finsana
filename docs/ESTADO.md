@@ -783,3 +783,40 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
 - **Pendiente de migración al núcleo:** G2 (`ResumenPeriodoService`, `GastoReferenciaService`), G3 (`PeriodoService`, `MovimientoService`), G4
   (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`. También siguen pendientes la adaptación de
   `verificacion-android` y el motor Kotlin de producción.
+
+## 15. Fase 2 (grupo G2: `ResumenPeriodoService` y `GastoReferenciaService`): implementada y verificada (Claude, 2026-11-04/05; commit pendiente de aprobación)
+
+- **Caracterización previa** (sobre el código con `@Transactional`): nueva `TransaccionesConsultaPeriodoCaracterizacionTest` (15 pruebas) con la
+  sonda `SondaConsultaPeriodo`, que envuelve `MovimientoRepositorio` y `PeriodoRepositorio` y reutiliza `SondaTransaccional.Observador`.
+  **15/15 aprobadas**, coherentes con lo deducido. Cubre:
+  - **G2-C1:** cada método solo abre su propia transacción de solo lectura: `read_only = on`, `read committed`, sin xid, termina en COMMITTED.
+    Operaciones: `resumen` = `totales` y `buscar`; `calcular` = `estados` y 3 × `totales`.
+  - **G2-P1 / G2-PR:** se unen a una transacción externa de escritura o de lectura, con el nombre y el modo de la externa, y no confirman por su
+    cuenta.
+  - **G2-A:** dentro de `AnalisisService.calcular` real, todo ocurre en una sola transacción física (`AnalisisService.calcular`, escritura).
+    Secuencia: `buscar`, 4 × `obtenerOCrearBloqueado`, y después las lecturas de G2 (1 `estados` y 4 `totales`), con los bloqueos ya tomados; una
+    sola confirmación.
+  - **G2-RC:** `RuntimeException` y `Error` → ROLLED_BACK; `IOException` → COMMITTED; misma instancia propagada; nombre `Clase.metodo`,
+    `readOnly`, aislamiento por defecto y sin timeout.
+  - **G2-P3:** un fallo en un método unido deja la transacción externa rollback-only (`UnexpectedRollbackException`).
+- **Cambios:**
+  - `git mv` de `ResumenPeriodoService.kt` y `GastoReferenciaService.kt` al núcleo (SHA-256 iguales al mover). Adaptación: sin Spring,
+    `transacciones: Transacciones` como último parámetro y el cuerpo completo en `transacciones.lectura("<Clase>.<método>")`.
+  - En `GastoReferenciaService` los `return` anticipados pasan a `return@lectura`, con el mismo resultado y el mismo orden de lecturas.
+    `MESES_HISTORIAL` sigue como `const` pública.
+  - Nuevo: `backend/…/finanzas/infrastructure/ServiciosConsultaPeriodoConfig.kt` (beans `resumenPeriodoService` y `gastoReferenciaService`, mismos
+    nombres y tipos).
+  - Pruebas, solo constructores (aprobado): `ResumenPeriodoServiceTest`, `GastoReferenciaServiceTest` y `ExportadorVectoresDoradosTest` (este
+    último con el `import` de `TransaccionesDirectas`).
+  - Sin cambios en `AnalisisService`, `PeriodoApi`, G3, G4, FCL, migraciones ni `application*.yml`. Ningún *smart cast* entre módulos.
+- **Verificación:**
+  - Caracterización G2 después: **15/15**, informe **idéntico línea a línea** a la referencia previa.
+  - Caracterización de patrimonio: **104/104**, las 104 filas idénticas a la referencia de la fase 1b.
+  - `clean build` con Testcontainers: **518 pruebas en 38 clases: 517 aprobadas, 1 omitida (el exportador), 0 fallidas, 0 errores**. Las 37 clases
+    de las 503 previas, idénticas; la única diferencia es la clase nueva (15).
+  - Exportador hacia una carpeta temporal: los 9 archivos con la misma SHA-256 que `v1`; `v1` intacto.
+  - Núcleo: 99 clases, todas versión 61, sin referencias a Spring, Jakarta ni Hibernate; sin clases ni fuentes duplicadas en el backend.
+- **Pendiente:**
+  - La verificación en un worktree aislado del commit final, después de que se apruebe el commit.
+  - G3 (`PeriodoService`, `MovimientoService`), G4 (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`.
+  - `verificacion-android`, que tampoco compilaría con el nuevo constructor de `GastoReferenciaService`, y el motor Kotlin de producción.

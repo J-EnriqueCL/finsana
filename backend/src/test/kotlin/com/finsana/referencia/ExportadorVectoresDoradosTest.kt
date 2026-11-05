@@ -22,6 +22,7 @@ import com.finsana.finanzas.domain.ReferenciaGasto
 import com.finsana.finanzas.domain.SaldoPeriodo
 import com.finsana.finanzas.domain.TipoMovimiento
 import com.finsana.finanzas.domain.TotalMovimientos
+import com.finsana.finanzas.domain.TransaccionesDirectas
 import com.finsana.finanzas.domain.VersionModelo
 import io.mockk.every
 import io.mockk.mockk
@@ -492,7 +493,7 @@ class ExportadorVectoresDoradosTest {
                 procedencia = ProcedenciaSaldos.DECLARADO_USUARIO, posicion = Fixtures.posicion(cuotas = cuotas),
                 gastoEsencialEstimado = estimado?.let { BigDecimal(it) }, requiereReconfirmacion = false,
             )
-            val resultado = when (val ref = GastoReferenciaService(movimientos, periodos).calcular(1L, octubre, saldo)) {
+            val resultado = when (val ref = GastoReferenciaService(movimientos, periodos, TransaccionesDirectas).calcular(1L, octubre, saldo)) {
                 is ReferenciaGasto.Disponible -> "{\"metodo\":${s(ref.metodo.name)},\"mesesUtilizados\":[${ref.mesesUtilizados.joinToString(",") { s(it.toString()) }}]," +
                     "\"gastoEsencialMensual\":${s(ref.gastoEsencialMensual.toPlainString())},\"cuotasPrevistas\":${s(ref.cuotasPrevistas.toPlainString())}," +
                     "\"gastoReferenciaMensual\":${s(ref.gastoReferenciaMensual.toPlainString())}}"

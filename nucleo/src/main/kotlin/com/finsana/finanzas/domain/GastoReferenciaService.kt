@@ -1,7 +1,6 @@
 package com.finsana.finanzas.domain
 
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import com.finsana.shared.domain.Transacciones
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.YearMonth
@@ -20,14 +19,13 @@ import java.time.YearMonth
  *
  * "Esencial" depende de [CategoriaMovimiento.esencial], una aproximación del MVP.
  */
-@Service
 class GastoReferenciaService(
     private val movimientos: MovimientoRepositorio,
     private val periodos: PeriodoRepositorio,
+    private val transacciones: Transacciones,
 ) {
 
-    @Transactional(readOnly = true)
-    fun calcular(usuarioId: Long, mes: YearMonth, saldo: SaldoPeriodo): ReferenciaGasto {
+    fun calcular(usuarioId: Long, mes: YearMonth, saldo: SaldoPeriodo): ReferenciaGasto = transacciones.lectura("$OPERACION.calcular") {
         val cuotas = saldo.posicion.cuotasPrevistas
         val anteriores = (MESES_HISTORIAL downTo 1).map { mes.minusMonths(it.toLong()) }
         val estados = periodos.estados(usuarioId, anteriores)
@@ -35,7 +33,7 @@ class GastoReferenciaService(
         if (anteriores.all { estados[it] == EstadoPeriodo.CERRADO }) {
             val suma = anteriores.fold(BigDecimal.ZERO) { acumulado, m -> acumulado + gastoEsencialDe(usuarioId, m) }
             val promedio = suma.divide(BigDecimal(MESES_HISTORIAL), 2, RoundingMode.HALF_UP)
-            return ReferenciaGasto.Disponible(
+            return@lectura ReferenciaGasto.Disponible(
                 metodo = MetodoGastoReferencia.PROMEDIO_TRES_MESES_CERRADOS,
                 mesesUtilizados = anteriores,
                 gastoEsencialMensual = promedio,
@@ -44,8 +42,8 @@ class GastoReferenciaService(
         }
 
         val estimado = saldo.gastoEsencialEstimado
-            ?: return ReferenciaGasto.NoDisponible(MotivoNoCalculo.SIN_REFERENCIA_DE_GASTO)
-        return ReferenciaGasto.Disponible(
+            ?: return@lectura ReferenciaGasto.NoDisponible(MotivoNoCalculo.SIN_REFERENCIA_DE_GASTO)
+        ReferenciaGasto.Disponible(
             metodo = MetodoGastoReferencia.ESTIMADO_USUARIO,
             mesesUtilizados = emptyList(),
             gastoEsencialMensual = estimado,
@@ -60,5 +58,8 @@ class GastoReferenciaService(
 
     companion object {
         const val MESES_HISTORIAL = 3
+
+        /** Prefijo de los nombres de transacción: el mismo que asignaba `@Transactional` (`clase.método`). */
+        private val OPERACION: String = GastoReferenciaService::class.java.name
     }
 }
