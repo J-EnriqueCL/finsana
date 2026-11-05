@@ -987,7 +987,7 @@ cada bloque antes de pasar al siguiente. Solo PostgreSQL desechable de Testconta
   - Adaptar `verificacion-android` (hecho después: ver §18) y el motor Kotlin de producción.
   - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
 
-## 18. `verificacion-android` adaptada al núcleo actual (Claude, 2026-11-05; sin commit)
+## 18. `verificacion-android` adaptada al núcleo actual (Claude, 2026-11-05; commit `82f1825`, local, no publicado)
 
 Separado en tres planos: **compilación y análisis estático**, **ejecución en Android (un emulador)** y **persistencia (fuera de alcance, no
 validada)**. No se tocó el teléfono físico, el backend, el frontend, `nucleo/` (fuentes), los vectores v1, el FCL ni los permisos de Claude.
@@ -1058,3 +1058,35 @@ validada)**. No se tocó el teléfono físico, el backend, el frontend, `nucleo/
 - El puerto se comprueba solo en `GastoReferenciaService.calcular`; los demás servicios del núcleo no se ejecutan en Android en esta etapa.
 - La app tarda unos 2 min por la lectura y análisis de los JSON; no se optimizó.
 - Avisos de lint sin tratar. El servidor de desarrollo (`127.0.0.1:8080`) no se reinició.
+
+### Verificación aislada del commit `82f1825` y reproducibilidad de las huellas de fuentes (Claude, 2026-11-05)
+
+- **Commit:** `82f1825893ebe8e7d0f2f6287a8480bd7268e70e` (resultado del `amend` de `7de4620`, que había quedado incompleto por un `git add` fallido que no
+  vigilé; nunca se publicó). Verificado en un worktree temporal fuera del repositorio, con `core.autocrlf=true` y un `local.properties` no versionado.
+- **Compilación y análisis estático (worktree):** `assembleDebug` correcto (reconstruyó el núcleo); `lintDebug` 0 errores y 7 avisos (ya no apareció
+  `AndroidGradlePluginVersion`, un aviso que depende de datos de versiones en caché; sin causa demostrada ni relación con el contenido). Consumo por
+  `includeBuild`; sin `org/springframework`; la única fuente copiada es `MotorDifusoReferencia.kt`. JAR resuelto `nucleo/build/libs/…`, SHA-256
+  `51700b6ede520944c3287b74e07e01496a06e02f4dc3dada9eccbbbc6ffe2428`, **idéntico** a la referencia del backend y con las 110 clases iguales. APK
+  `95b2be36f74c475b15a93db01147d0549227471debf586c40f94aaeda8d666c3` (1 791 228 B): 0 permisos, minSdk 26, targetSdk 36, `versionCode` 2; 1 327 clases en los
+  dex (110 del núcleo, ninguna de Spring/Jakarta/Hibernate); 9 de 9 vectores y el FCL (`d45f840a…`) iguales a los originales del commit.
+- **Ejecución en el emulador `Pixel_9` (Android 17, API 37, x86_64; no el teléfono):** `COINCIDE`; control negativo 6/6; integridad 21/21; vectores v1
+  384 697 comprobaciones, 0 fallos, con los mismos recuentos por sección que las ejecuciones anteriores; puerto Transacciones 314 comprobaciones, 0
+  fallos, aparte. Informes nuevos (fuera de Git, sin pisar los anteriores): `emulador-api37-commit82f1825-informe-verificacion.json`
+  (24 711 B, SHA-256 `fecdd0bd096e5b2521bc6fed78055eb07c60fd50efa481a8f6a5f620c41a76af`) y `.txt` (1 143 B, `7f517a0e68c015662ddd0f9ef8e323e86eed7dd293b50d900acf4c1dc288d198`).
+  Emulador cerrado, app desinstalada y worktree eliminado; 0 cambios en archivos versionados.
+- **Diferencia con el APK anterior (`a8dc3e01…`), explicada:** de las 30 entradas, solo `assets/construccion.json` cambió; dex, vectores, FCL, manifest y recursos
+  son idénticos. Cambiaron los SHA-256 de las **fuentes** `.kt` (las 19 de `nucleo/src/main` y `MotorDifusoReferencia.kt`), no los de las clases ni del JAR.
+  Causa: Git guarda esas fuentes con LF y, con `core.autocrlf=true`, un checkout las deja con CRLF; mi árbol principal las tenía con LF. Los bytes
+  ejecutables no cambian, pero la huella de las fuentes registrada dependía de cómo se extrajo el commit.
+- **Corrección de reproducibilidad (solo atributos de Git):** `.gitattributes` añade `nucleo/src/main/**/*.kt text eol=lf` y
+  `backend/src/test/kotlin/com/finsana/referencia/MotorDifusoReferencia.kt text eol=lf`. No cambia el cálculo de hashes (siguen siendo sobre los bytes
+  reales, sin normalizar en código), no renormaliza el repositorio y no toca producción, vectores ni FCL. Comprobado: los 20 blobs de `HEAD` ya
+  estaban en LF y `git hash-object --path` da el mismo blob para los 20 (la regla no cambia ninguno); en un checkout temporal con `core.autocrlf=true`,
+  **sin** la regla las 20 fuentes salen con CRLF y 0 coinciden con las huellas registradas, y **con** la regla las 20 salen con LF y las 20 coinciden.
+  No se reconstruyó el APK ni se volvió a ejecutar el emulador, porque solo cambian atributos y documentación y las fuentes conservan sus bytes; la regla
+  afecta a checkouts nuevos (una copia de trabajo que ya tenga CRLF lo conserva hasta que se vuelva a extraer).
+- **Los 9 JSON de `v1` incluyen el manifiesto**, según el código: la tarea copia todos los `*.json` de la carpeta (9, con `manifiesto.json`), y el manifiesto
+  enumera los **otros 8** (el recuento de «8 de 8» se refiere a ellos). La app compara cada uno de esos 8 con el manifiesto, y el propio
+  `manifiesto.json` con la huella que `construccion.json` registró al compilar; además exige que «archivos empaquetados = manifiesto + manifiesto.json».
+- **Pendiente real:** ejecutar este APK en el teléfono físico (aprobación aparte); minSdk 26 sin validar por ejecución; adaptador de persistencia y motor de
+  producción; v2/rejilla/secuencias en Android; los commits `82f1825` y el de este cierre no están publicados.

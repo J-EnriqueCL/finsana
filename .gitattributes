@@ -8,3 +8,8 @@ gradlew eol=lf
 
 # Modelo difuso: su SHA-256 está fijada en las pruebas (HUELLA_FCL_V1), en el manifiesto de los vectores y en cada análisis.
 backend/src/main/resources/fuzzy/*.fcl -text
+
+# Fuentes cuyo SHA-256 registra verificacion-android en construccion.json (el núcleo y el motor de referencia): con LF en cualquier
+# checkout (core.autocrlf=true incluido), para que la huella de las fuentes no dependa de cómo se extrajo el commit.
+nucleo/src/main/**/*.kt text eol=lf
+backend/src/test/kotlin/com/finsana/referencia/MotorDifusoReferencia.kt text eol=lf
