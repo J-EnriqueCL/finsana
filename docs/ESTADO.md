@@ -750,3 +750,36 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
   - Los fallos en el commit real contra PostgreSQL no se caracterizaron; solo con el gestor falso de `TransaccionesSpringTest`.
   - La concurrencia no se caracterizó para este grupo, que no usa bloqueos.
   - `verificacion-android` no está adaptado a las rutas nuevas y su APK (`daadde19…`) no valida esta estructura.
+
+## 14. Cierre definitivo de la fase 1b: commits, verificación aislada y fines de línea (Claude, 2026-11-04)
+
+- **Commits** en la rama `chore/frontend-validado-laptop`, sin push, merge, tag ni rebase:
+  1. `894dccb` `chore(infra)`: PostgreSQL de desarrollo solo en 127.0.0.1.
+  2. `d9abb37` `test(referencia)`: vectores dorados v1 y exportador.
+  3. `6757d36` `test(android)`: proyecto `verificacion-android` (18 archivos; sin `local.properties` ni artefactos).
+  4. `1789e54` `refactor(nucleo)`: fases 1a y 1b.
+  5. `e0ffbb9` `chore(repo)`: `.gitattributes` con `referencia/vectores-dorados/** -text` y `gradlew eol=lf`.
+  6. `c4dd571` `chore(repo)`: `.gitattributes` con `backend/src/main/resources/fuzzy/*.fcl -text`.
+- **Por qué `.gitattributes`:** el repositorio no tenía ese archivo y esta PC usa `core.autocrlf=true`. Lo guardado en Git estaba bien (LF; se
+  comprobó en el índice antes del commit 2). Pero un worktree del commit 4, con la configuración normal de esta PC, sacó los 9 JSON y
+  `finsana.fcl` con CRLF: ninguna huella coincidía con el manifiesto y el FCL daba `fbb6b1c7…` en vez de `d45f840a…`.
+- **Verificación aislada del commit `c4dd571`** (worktree temporal fuera del repositorio, configuración normal de esta PC, sin tocar nada dentro,
+  sin la base de uso):
+  - Los 9 JSON de `v1` coinciden con el manifiesto y no tienen CR. `finsana.fcl` = `d45f840a…`, sin CR. Los `gradlew` con LF.
+  - `clean build` con Testcontainers: **503 pruebas en 37 clases, 502 aprobadas, 1 omitida (el exportador), 0 fallidas, 0 errores**.
+  - **Idéntico por clase** al `clean build` de la fase 1b (0 diferencias en 37 clases).
+  - Worktree eliminado: `git worktree remove` dio de baja el registro, pero la carpeta no se borró por rutas largas de `build/`; se borró con
+    `rd` usando la ruta literal. Repositorio principal limpio.
+- **Limitación conocida:** el **commit 4 histórico** (`1789e54`), sacado por sí solo en una PC con `core.autocrlf=true`, sigue produciendo vectores
+  y FCL con CRLF (huellas distintas). La protección empieza en los commits 5 y 6. El historial no se reescribió.
+- **Flyway y fines de línea, comprobado; no hace falta regla:** se usa Flyway 11.7.2.
+  - En sus fuentes, `ChecksumCalculator.calculate` (el que usa `SqlMigrationResolver` para las migraciones SQL) lee el recurso con
+    `BufferedReader.readLine()`, que descarta el terminador de línea (`\n`, `\r\n` o `\r`). Solo calcula el CRC32 con los bytes UTF-8 del
+    contenido de cada línea y quita el BOM de la primera. Su Javadoc dice: «The checksum is encoding and line-ending independent».
+  - Se comprobó ejecutando ese `ChecksumCalculator` del JAR 11.7.2, con un programa temporal fuera del proyecto, sobre V1–V6 en versión LF,
+    CRLF y CR: **misma checksum en los tres casos** para las 6 migraciones.
+  - Por eso las migraciones no tienen regla en `.gitattributes`. Cualquier otro cambio de contenido (espacios, texto) sí cambia la checksum,
+    y la regla de no editar migraciones aplicadas sigue igual.
+- **Pendiente de migración al núcleo:** G2 (`ResumenPeriodoService`, `GastoReferenciaService`), G3 (`PeriodoService`, `MovimientoService`), G4
+  (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`. También siguen pendientes la adaptación de
+  `verificacion-android` y el motor Kotlin de producción.
