@@ -820,3 +820,97 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
   - La verificación en un worktree aislado del commit final, después de que se apruebe el commit.
   - G3 (`PeriodoService`, `MovimientoService`), G4 (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`.
   - `verificacion-android`, que tampoco compilaría con el nuevo constructor de `GastoReferenciaService`, y el motor Kotlin de producción.
+
+## 16. Fase 3 (grupo G3: `PeriodoService` y `MovimientoService`): implementada y verificada (Claude, 2026-11-05; commit pendiente de aprobación)
+
+- **Caracterización previa** (sobre el código con `@Transactional`), nueva `TransaccionesPeriodoMovimientoCaracterizacionTest`:
+  - Usa la sonda `SondaPeriodoMovimiento`, que envuelve `PeriodoRepositorio`, `SaldoPeriodoRepositorio`, `PosicionPatrimonialRepositorio`,
+    `MovimientoRepositorio` y `DeudaRepositorio`. Reutiliza `SondaTransaccional.Observador` y registra además:
+    - el mes de cada petición de bloqueo de cabecera;
+    - un gancho tras cada operación de puerto;
+    - las entradas de servicio en el gestor de transacciones. Para esto envuelve el `PlatformTransactionManager` con un delegado que solo anota.
+  - Los bloqueos se sondean desde otra conexión con `SELECT … FOR UPDATE NOWAIT` (`55P03` = bloqueada).
+  - **Primer intento: 121/122.** Falló G3-P2 en `reabrir` por una deducción mía equivocada (ver H7). Con la expectativa corregida y G3-K5
+    añadida, ambas cosas aprobadas por el desarrollador: **124/124**, guardado como referencia.
+- **Lo que fija (124 pruebas):**
+  - **G3-C1 (14):** cada método solo usa una transacción física propia, con nombre `Clase.metodo`, `readOnly` según lo declarado, `read committed`
+    y COMMITTED, y abre **una sola entrada** en el gestor. `PeriodoService.consultar` (4 lecturas) y `MovimientoService.consultar` no añaden entradas
+    anidadas.
+  - **G3-C2 (6):** un fallo tras la escritura real deja Hibernate sin pendientes y el SQL enviado sin confirmar, y revierte todo, también las
+    cabeceras creadas en la llamada.
+  - **G3-RC (42):** `RuntimeException`/`Error` revierten; `IOException` confirma. Se propaga la misma instancia, con el nombre, el `readOnly`, el
+    aislamiento por defecto y sin timeout.
+  - **G3-P1 (14) y G3-PR (8):** dentro de una transacción externa (de escritura, o de lectura para las 8 lecturas) se unen a ella y no
+    confirman por su cuenta.
+  - **G3-P2 (6):** dentro de una externa de solo lectura, las 6 escrituras fallan en PostgreSQL con `JpaSystemException`, se revierten y no
+    confirman nada:
+    - `cerrar`, `declararSaldos`, `crear`, `actualizar` y `eliminar` fallan en el `INSERT … ON CONFLICT` de `obtenerOCrearBloqueado`;
+    - `reabrir` falla en el `SELECT … FOR NO KEY UPDATE` de `buscarBloqueado`.
+  - **G3-P3 (14):** un fallo en un método unido deja la externa rollback-only (`UnexpectedRollbackException`).
+  - **G3-K1 (8), en su propia transacción**, para `cerrar`, `reabrir`, `declararSaldos`, `crear`, `eliminar` y `actualizar` en el mismo mes, de
+    octubre a septiembre y de septiembre a octubre:
+    - en la escritura están bloqueadas **exactamente** las cabeceras esperadas, sobre agosto–octubre;
+    - los meses se piden en orden ascendente, también de octubre a septiembre;
+    - se liberan al confirmar.
+  - **G3-K2 (8):** unida a una externa, el bloqueo sigue después de volver el método y se libera al confirmar la externa.
+  - **G3-K5 (2), modo efectivo:** con la cabecera retenida, por `obtenerOCrearBloqueado` y por `buscarBloqueado`:
+    - `FOR UPDATE`, `FOR NO KEY UPDATE` y `FOR SHARE` con `NOWAIT` son rechazados;
+    - `FOR KEY SHARE` pasa;
+    - tras confirmar, ninguno es rechazado.
+  - **G3-K4 (1), dos `actualizar` cruzados simultáneos** (septiembre→octubre y octubre→septiembre):
+    - T1 se detiene, con un `CountDownLatch`, tras bloquear septiembre;
+    - T2 queda esperando el bloqueo de septiembre, sin haber pedido octubre. Se detecta consultando `pg_stat_activity` con un plazo máximo,
+      sin pausas fijas;
+    - al liberar T1, las dos confirman, sin interbloqueo y con el estado final esperado.
+    - Se ejecutó 4 veces en total, todas aprobadas. Eso no prueba que nunca sea intermitente.
+  - **G3-A (1):** dentro de `AnalisisService.calcular`, `evaluarSuficiencia` se une a su transacción, dentro de una sola transacción física. Los
+    bloqueos se toman en orden: julio, agosto, septiembre y octubre.
+- **Cambios:**
+  - `git mv` de `PeriodoService.kt` y `MovimientoService.kt` al núcleo y adaptación:
+    - sin Spring, con `transacciones: Transacciones` como último parámetro;
+    - cada método público completo en `escritura`/`lectura`, con su nombre actual;
+    - los `return` finales pasan a ser la expresión final;
+    - `TAMANO_POR_DEFECTO`, `TAMANO_MAXIMO` y `FECHA_MINIMA` siguen públicos.
+  - **Llamadas internas (opción a, aprobada):** los cuerpos de `evaluarSuficiencia` y `listar` pasan a funciones privadas sin transacción
+    (`suficienciaDe`, `paginaDe`). `consultar` llama a la privada, como antes, cuando la auto-invocación no pasaba por el proxy. Los métodos
+    públicos conservan su envoltura y su nombre.
+  - Nuevo: `backend/…/finanzas/infrastructure/ServiciosPeriodoMovimientoConfig.kt` (beans `periodoService` y `movimientoService`, mismos nombres y
+    tipos).
+  - Pruebas, solo constructores (aprobado): `PeriodoServiceTest`, la función `servicio(...)` de `MovimientoServiceTest` y los dos de
+    `OperacionesPatrimonioTest`.
+  - Sin cambios en `PeriodoApi`, `MovimientoApi`, `AnalisisService`, `IntegracionBase`, FCL, migraciones ni `application*.yml`. Ningún *smart cast*
+    entre módulos.
+- **Verificación (ejecutada):**
+  - Caracterización G3 después: **124/124**, informe **idéntico byte a byte** (SHA-256) a la referencia previa. Por tanto: los mismos bloqueos, el
+    mismo orden, la misma duración, la misma participación y las mismas entradas en el gestor.
+  - Caracterizaciones de G2 (15) y de patrimonio (104): idénticas byte a byte a sus referencias, tomadas sobre el código previo a esta fase.
+  - `clean build` con Testcontainers: **642 pruebas en 39 clases: 641 aprobadas, 1 omitida (el exportador), 0 fallidas, 0 errores.** Las 38 clases
+    previas tienen exactamente los mismos resultados que en la §15, incluidas `CicloPeriodoIntegrationTest` (10) y
+    `AnalisisConcurrenciaIntegrationTest` (7). La única clase nueva es la caracterización G3 (124). Sus informes, también idénticos.
+  - Exportador hacia una carpeta temporal: los 9 archivos con la misma SHA-256 que `v1` y su manifiesto. FCL `d45f840a…`.
+  - Núcleo: 103 clases, todas versión 61; `jdeps` solo muestra `java.*` y `kotlin.*`, sin Spring, Jakarta ni Hibernate. Las 150 clases del
+    backend no duplican ninguna del núcleo.
+- **Hallazgos, documentados y NO corregidos:**
+  - **H2, comprobado en el código; sin prueba de concurrencia:** las lecturas de una misma transacción no comparten instantánea (READ
+    COMMITTED). Por ejemplo:
+    - `PeriodoService.consultar` hace 4 consultas;
+    - en `MovimientoService.consultar`, la página y los totales podrían no coincidir si otra transacción confirma entre medias.
+    - Su KDoc («ambas lecturas ocurren en la misma transacción») es cierto, pero no implica la misma instantánea.
+  - **H3, comprobado en el código:** algunas peticiones usan dos transacciones. `PeriodoController` llama a `cerrar` y luego a `consultar`, y a
+    `reabrir` y luego a `consultar`. Entre las dos, otra petición puede cambiar los datos que se devuelven.
+  - **H6, deducido; sin prueba:** `actualizar` y `eliminar` leen el movimiento antes de bloquear la cabecera de su mes, y `crear` y
+    `actualizar` comprueban la deuda antes de bloquear. Dos ediciones simultáneas del mismo movimiento podrían validar el mes de origen con un
+    dato ya cambiado por la otra.
+  - **H7, comprobado en G3-P2 y G3-K5:** la cabecera se bloquea con **`FOR NO KEY UPDATE`**, no con `FOR UPDATE`. Es lo que genera Hibernate
+    en PostgreSQL para `PESSIMISTIC_WRITE`.
+    - Choca con `FOR NO KEY UPDATE`, `FOR UPDATE` y `FOR SHARE`.
+    - No choca con `FOR KEY SHARE`, el modo que toman las comprobaciones de clave foránea. Por ejemplo, un INSERT en `saldo_periodo`
+      que apunte a la cabecera.
+    - Hoy toda escritura de G3 y G4 pasa antes por el bloqueo de la cabecera, así que se serializan entre sí. La garantía práctica depende de
+      esa disciplina, no del modo de bloqueo.
+- **Pendiente:**
+  - Verificación en un worktree aislado del commit, cuando se apruebe.
+  - G4 (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`.
+  - `verificacion-android`, sin adaptar.
+  - El motor Kotlin de producción.
+  - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.

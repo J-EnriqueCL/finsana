@@ -145,7 +145,7 @@ class OperacionesPatrimonioTest {
     @Test
     fun `la consulta resume todo el conjunto filtrado y no la pagina`() {
         val movimientos = mockk<MovimientoRepositorio>()
-        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026))
+        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
         val filtro = FiltroMovimientos(mes = java.time.YearMonth.of(2026, 11))
         every { movimientos.listar(usuario, filtro, 0, 2) } returns Pagina(emptyList(), total = 5, pagina = 0, tamano = 2)
         every { movimientos.totalesFiltrados(usuario, filtro) } returns listOf(
@@ -167,7 +167,7 @@ class OperacionesPatrimonioTest {
     @Test
     fun `una consulta sin resultados tiene resumen en cero`() {
         val movimientos = mockk<MovimientoRepositorio>()
-        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026))
+        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
         every { movimientos.listar(usuario, any(), 0, 20) } returns Pagina(emptyList(), 0, 0, 20)
         every { movimientos.totalesFiltrados(usuario, any()) } returns emptyList()
 

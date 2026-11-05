@@ -30,7 +30,7 @@ class MovimientoServiceTest {
     private val octubre = YearMonth.of(2026, 10)
     private val noviembre = YearMonth.of(2026, 11)
 
-    private fun servicio(reloj: Clock = reloj(MEDIODIA_3_NOV_2026)) = MovimientoService(movimientos, periodos, deudas, reloj)
+    private fun servicio(reloj: Clock = reloj(MEDIODIA_3_NOV_2026)) = MovimientoService(movimientos, periodos, deudas, reloj, TransaccionesDirectas)
 
     private fun gasto(fecha: LocalDate) =
         DatosMovimiento(TipoMovimiento.GASTO, bd("100.00"), fecha, categoria = CategoriaMovimiento.ALIMENTACION)

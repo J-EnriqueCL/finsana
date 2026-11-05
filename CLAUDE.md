@@ -39,12 +39,13 @@ cd backend
 - `nucleo/src/main/kotlin/com/finsana/...`: núcleo compartido (Kotlin puro, **sin Spring ni JPA**, bytecode Java 17,
   solo `kotlin-stdlib`), incluido desde el backend con `includeBuild("../nucleo")` (coordenada `com.finsana:finsana-nucleo`).
   Mismos paquetes que en el backend. Contiene `difuso/domain/{ModeloDifuso,MotorDifusoService}.kt`, `shared/domain/{Excepciones,Transacciones}.kt`
-  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio,ResumenPeriodoService,GastoReferenciaService}.kt`
-  (fases 1a, 1b y 2, `docs/ESTADO.md` §11–15).
+  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio,ResumenPeriodoService,GastoReferenciaService,PeriodoService,MovimientoService}.kt`
+  (fases 1a, 1b, 2 y 3, `docs/ESTADO.md` §11–16).
   Los servicios del núcleo no llevan anotaciones: declaran su límite con el puerto `Transacciones` (`escritura`/`lectura` + `"Clase.metodo"`). En
   el backend lo implementa `TransaccionesSpring`, que replica `@Transactional`, y los beans se declaran en `*Config`
-  (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`). Los servicios G3–G4 (`Periodo`, `Movimiento`, `Analisis`) siguen en el backend
-  con `@Transactional`; migrarlos exige revisar antes sus transacciones. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
+  (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`, `ServiciosPeriodoMovimientoConfig`). Una llamada interna entre métodos públicos
+  usa una función privada sin transacción (como la auto-invocación sin proxy). G4 (`AnalisisService`) sigue en el backend
+  con `@Transactional`; migrarlo exige revisar antes sus transacciones. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
   núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` aún lee las rutas anteriores: pendiente de adaptar.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
 - `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)
@@ -98,8 +99,8 @@ cd backend
 - Niveles (20/40/60/80 y 35/65) y umbrales de recomendaciones (36 % sobre ingreso neto, 3 y 6 meses, 10 % y 20 %) son
   **parámetros académicos**, no una escala validada; viven en `ParametrosModelo`. Cambiarlos o cambiar el FCL o los textos de
   recomendaciones exige subir `VersionModelo` y la huella fijada en las pruebas.
-- Protocolo de bloqueo: toda escritura sobre un mes toma `FOR UPDATE` de su cabecera (dos meses: orden ascendente); el
-  análisis toma los 3 meses anteriores (creando la cabecera si falta, porque `FOR UPDATE` no bloquea filas ausentes) y el
+- Protocolo de bloqueo: toda escritura sobre un mes toma `FOR NO KEY UPDATE` de su cabecera (dos meses: orden ascendente); el
+  análisis toma los 3 meses anteriores (creando la cabecera si falta, porque `FOR NO KEY UPDATE` no bloquea filas ausentes) y el
   analizado, en orden ascendente, antes de leer. No se afirma ausencia de interbloqueos.
 - La traza de reglas (grado de soporte) es intensidad de activación, no probabilidad; la explicación por indicadores va aparte.
 
