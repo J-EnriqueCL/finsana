@@ -158,8 +158,109 @@ object Migraciones {
         "CREATE INDEX ix_movimiento_deuda ON movimiento (deuda_id) WHERE deuda_id IS NOT NULL",
     )
 
+    /** Decimal con signo opcional (excedente, patrimonio y ratios pueden ser negativos): `-?[0-9]+(.[0-9]+)?`. */
+    private fun conSigno(columna: String) =
+        "CHECK (typeof($columna) = 'text' AND ($columna GLOB '[0-9]*' OR $columna GLOB '-[0-9]*') AND $columna NOT GLOB '*[^0-9.-]*' " +
+            "AND $columna NOT GLOB '*.*.*' AND $columna NOT GLOB '?*-*')"
+
+    private fun conSignoOpcional(columna: String) =
+        "CHECK ($columna IS NULL OR (typeof($columna) = 'text' AND ($columna GLOB '[0-9]*' OR $columna GLOB '-[0-9]*') AND $columna NOT GLOB '*[^0-9.-]*' " +
+            "AND $columna NOT GLOB '*.*.*' AND $columna NOT GLOB '?*-*'))"
+
+    /**
+     * Versión 3: análisis financiero (fotografía inmutable) y sus recomendaciones, con la forma FINAL que el backend alcanza tras su V6
+     * (la app nace después, no hay datos que evolucionar).
+     *
+     * - Los importes que pueden ser negativos (`excedente`, `patrimonio`, indicadores) usan decimal con signo; los puntajes originales
+     *   llevan 6 decimales. La traza de reglas y la evidencia de cada recomendación son JSON en texto.
+     * - **Inmutabilidad en la base:** un disparador impide cualquier `UPDATE` de un análisis o de sus recomendaciones. Un nuevo cálculo
+     *   crea otra fila; borrar solo ocurre por cascada al borrar el usuario.
+     * - `fecha_saldo` debe ser el último día del mes analizado (`date(periodo, '+1 month', '-1 day')`).
+     * - NO están en la base (comparar texto no es comparar números): las igualdades aritméticas de la fotografía (egresos = consumo + pagos,
+     *   excedente, patrimonio, recortes) y el rango 0–100 de los puntajes; los garantizan el dominio y las pruebas.
+     */
+    private val V3 = listOf(
+        """
+        CREATE TABLE analisis_financiero (
+            id                            INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id                    INTEGER NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
+            periodo                       TEXT NOT NULL CHECK (typeof(periodo) = 'text' AND length(periodo) = 10 AND periodo GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-01'),
+            creado_en                     TEXT NOT NULL ${instante("creado_en")},
+            version_modelo                TEXT NOT NULL CHECK (length(version_modelo) BETWEEN 1 AND 120),
+            huella_modelo                 TEXT NOT NULL CHECK (length(huella_modelo) = 64 AND huella_modelo NOT GLOB '*[^0-9a-f]*'),
+            periodo_cerrado_en            TEXT NOT NULL ${instante("periodo_cerrado_en")},
+            fecha_saldo                   TEXT NOT NULL ${fecha("fecha_saldo")},
+            saldo_capturado_en            TEXT NOT NULL ${instante("saldo_capturado_en")},
+            saldo_procedencia             TEXT NOT NULL CHECK (saldo_procedencia IN ('DECLARADO_USUARIO','CONFIRMADO_USUARIO')),
+            ingresos_netos                TEXT NOT NULL ${importe("ingresos_netos")},
+            gastos_consumo                TEXT NOT NULL ${importe("gastos_consumo")},
+            pagos_deuda_reales            TEXT NOT NULL ${importe("pagos_deuda_reales")},
+            egresos_totales               TEXT NOT NULL ${importe("egresos_totales")},
+            excedente                     TEXT NOT NULL ${conSigno("excedente")},
+            activos_totales               TEXT NOT NULL ${importe("activos_totales")},
+            activos_liquidos              TEXT NOT NULL ${importe("activos_liquidos")},
+            inversiones                   TEXT NOT NULL ${importe("inversiones")},
+            reserva_emergencia            TEXT NOT NULL ${importe("reserva_emergencia")},
+            saldo_deudas                  TEXT NOT NULL ${importe("saldo_deudas")},
+            pasivos_registrados           TEXT NOT NULL ${importe("pasivos_registrados")},
+            pasivos_totales               TEXT NOT NULL ${importe("pasivos_totales")},
+            patrimonio                    TEXT NOT NULL ${conSigno("patrimonio")},
+            cuotas_previstas              TEXT NOT NULL ${importe("cuotas_previstas")},
+            gasto_esencial_mensual        TEXT NOT NULL ${importe("gasto_esencial_mensual")},
+            gasto_referencia_mensual      TEXT NOT NULL ${importe("gasto_referencia_mensual")},
+            metodo_gasto_referencia       TEXT NOT NULL CHECK (metodo_gasto_referencia IN ('PROMEDIO_TRES_MESES_CERRADOS','ESTIMADO_USUARIO')),
+            meses_historial               TEXT,
+            tasa_excedente                TEXT NOT NULL ${conSigno("tasa_excedente")},
+            carga_deuda                   TEXT NOT NULL ${conSigno("carga_deuda")},
+            cobertura_emergencia          TEXT NOT NULL ${conSigno("cobertura_emergencia")},
+            deuda_activos                 TEXT ${conSignoOpcional("deuda_activos")},
+            deuda_activos_motivo          TEXT,
+            tasa_excedente_evaluada       TEXT NOT NULL ${importe("tasa_excedente_evaluada")},
+            carga_deuda_evaluada          TEXT NOT NULL ${importe("carga_deuda_evaluada")},
+            cobertura_emergencia_evaluada TEXT NOT NULL ${importe("cobertura_emergencia_evaluada")},
+            salud_puntaje                 TEXT NOT NULL ${importe("salud_puntaje")},
+            salud_puntaje_original        TEXT NOT NULL ${importe("salud_puntaje_original")},
+            salud_nivel                   TEXT NOT NULL CHECK (salud_nivel IN ('CRITICA','BAJA','MEDIA','BUENA','EXCELENTE')),
+            riesgo_puntaje                TEXT NOT NULL ${importe("riesgo_puntaje")},
+            riesgo_puntaje_original       TEXT NOT NULL ${importe("riesgo_puntaje_original")},
+            riesgo_nivel                  TEXT NOT NULL CHECK (riesgo_nivel IN ('BAJO','MEDIO','ALTO')),
+            traza_inferencia              TEXT,
+            CHECK ((metodo_gasto_referencia = 'PROMEDIO_TRES_MESES_CERRADOS') = (meses_historial IS NOT NULL)),
+            CHECK ((deuda_activos IS NULL) = (deuda_activos_motivo IS NOT NULL)),
+            CHECK (fecha_saldo = date(periodo, '+1 month', '-1 day'))
+        )
+        """,
+        "CREATE INDEX ix_analisis_periodo_lista ON analisis_financiero (usuario_id, periodo, creado_en DESC, id DESC)",
+        """
+        CREATE TRIGGER analisis_inmutable BEFORE UPDATE ON analisis_financiero
+        BEGIN SELECT RAISE(ABORT, 'un analisis es una fotografia inmutable: no se modifica'); END
+        """,
+        """
+        CREATE TABLE recomendacion (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            analisis_id INTEGER NOT NULL REFERENCES analisis_financiero (id) ON DELETE CASCADE,
+            codigo      TEXT NOT NULL CHECK (codigo IN ('EXCEDENTE_NEGATIVO','CARGA_DEUDA_ELEVADA','COBERTURA_INSUFICIENTE','EXCEDENTE_BAJO',
+                                                        'PATRIMONIO_NEGATIVO','REFERENCIA_ESTIMADA','REVISAR_OBJETIVOS','MANTENER_PLAN')),
+            tipo        TEXT NOT NULL CHECK (tipo IN ('ALERTA','ACCION','INFORMATIVA')),
+            categoria   TEXT NOT NULL CHECK (categoria IN ('FLUJO_DE_CAJA','REDUCIR_DEUDA','FONDO_EMERGENCIA','MEJORAR_EXCEDENTE',
+                                                           'REVISAR_OBJETIVOS','MANTENER_PLAN','CALIDAD_DE_DATOS','PATRIMONIO')),
+            prioridad   INTEGER NOT NULL CHECK (prioridad >= 1),
+            titulo      TEXT NOT NULL CHECK (length(titulo) BETWEEN 1 AND 150),
+            explicacion TEXT NOT NULL,
+            evidencia   TEXT NOT NULL,
+            creado_en   TEXT NOT NULL ${instante("creado_en")},
+            UNIQUE (analisis_id, codigo),
+            UNIQUE (analisis_id, prioridad)
+        )
+        """,
+        """
+        CREATE TRIGGER recomendacion_inmutable BEFORE UPDATE ON recomendacion
+        BEGIN SELECT RAISE(ABORT, 'una recomendacion es parte de la fotografia inmutable: no se modifica'); END
+        """,
+    )
+
     /** Migraciones en orden: el índice 0 lleva de la base vacía a la versión 1. */
-    private val TODAS: List<List<String>> = listOf(V1, V2)
+    private val TODAS: List<List<String>> = listOf(V1, V2, V3)
 
     val VERSION_ACTUAL: Int = TODAS.size
 

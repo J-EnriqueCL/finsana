@@ -16,6 +16,9 @@ object Composicion {
 
     const val ARCHIVO_BD = "finsana.db"
 
+    /** Reglas difusas (copiadas del backend en el build, ver build.gradle.kts). */
+    const val RUTA_FCL = "fcl/finsana.fcl"
+
     /** Zona horaria de negocio: la misma regla del backend (inicial America/Mazatlan). */
     private val ZONA = ZoneId.of("America/Mazatlan")
 
@@ -33,7 +36,10 @@ object Composicion {
     /** Se construye de forma perezosa; la base se abre en el primer acceso, que ocurre en el hilo de datos. */
     val servicios: Servicios by lazy {
         val c = checkNotNull(contexto) { "Composicion.iniciar debe llamarse al crear la aplicación" }
-        Servicios(Almacen(c, ARCHIVO_BD, verificarHilo = EjecutorDatos::exigirHilo), reloj, tokenCsrf, EjecutorDatos::exigirHilo)
+        Servicios(
+            Almacen(c, ARCHIVO_BD, verificarHilo = EjecutorDatos::exigirHilo), reloj, tokenCsrf,
+            c.assets.open(RUTA_FCL).use { it.readBytes() }, EjecutorDatos::exigirHilo,
+        )
     }
 
     val procesador: ProcesadorPuente get() = servicios.procesador

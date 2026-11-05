@@ -64,3 +64,30 @@ dependencies {
     // que AGP usa por defecto.
     testImplementation("junit:junit:4.13.2")
 }
+
+// ---------------------------------------------------------------- FCL del motor difuso (una sola fuente)
+// El archivo de reglas vive SOLO en el backend (`finsana.fcl`); aquí se copia sin modificar a los assets del build, para que la app y
+// el backend evalúen exactamente las mismas reglas. La app calcula su huella SHA-256 al arrancar y la guarda con cada análisis.
+abstract class CopiarFcl : DefaultTask() {
+    @get:InputFile
+    abstract val origen: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val destino: DirectoryProperty
+
+    @TaskAction
+    fun copiar() {
+        val carpeta = destino.get().asFile.resolve("fcl")
+        carpeta.mkdirs()
+        origen.get().asFile.copyTo(carpeta.resolve("finsana.fcl"), overwrite = true)
+    }
+}
+
+val copiarFcl = tasks.register<CopiarFcl>("copiarFcl") {
+    origen.set(rootProject.layout.projectDirectory.file("../backend/src/main/resources/fuzzy/finsana.fcl"))
+    destino.set(layout.buildDirectory.dir("generated/fcl"))
+}
+
+androidComponents {
+    onVariants { variante -> variante.sources.assets?.addGeneratedSourceDirectory(copiarFcl, CopiarFcl::destino) }
+}

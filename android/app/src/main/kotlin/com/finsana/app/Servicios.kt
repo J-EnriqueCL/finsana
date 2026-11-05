@@ -2,11 +2,13 @@ package com.finsana.app
 
 import com.finsana.app.api.ApiLocal
 import com.finsana.app.api.rutasBasicas
+import com.finsana.app.api.rutasAnalisis
 import com.finsana.app.api.rutasMovimientos
 import com.finsana.app.api.rutasPatrimonio
 import com.finsana.app.api.rutasPeriodos
 import com.finsana.app.datos.Almacen
 import com.finsana.app.datos.ActivoRepositorioSqlite
+import com.finsana.app.datos.AnalisisRepositorioSqlite
 import com.finsana.app.datos.ConexionSqlite
 import com.finsana.app.datos.DeudaRepositorioSqlite
 import com.finsana.app.datos.MovimientoRepositorioSqlite
@@ -17,7 +19,11 @@ import com.finsana.app.datos.PosicionPatrimonialRepositorioSqlite
 import com.finsana.app.datos.TransaccionesLocales
 import com.finsana.app.transporte.ProcesadorPuente
 import com.finsana.finanzas.domain.ActivoService
+import com.finsana.difuso.domain.MotorDifusoKotlin
+import com.finsana.finanzas.domain.AnalisisService
 import com.finsana.finanzas.domain.DeudaService
+import com.finsana.finanzas.domain.GastoReferenciaService
+import com.finsana.finanzas.domain.GeneradorRecomendacionesPorReglas
 import com.finsana.finanzas.domain.IndicadorFinancieroService
 import com.finsana.finanzas.domain.MovimientoService
 import com.finsana.finanzas.domain.PeriodoService
@@ -33,6 +39,7 @@ class Servicios(
     val almacen: Almacen,
     val reloj: Clock,
     tokenCsrf: String,
+    bytesFcl: ByteArray,
     verificarHilo: () -> Unit,
 ) {
     val transacciones = TransaccionesLocales(ConexionSqlite(almacen), verificarHilo)
@@ -44,6 +51,7 @@ class Servicios(
     val movimientos = MovimientoRepositorioSqlite(almacen)
     val periodos = PeriodoRepositorioSqlite(almacen)
     val saldos = SaldoPeriodoRepositorioSqlite(almacen)
+    val analisisRepositorio = AnalisisRepositorioSqlite(almacen)
 
     val deudaService = DeudaService(deudas, reloj, transacciones)
     val activoService = ActivoService(activos, reloj, transacciones)
@@ -53,12 +61,19 @@ class Servicios(
     val periodoService = PeriodoService(periodos, saldos, posicion, reloj, transacciones)
     val resumenService = ResumenPeriodoService(movimientos, periodos, reloj, transacciones)
     val indicadorService = IndicadorFinancieroService()
+    val motor = MotorDifusoKotlin(bytesFcl)
+    val gastoReferenciaService = GastoReferenciaService(movimientos, periodos, transacciones)
+    val analisisService = AnalisisService(
+        periodos, periodoService, resumenService, gastoReferenciaService, indicadorService, motor,
+        GeneradorRecomendacionesPorReglas(), analisisRepositorio, reloj, transacciones,
+    )
 
     val api = ApiLocal(
         rutasBasicas(reloj, tokenCsrf) +
             rutasPatrimonio(deudaService, activoService, pasivoService) +
             rutasMovimientos(movimientoService) +
-            rutasPeriodos(periodoService, resumenService, indicadorService, reloj),
+            rutasPeriodos(periodoService, resumenService, indicadorService, reloj) +
+            rutasAnalisis(analisisService),
     )
 
     val procesador = ProcesadorPuente(api)

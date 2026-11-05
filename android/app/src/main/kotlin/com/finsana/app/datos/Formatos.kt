@@ -24,6 +24,9 @@ object Formatos {
     /** Importe o ratio con exactamente 2 decimales (el dominio ya validó que no hay más de 2 significativos). */
     fun decimal(valor: BigDecimal): String = valor.setScale(2).toPlainString()
 
+    /** Decimal con una escala fija (los puntajes originales del motor llevan 6 decimales). Rechaza una pérdida de precisión. */
+    fun decimalFijo(valor: BigDecimal, escala: Int): String = valor.setScale(escala).toPlainString()
+
     fun leerDecimal(texto: String): BigDecimal = BigDecimal(texto)
 
     fun instante(i: Instant): String = INSTANTE.format(i.truncatedTo(ChronoUnit.MICROS))

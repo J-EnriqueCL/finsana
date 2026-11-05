@@ -1173,3 +1173,17 @@ backend ni la autenticación de la versión web.
   saldos y reconfirmación, resumen exacto, rollback de la cabecera, aislamiento entre dos usuarios, persistencia tras reiniciar); interfaz real por CDP `e2e/movimientos.mjs` **10/10** (alta, edición, baja con confirmación,
   saldos, rechazo de saldo inválido, cierre, bloqueo, reinicio de la app, reapertura) y `patrimonio.mjs` 7/7 sin regresión. Solo emulador (Pixel_9, API 37); no probado en teléfono.
 - **Hallazgos:** mis expectativas de prueba (tasa de excedente = porcentaje con 2 decimales; categorías con movimientos) estaban mal, no el código; el ayudante CDP debe preferir campos de formulario ante etiquetas repetidas.
+
+### Bloque 4: análisis, indicadores y recomendaciones (hecho)
+
+- **Motor:** `MotorDifusoKotlin` (bloque 0) con el FCL **copiado sin modificar** del backend en el build (`copiarFcl`, Variant API; una sola fuente). La app calcula la huella SHA-256 y la guarda en cada análisis;
+  una autoprueba en el dispositivo comprueba que es `d45f840a…8edad`.
+- **Migración V3** (SQLite, `user_version` 3): `analisis_financiero` y `recomendacion` con la forma final que el backend alcanza tras su V6 (la app nace después). Decimales con signo donde corresponde (excedente,
+  patrimonio, indicadores), puntajes originales a 6 decimales, traza y evidencia como JSON en texto. **Inmutabilidad también en la base:** disparadores que abortan cualquier `UPDATE` de análisis o recomendaciones.
+  `fecha_saldo` debe ser el último día del mes (`date(periodo,'+1 month','-1 day')`). **No están en la base** (comparar texto no es comparar números): las igualdades aritméticas de la fotografía y el rango 0–100 de los puntajes;
+  las garantiza el dominio.
+- **Repositorio y rutas** (`/periodos/{mes}/analisis` POST y GET, `/analisis/{id}`) con el contrato del backend; sin rutas de edición ni borrado (405). Recomendaciones leídas por acceso indirecto (unidas al análisis del propietario).
+  La traza dice `origen: "MotorDifusoKotlin"` (el backend dice `jFuzzyLogic`: es el motor real de cada plataforma).
+- **Pruebas:** JVM **61/61**; autopruebas en emulador **49/49** (38 previas + 11 nuevas: migración 2→3, huella del FCL, cálculo con indicadores exactos / recorte / referencia estimada / resultado igual al del motor,
+  excedente negativo, datos insuficientes y estados 409/422 sin guardar nada, sin ingresos, fotografía inmutable con datos cambiantes, disparadores, restricciones incoherentes y atomicidad de las recomendaciones,
+  aislamiento entre dos usuarios, persistencia idéntica tras reiniciar); interfaz real por CDP `e2e/analisis.mjs` **5/5**; regresión de `patrimonio` 7/7, `movimientos` 10/10 y `dialogo` 3/3. Solo emulador; no probado en teléfono.

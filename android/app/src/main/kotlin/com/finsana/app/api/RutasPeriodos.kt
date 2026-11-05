@@ -46,7 +46,7 @@ private fun Movimiento.aJson() = mapOf(
     "actualizadoEn" to actualizadoEn.toString(),
 )
 
-private fun PosicionPatrimonial.aJson() = mapOf(
+internal fun PosicionPatrimonial.aJson() = mapOf(
     "activosTotales" to Importe(activosTotales),
     "activosLiquidos" to Importe(activosLiquidos),
     "inversiones" to Importe(inversiones),
@@ -103,7 +103,7 @@ private fun ResumenPeriodo.aJson(tasaExcedente: Calculo) = mapOf(
 // ----------------------------------------------------------------------------------------------------- parámetros
 
 /** `yyyy-MM`; cualquier otra cosa es 400 `PARAMETRO_INVALIDO`. */
-private fun mesDe(nombre: String, texto: String): YearMonth {
+internal fun mesDe(nombre: String, texto: String): YearMonth {
     if (!FORMATO_MES.matches(texto)) throw ParametroInvalido(nombre)
     return try {
         YearMonth.parse(texto)
@@ -115,7 +115,7 @@ private fun mesDe(nombre: String, texto: String): YearMonth {
 private fun <E : Enum<E>> enumeracionDeConsulta(nombre: String, texto: String?, valores: List<E>): E? =
     if (texto.isNullOrEmpty()) null else valores.firstOrNull { it.name == texto } ?: throw ParametroInvalido(nombre)
 
-private fun enteroDeConsulta(nombre: String, texto: String?, porDefecto: Int, minimo: Int, maximo: Int, mensaje: String): Int {
+internal fun enteroDeConsulta(nombre: String, texto: String?, porDefecto: Int, minimo: Int, maximo: Int, mensaje: String): Int {
     if (texto.isNullOrEmpty()) return porDefecto
     val n = texto.toIntOrNull() ?: throw ParametroInvalido(nombre)
     if (n < minimo || n > maximo) throw ParametroInvalido(nombre, mensaje)

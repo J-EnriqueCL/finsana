@@ -60,7 +60,7 @@ object SuitePatrimonio {
             igual("1", escalar(bd, "PRAGMA foreign_keys"), "claves foráneas activas")
             val tablas = bd.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'android_metadata'", null)
                 .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
-            igual(setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento"), tablas, "tablas")
+            igual(setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion"), tablas, "tablas")
             igual("Yo", escalar(bd, "SELECT nombre FROM usuario WHERE id = 1"), "usuario local")
             igual("FULL", mapOf("0" to "OFF", "1" to "NORMAL", "2" to "FULL", "3" to "EXTRA")[escalar(bd, "PRAGMA synchronous")], "durabilidad")
         }
