@@ -20,7 +20,10 @@ import com.finsana.app.transporte.ClienteWeb
 import com.finsana.app.transporte.DialogosWeb
 import com.finsana.app.transporte.EjecutorDatos
 import com.finsana.app.transporte.ManejadorWww
+import com.finsana.app.respaldo.SelectorArchivos
 import com.finsana.app.transporte.PuenteWeb
+import android.content.ActivityNotFoundException
+import android.content.Intent
 
 /**
  * Pantalla única: una WebView que carga el frontend React desde `assets/www`, en el origen https local
@@ -29,7 +32,7 @@ import com.finsana.app.transporte.PuenteWeb
  * Configuración de seguridad de la vista: sin acceso a archivos ni a contenido de otras apps, sin `file://`, sin ventanas
  * múltiples, sin navegación externa (ver [ClienteWeb]) y sin permiso de internet en el manifest.
  */
-class MainActivity : Activity() {
+class MainActivity : Activity(), SelectorArchivos {
 
     private var vista: WebView? = null
 
@@ -83,6 +86,7 @@ class MainActivity : Activity() {
         raiz.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         vista = webView
         registrarRetroceso()
+        Composicion.servicios.respaldo.selector = this
         webView.loadUrl("$ORIGEN/index.html")
     }
 
@@ -119,13 +123,58 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (Composicion.servicios.respaldo.selector === this) Composicion.servicios.respaldo.selector = null
         vista?.let { (it.parent as? FrameLayout)?.removeView(it); it.destroy() }
         vista = null
         super.onDestroy()
     }
 
+
+    // ---------------------------------------------------------------------------------- selectores de archivo (respaldo)
+
+    /** Selector «guardar» del sistema (sin permisos de almacenamiento). El resultado vuelve a [onActivityResult]. */
+    override fun guardar(nombreSugerido: String) {
+        runOnUiThread {
+            try {
+                val intento = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, nombreSugerido)
+                @Suppress("DEPRECATION")
+                startActivityForResult(intento, SOLICITUD_GUARDAR)
+            } catch (e: ActivityNotFoundException) {
+                Composicion.servicios.respaldo.alGuardar(null)
+            }
+        }
+    }
+
+    override fun abrir() {
+        runOnUiThread {
+            try {
+                val intento = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                @Suppress("DEPRECATION")
+                startActivityForResult(intento, SOLICITUD_ABRIR)
+            } catch (e: ActivityNotFoundException) {
+                Composicion.servicios.respaldo.alAbrir(null)
+            }
+        }
+    }
+
+    @Deprecated("Se usa la API clásica de resultados: la actividad no depende de AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = if (resultCode == RESULT_OK) data?.data else null
+        when (requestCode) {
+            SOLICITUD_GUARDAR -> Composicion.servicios.respaldo.alGuardar(uri)
+            SOLICITUD_ABRIR -> Composicion.servicios.respaldo.alAbrir(uri)
+        }
+    }
+
     companion object {
         const val DOMINIO = "appassets.androidplatform.net"
         const val ORIGEN = "https://$DOMINIO"
+        private const val SOLICITUD_GUARDAR = 4101
+        private const val SOLICITUD_ABRIR = 4102
     }
 }

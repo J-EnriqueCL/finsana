@@ -23,6 +23,9 @@ class Entorno(val contexto: Context) {
     private val creadas = LinkedHashSet<String>()
     private val abiertas = ArrayList<Almacen>()
 
+    /** El «sistema de archivos» compartido por todos los servicios de este entorno (como el almacenamiento de un mismo teléfono). */
+    val archivos = MemoriaArchivos()
+
     /** Base nueva y vacía (con la migración inicial) y todo el cableado de la app encima. */
     fun nueva(nombre: String): Servicios {
         contexto.deleteDatabase(nombre)
@@ -36,7 +39,7 @@ class Entorno(val contexto: Context) {
         val almacen = if (version == null) Almacen(contexto, nombre, verificarHilo = EjecutorDatos::exigirHilo)
         else Almacen(contexto, nombre, version, EjecutorDatos::exigirHilo)
         abiertas += almacen
-        return Servicios(almacen, reloj, "token-de-prueba", contexto.assets.open(Composicion.RUTA_FCL).use { it.readBytes() }, EjecutorDatos::exigirHilo)
+        return Servicios(almacen, reloj, "token-de-prueba", contexto.assets.open(Composicion.RUTA_FCL).use { it.readBytes() }, contexto, archivos, EjecutorDatos::exigirHilo)
     }
 
     fun limpiar() {

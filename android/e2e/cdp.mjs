@@ -79,6 +79,11 @@ export class Pagina {
     this.ws = ws
     this.siguiente = 1
     this.pendientes = new Map()
+    // Si la conexión se cierra (la página se recargó o la actividad se recreó), nada debe quedar pendiente para siempre.
+    ws.addEventListener('close', () => {
+      for (const [, pendiente] of this.pendientes) pendiente.rechazar(new Error('Se cerró la conexión con la página (¿se recargó?)'))
+      this.pendientes.clear()
+    })
     ws.addEventListener('message', (m) => {
       const msg = JSON.parse(m.data)
       const p = this.pendientes.get(msg.id)
@@ -109,6 +114,28 @@ export class Pagina {
   async e2e(nombre, ...args) {
     await this.evaluar(AYUDAS)
     return this.evaluar(`window.__e2e.${nombre}(...${JSON.stringify(args)})`)
+  }
+
+  /**
+   * Como `click`, pero NO espera a que el manejador termine: sirve cuando el clic abre un diálogo NATIVO (`window.confirm`), que
+   * bloquea el hilo de JavaScript hasta que se cierra; si se esperara, el guion no podría tocar el diálogo.
+   */
+  async clickSinEsperar(texto, indice = 0) {
+    await this.evaluar(AYUDAS)
+    await this.evaluar(`setTimeout(() => window.__e2e.click(${JSON.stringify(texto)}, ${indice}), 0); 1`)
+  }
+
+  /** Espera a que exista un campo de formulario con esa etiqueta (el texto de un botón no prueba que el formulario ya se pintó). */
+  async esperarCampo(etiqueta, ms = 15000) {
+    const limite = Date.now() + ms
+    while (Date.now() < limite) {
+      try {
+        await this.e2e('valor', etiqueta)
+        return
+      } catch { /* aún no existe */ }
+      await dormir(150)
+    }
+    throw new Error('No apareció el campo: ' + etiqueta)
   }
 
   async esperarTexto(texto, ms = 15000) {
@@ -206,4 +233,30 @@ export class Guion {
 
 export function afirmar(cond, mensaje) {
   if (!cond) throw new Error(mensaje)
+}
+
+/** Centro (x, y) del primer elemento NATIVO (fuera de la WebView: diálogos, selector de archivos) cuyo texto es exactamente `texto`. */
+export function centroNativo(texto) {
+  let xml
+  try {
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui-finsana.xml')
+    xml = adb('shell', 'cat', '/sdcard/ui-finsana.xml')
+    adb('shell', 'rm', '/sdcard/ui-finsana.xml')
+  } catch {
+    return null // uiautomator falla a veces mientras la pantalla anima: quien llama reintenta
+  }
+  const m = [...xml.matchAll(/<node[^>]*text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find((x) => x[1] === texto)
+  if (!m) return null
+  return [Math.round((Number(m[2]) + Number(m[4])) / 2), Math.round((Number(m[3]) + Number(m[5])) / 2)]
+}
+
+/** Espera a que aparezca un elemento nativo con ese texto y lo toca. */
+export async function pulsarNativo(texto, intentos = 40) {
+  let c = null
+  for (let i = 0; i < intentos && !c; i++) {
+    c = centroNativo(texto)
+    if (!c) await dormir(300)
+  }
+  if (!c) throw new Error(`No apareció el elemento nativo «${texto}»`)
+  adb('shell', 'input', 'tap', String(c[0]), String(c[1]))
 }

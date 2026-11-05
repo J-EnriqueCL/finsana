@@ -8,7 +8,9 @@ import { AnalisisLista } from './pages/AnalisisLista'
 import { Movimientos } from './pages/Movimientos'
 import { Patrimonio } from './pages/Patrimonio'
 import { Periodos } from './pages/Periodos'
+import { Respaldo } from './pages/Respaldo'
 import { Resumen } from './pages/Resumen'
+import { esNativo } from './api/transporte'
 
 function Rutas() {
   const { iniciando, usuario } = useSesion()
@@ -24,6 +26,8 @@ function Rutas() {
         <Route path="periodos" element={<Periodos />} />
         <Route path="analisis" element={<AnalisisLista />} />
         <Route path="analisis/:id" element={<AnalisisDetalle />} />
+        {/* Respaldo: solo existe en la app Android (no hay equivalente en el backend). */}
+        <Route path="respaldo" element={esNativo() ? <Respaldo /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -17,3 +17,6 @@
 
 # Informes de las autopruebas en el emulador.
 /informes/
+
+# Datos de la clave de firma propia (rutas y contraseñas): nunca en Git. Ver FIRMA.md.
+/firma.properties

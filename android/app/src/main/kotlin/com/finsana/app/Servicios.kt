@@ -29,6 +29,10 @@ import com.finsana.finanzas.domain.MovimientoService
 import com.finsana.finanzas.domain.PeriodoService
 import com.finsana.finanzas.domain.ResumenPeriodoService
 import com.finsana.finanzas.domain.PasivoService
+import android.content.Context
+import com.finsana.app.api.rutasRespaldo
+import com.finsana.app.respaldo.EntradaSalidaArchivos
+import com.finsana.app.respaldo.ServicioRespaldo
 import java.time.Clock
 
 /**
@@ -40,6 +44,8 @@ class Servicios(
     val reloj: Clock,
     tokenCsrf: String,
     bytesFcl: ByteArray,
+    contexto: Context,
+    archivos: EntradaSalidaArchivos,
     verificarHilo: () -> Unit,
 ) {
     val transacciones = TransaccionesLocales(ConexionSqlite(almacen), verificarHilo)
@@ -68,12 +74,15 @@ class Servicios(
         GeneradorRecomendacionesPorReglas(), analisisRepositorio, reloj, transacciones,
     )
 
+    val respaldo = ServicioRespaldo(contexto, almacen, transacciones, reloj, archivos)
+
     val api = ApiLocal(
         rutasBasicas(reloj, tokenCsrf) +
             rutasPatrimonio(deudaService, activoService, pasivoService) +
             rutasMovimientos(movimientoService) +
             rutasPeriodos(periodoService, resumenService, indicadorService, reloj) +
-            rutasAnalisis(analisisService),
+            rutasAnalisis(analisisService) +
+            rutasRespaldo(respaldo),
     )
 
     val procesador = ProcesadorPuente(api)

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -26,15 +27,35 @@ android {
         minSdk = 26 // java.time (YearMonth, Instant, Clock...) existe desde Android 8.0 (API 26)
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1-bloque1"
+        versionName = "0.1.0-personal"
+    }
+
+    // Firma de la versión release. Si existe android/firma.properties (FUERA de Git; ver android/FIRMA.md) se firma con esa clave propia
+    // y estable; si no, con la clave de depuración local, SOLO para desarrollo y pruebas: esa clave se regenera en otra PC y no está
+    // respaldada. Cambiar de clave después obliga a desinstalar la app (Android no actualiza entre firmas distintas) y se pierden los
+    // datos locales: por eso hay que EXPORTAR UN RESPALDO antes de cambiar de clave.
+    val firmaPropia = Properties().apply {
+        val f = rootProject.file("firma.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val usaClavePropia = firmaPropia.getProperty("storeFile") != null
+    if (usaClavePropia) {
+        signingConfigs {
+            create("propia") {
+                storeFile = file(firmaPropia.getProperty("storeFile"))
+                storePassword = firmaPropia.getProperty("storePassword")
+                keyAlias = firmaPropia.getProperty("keyAlias")
+                keyPassword = firmaPropia.getProperty("keyPassword")
+            }
+        }
+    } else {
+        logger.warn("AVISO: la versión release se firma con la clave de DEPURACIÓN (provisional). Ver android/FIRMA.md para usar una clave propia.")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // PROVISIONAL: firmada con la clave de depuración local, solo para desarrollo y pruebas en el emulador.
-            // Antes de guardar datos reales se usará una clave propia, estable y respaldada (docs/ESTADO.md §19).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (usaClavePropia) "propia" else "debug")
         }
     }
 

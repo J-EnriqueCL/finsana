@@ -36,7 +36,7 @@ export function Layout() {
       <header className="barra">
         <strong className="marca">FinSana</strong>
         <nav className="menu" aria-label="Principal">
-          {ENLACES.map(([ruta, texto]) => (
+          {(nativo ? [...ENLACES, ['/respaldo', 'Respaldo'] as [string, string]] : ENLACES).map(([ruta, texto]) => (
             <NavLink key={ruta} to={ruta} end={ruta === '/'} className={({ isActive }) => (isActive ? 'activo' : undefined)}>
               {texto}
             </NavLink>

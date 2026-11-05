@@ -1,6 +1,7 @@
 package com.finsana.app
 
 import android.content.Context
+import com.finsana.app.respaldo.ArchivosAndroid
 import com.finsana.app.datos.Almacen
 import com.finsana.app.transporte.EjecutorDatos
 import com.finsana.app.transporte.ProcesadorPuente
@@ -38,7 +39,7 @@ object Composicion {
         val c = checkNotNull(contexto) { "Composicion.iniciar debe llamarse al crear la aplicación" }
         Servicios(
             Almacen(c, ARCHIVO_BD, verificarHilo = EjecutorDatos::exigirHilo), reloj, tokenCsrf,
-            c.assets.open(RUTA_FCL).use { it.readBytes() }, EjecutorDatos::exigirHilo,
+            c.assets.open(RUTA_FCL).use { it.readBytes() }, c, ArchivosAndroid(c.contentResolver), EjecutorDatos::exigirHilo,
         )
     }
 

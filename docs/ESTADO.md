@@ -1187,3 +1187,30 @@ backend ni la autenticación de la versión web.
 - **Pruebas:** JVM **61/61**; autopruebas en emulador **49/49** (38 previas + 11 nuevas: migración 2→3, huella del FCL, cálculo con indicadores exactos / recorte / referencia estimada / resultado igual al del motor,
   excedente negativo, datos insuficientes y estados 409/422 sin guardar nada, sin ingresos, fotografía inmutable con datos cambiantes, disparadores, restricciones incoherentes y atomicidad de las recomendaciones,
   aislamiento entre dos usuarios, persistencia idéntica tras reiniciar); interfaz real por CDP `e2e/analisis.mjs` **5/5**; regresión de `patrimonio` 7/7, `movimientos` 10/10 y `dialogo` 3/3. Solo emulador; no probado en teléfono.
+
+### Bloque 5: respaldo, restauración y APK instalable (hecho)
+
+- **Formato** (`datos/Respaldo.kt`): una línea de encabezado JSON (formato, versión, esquema, fecha, tamaño y SHA-256 del cuerpo) + cuerpo JSON con TODAS las filas de todas las tablas y los contadores de `AUTOINCREMENT`
+  (los ids no se reutilizan). **El archivo NO está cifrado** (la pantalla y el mensaje final lo advierten). Las tablas se versionan por esquema (`TABLAS_POR_ESQUEMA`): al agregar una migración con tablas nuevas hay que añadir
+  una entrada, para que los respaldos antiguos sigan siendo válidos. Esquema mínimo 3 (no hay respaldos anteriores); un respaldo de un esquema **más nuevo** que la app se rechaza.
+- **Exportar:** fotografía consistente en una transacción de lectura → selector «guardar» del sistema (sin permisos de almacenamiento) → escritura → **lectura de vuelta y comparación** (no se afirma guardado sin comprobarlo).
+- **Restaurar:** selector «abrir» → validación completa **en una base temporal** con el mismo esquema, restricciones y claves foráneas (y migración al esquema actual si hiciera falta) → resumen «ahora / en el respaldo» →
+  **confirmación explícita** (`confirmo: true` + la huella exacta de lo validado + diálogo nativo en la interfaz) → UNA transacción que reemplaza todo con la misma función que se validó. Falla = rollback, datos anteriores
+  intactos. `RespaldoInvalido` es `RuntimeException` a propósito (una comprobada **confirmaría** la transacción). Todo corre en el hilo de datos: durante la restauración ninguna otra operación toca la base.
+- **Limitación conocida:** la validación se apoya en CHECK, claves foráneas, tipos y huella; no recalcula coherencias de dominio entre tablas (p. ej. que un análisis coincida con sus movimientos). Un respaldo manipulado a mano
+  **y vuelto a firmar** con una huella válida pero con datos coherentes para la base se aceptaría. La huella detecta daño, no autoría. Tope de 32 MB al leer.
+- **APK release** (`app-release.apk`, 1.3 MB, `versionName 0.1.0-personal`): firma v2 válida, **sin permisos**, no depurable, sin código de autopruebas, `allowBackup=false`, `usesCleartextTraffic=false`; incluye el FCL y el frontend.
+  **Firmada con la clave de depuración local (provisional).** Procedimiento para una clave propia, estable y respaldada: `android/FIRMA.md` (no se creó ni guardó ninguna clave). Cambiar de clave obliga a desinstalar y perder
+  los datos locales: exportar un respaldo antes.
+- **Pruebas:** JVM **68/68** (7 del formato); autopruebas en emulador **56/56** (49 previas + 7: ida y vuelta idéntica con contadores, validar sin tocar, 20 archivos dañados/manipulados/de otra versión, restauración que falla a mitad se revierte,
+  fallo y escritura incompleta del destino, contrato HTTP, 240 lecturas concurrentes durante una restauración sin ver datos a medias); frontend **27/27**; interfaz real por CDP con **los selectores reales del sistema (DocumentsUI)**
+  `e2e/respaldo.mjs` **10/10** (exportar, archivo en Descargas con su encabezado, validar sin cambiar, cancelar, confirmar con diálogo nativo, basura, byte alterado, selector cancelado, reinicio); `e2e/release.mjs` **6/6** sobre el APK release
+  (sin CDP, con Wi-Fi y datos apagados, conserva los datos del build anterior).
+- **Hallazgos:** un clic que abre `window.confirm` bloquea el hilo JS (el guion debe pulsar el diálogo sin esperar el clic); `uiautomator dump` falla a veces mientras anima (reintento); tras restaurar, la ruta `#/respaldo` se conserva al recargar.
+
+### Bloque 6: validación del flujo completo (hecho en emulador)
+
+Criterio de terminación, cada punto comprobado **en el emulador Pixel_9 (API 37)** con datos ficticios: registrar patrimonio (`patrimonio.mjs`); registrar y editar movimientos, declarar saldos, cerrar y reabrir un periodo
+(`movimientos.mjs`); calcular y consultar análisis y recomendaciones (`analisis.mjs`); cerrar y reabrir la app y recuperar los datos (en los tres guiones y `respaldo.mjs`); usar la app sin red (`release.mjs`, Wi-Fi y datos apagados;
+la app además no declara permiso de internet); exportar y restaurar un respaldo con los selectores del sistema (`respaldo.mjs`). **No probado en un teléfono físico** (no se instaló nada fuera del emulador).
+**No validado:** comportamiento con otras versiones de WebView/Android distintas de API 37 (`minSdk 26` no se ejecutó), rendimiento con años de datos, y el APK release se firmó con la clave de depuración.
