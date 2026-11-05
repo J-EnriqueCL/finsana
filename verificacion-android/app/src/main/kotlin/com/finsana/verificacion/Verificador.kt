@@ -1,6 +1,7 @@
 package com.finsana.verificacion
 
 import com.finsana.difuso.domain.EntradaDifusa
+import com.finsana.difuso.domain.MotorDifusoKotlin
 import com.finsana.finanzas.domain.Calculo
 import com.finsana.finanzas.domain.CategoriaMovimiento
 import com.finsana.finanzas.domain.DatosMovimiento
@@ -25,7 +26,6 @@ import com.finsana.finanzas.domain.SaldoPeriodo
 import com.finsana.finanzas.domain.TipoMovimiento
 import com.finsana.finanzas.domain.TotalMovimientos
 import com.finsana.finanzas.domain.VersionModelo
-import com.finsana.referencia.MotorDifusoReferencia
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.security.MessageDigest
@@ -149,8 +149,8 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
         val manifiesto = leerJson("vectores/v1/manifiesto.json").obj()
 
         val integridad = Comparador("integridad").also { comprobarIntegridad(it, manifiesto, construccion) }
-        val fcl = String(recursos.bytes("fcl/finsana.fcl"), Charsets.UTF_8)
-        val motor = MotorDifusoReferencia(fcl)
+        // Motor de PRODUCCIÓN del núcleo (el que usa la app), alimentado con los bytes exactos del FCL empaquetado.
+        val motor = MotorDifusoKotlin(recursos.bytes("fcl/finsana.fcl"))
 
         etapa = "Leyendo vectores"
         progreso.informar(0, 1, etapa)
@@ -232,7 +232,7 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
      * Inyecta discrepancias conocidas por los MISMOS caminos de comparación que se usan con los datos reales y exige que
      * cada una produzca exactamente un fallo. Si no, el comparador no es fiable y el veredicto es CONTROL_NEGATIVO_FALLIDO.
      */
-    private fun controlNegativo(motor: MotorDifusoReferencia, casoReal: JObj): ResultadoControl {
+    private fun controlNegativo(motor: MotorDifusoKotlin, casoReal: JObj): ResultadoControl {
         val detalle = ArrayList<String>()
         var detectadas = 0
         var inyectadas = 0
@@ -292,7 +292,7 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
 
     // ------------------------------------------------------------ membresía
 
-    private fun compararMembresia(c: Comparador, motor: MotorDifusoReferencia, m: JObj) {
+    private fun compararMembresia(c: Comparador, motor: MotorDifusoKotlin, m: JObj) {
         etapa = "Pertenencia (entradas)"
         m["entradas"].arr().forEach { ev ->
             val v = ev.obj()
@@ -327,21 +327,21 @@ class Verificador(private val recursos: Recursos, private val progreso: Progreso
 
     // ------------------------------------------------------------ motor, puntajes y niveles
 
-    private fun compararCasoMotor(c: Comparador, motor: MotorDifusoReferencia, caso: JObj, id: String, obs: Observacion) {
+    private fun compararCasoMotor(c: Comparador, motor: MotorDifusoKotlin, caso: JObj, id: String, obs: Observacion) {
         val e = caso["e"].arr().map { it.str() }
         val ev = caso["ev"].arr().map { it.num().double() }
-        // Igual que AnalisisService: indicador (BigDecimal, escala 2) -> toDouble -> EntradaDifusa -> recortada().
-        val entrada = EntradaDifusa(BigDecimal(e[0]).toDouble(), BigDecimal(e[1]).toDouble(), BigDecimal(e[2]).toDouble()).recortada()
-        c.bits("$id ev.tasa", ev[0], entrada.tasaExcedente)
-        c.bits("$id ev.carga", ev[1], entrada.cargaDeuda)
-        c.bits("$id ev.cobertura", ev[2], entrada.coberturaEmergencia)
+        // Igual que AnalisisService: indicador (BigDecimal, escala 2) -> toDouble -> EntradaDifusa -> motor.evaluar. El recorte lo
+        // hace el motor de producción; se comprueba con lo que él mismo declara haber evaluado.
+        val r = motor.evaluar(EntradaDifusa(BigDecimal(e[0]).toDouble(), BigDecimal(e[1]).toDouble(), BigDecimal(e[2]).toDouble()))
+        c.bits("$id ev.tasa", ev[0], r.entradaEvaluada.tasaExcedente)
+        c.bits("$id ev.carga", ev[1], r.entradaEvaluada.cargaDeuda)
+        c.bits("$id ev.cobertura", ev[2], r.entradaEvaluada.coberturaEmergencia)
 
-        val r = motor.evaluar(mapOf("tasa_ahorro" to entrada.tasaExcedente, "deuda_ingreso" to entrada.cargaDeuda, "meses_emergencia" to entrada.coberturaEmergencia))
-        compararSalida(c, "$id salud", caso["salud"].obj(), r.valores.getValue("salud_financiera"), { Niveles.salud(it).name }, obs)
-        compararSalida(c, "$id riesgo", caso["riesgo"].obj(), r.valores.getValue("riesgo_financiero"), { Niveles.riesgo(it).name }, obs)
+        compararSalida(c, "$id salud", caso["salud"].obj(), r.saludFinanciera, { Niveles.salud(it).name }, obs)
+        compararSalida(c, "$id riesgo", caso["riesgo"].obj(), r.riesgoFinanciero, { Niveles.riesgo(it).name }, obs)
 
-        // Traza como la produce el adaptador: reglas con grado > 0, ordenadas por bloque y número.
-        val obtenida = r.activaciones.filter { it.grado > 0.0 }.sortedWith(compareBy({ it.bloque }, { it.numero }))
+        // Traza tal como la entrega el motor de producción: reglas con grado > 0, ordenadas por bloque y número.
+        val obtenida = r.reglasActivadas
         val esperada = caso["traza"].arr().map { it.arr() }
         c.igual("$id traza: reglas activas", esperada.map { "${it[0].str()}#${it[1].num().int()}" }, obtenida.map { "${it.bloque}#${it.numero}" })
         esperada.zip(obtenida).forEach { (x, o) ->

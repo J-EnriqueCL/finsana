@@ -1,7 +1,7 @@
 # Verificación en Android (etapa 2 de la evaluación offline)
 
-App **aislada** que ejecuta en Android el motor difuso de referencia y el **núcleo compartido** (`nucleo/`, el mismo artefacto que
-consume el backend) contra los vectores dorados `referencia/vectores-dorados/v1`, y compara bit a bit o por igualdad exacta de
+App **aislada** que ejecuta en Android el **núcleo compartido** (`nucleo/`, el mismo artefacto que consume el backend, incluido
+su motor difuso de producción `MotorDifusoKotlin`) contra los vectores dorados `referencia/vectores-dorados/v1`, y compara bit a bit o por igualdad exacta de
 cadena. **No es la app
 FinSana**: no guarda datos financieros, no tiene cuentas ni sincronización, no pide permisos (ni internet) y no usa Capacitor.
 
@@ -36,7 +36,6 @@ Dependencias del APK: `kotlin-stdlib` 2.3.21 (y `org.jetbrains:annotations` 13.0
 **El dominio no se copia**: la app consume el JAR del núcleo (Kotlin puro, bytecode Java 17, sin Spring), el mismo artefacto
 que el backend. La tarea `prepararEntradasVerificacion` copia en cada compilación, **sin cambios**, a `app/build/generated/verificacion`:
 
-- `backend/src/test/kotlin/com/finsana/referencia/MotorDifusoReferencia.kt` (motor de **referencia**, no de producción);
 - `backend/src/main/resources/fuzzy/finsana.fcl` y los 9 JSON de `referencia/vectores-dorados/v1` (como `assets`).
 
 y escribe `assets/construccion.json` con la ruta relativa y el SHA-256 de cada uno, las versiones resueltas al compilar (AGP,

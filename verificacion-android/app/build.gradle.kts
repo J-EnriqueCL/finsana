@@ -143,8 +143,7 @@ abstract class PrepararEntradas : DefaultTask() {
 val repositorio: File = rootDir.parentFile
 
 val prepararEntradas = tasks.register<PrepararEntradas>("prepararEntradasVerificacion") {
-    // Solo el motor de referencia (no es producción; sigue en las pruebas del backend). El dominio llega por el JAR del núcleo.
-    fuentesKotlin.from(repositorio.resolve("backend/src/test/kotlin/com/finsana/referencia/MotorDifusoReferencia.kt"))
+    // Ya no se copia ninguna fuente de Kotlin: el dominio y el motor de producción llegan por el JAR del núcleo.
     fuentesNucleo.from(fileTree(repositorio.resolve("nucleo/src/main")) { include("**/*.kt") })
     vectores.from(fileTree(repositorio.resolve("referencia/vectores-dorados/v1")) { include("*.json") })
     fcl.set(repositorio.resolve("backend/src/main/resources/fuzzy/finsana.fcl"))

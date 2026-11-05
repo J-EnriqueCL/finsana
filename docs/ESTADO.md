@@ -1089,4 +1089,29 @@ validada)**. No se tocó el teléfono físico, el backend, el frontend, `nucleo/
   enumera los **otros 8** (el recuento de «8 de 8» se refiere a ellos). La app compara cada uno de esos 8 con el manifiesto, y el propio
   `manifiesto.json` con la huella que `construccion.json` registró al compilar; además exige que «archivos empaquetados = manifiesto + manifiesto.json».
 - **Pendiente real:** ejecutar este APK en el teléfono físico (aprobación aparte); minSdk 26 sin validar por ejecución; adaptador de persistencia y motor de
-  producción; v2/rejilla/secuencias en Android; los commits `82f1825` y el de este cierre no están publicados.
+  producción; v2/rejilla/secuencias en Android. (`82f1825` y `8f7c552` se publicaron después: la rama quedó sincronizada en `8f7c552`.)
+
+## 19. App personal FinSana para Android (Claude, 2026-11-05; en curso, por bloques)
+
+Objetivo: una app instalable de uso personal, sin servidor y sin permiso de internet, que reutiliza el frontend React y ejecuta el núcleo Kotlin con
+SQLite local. Vía aprobada: la WebView carga el `dist` del frontend desde `assets/`; `api()` envía cada petición por un puente nativo a un router local
+que llama a los servicios del núcleo. Un único usuario local (apertura directa; el bloqueo de pantalla del teléfono es la protección). No se toca el
+backend ni la autenticación de la versión web.
+
+### Bloque 0: motor Kotlin de producción (hecho)
+
+- **Antes:** el motor de producción era jFuzzyLogic (`JFuzzyMotorDifusoAdapter`, solo backend); el de referencia (`MotorDifusoReferencia`) vivía en las
+  pruebas, era `internal` y solo servía de oráculo de estudio.
+- **Ahora:** `nucleo/…/difuso/domain/MotorDifusoKotlin.kt` implementa `MotorDifusoService` sin jFuzzyLogic: recorte de entradas, huella SHA-256 de los bytes
+  del FCL, traza de reglas (grado > 0, orden por bloque y número) y `MotorDifusoException` ante FCL inválido, bloque sin activación o valor no finito,
+  igual que el adaptador. El backend sigue usando jFuzzyLogic. `MotorDifusoReferencia` queda en las pruebas, intacto.
+- **Evidencia (no depende de la referencia):** `MotorDifusoKotlinTest` (6/6, backend, sin Spring ni Docker): igualdad de **bits** con los 16 179 casos de
+  los vectores v1 (generados con jFuzzyLogic) y con **jFuzzyLogic en vivo** sobre 41 412 entradas de rejilla (con fronteras y valores fuera de rango) y 40 000
+  pseudoaleatorias con semilla fija (resultado igual, o fallo en ambos); huella `d45f840a…` igual a la del manifiesto y a la de jFuzzyLogic.
+- **En Android:** la verificadora ahora ejecuta `MotorDifusoKotlin` (ya no copia ninguna fuente) con las mismas comparaciones de v1: emulador Pixel_9, API 37,
+  x86_64, `COINCIDE`, control negativo 6/6, integridad 21/21, v1 384 697 comprobaciones y 0 fallos, puerto 314/0. Informes (fuera de Git, sin pisar los
+  anteriores): `emulador-api37-motor-produccion-informe-verificacion.json` (SHA-256 `8302a37b83113337859093c2f5f61af32e6561a3a9c1e9ea91a648c6099e8278`) y `.txt`.
+  **Incidencia:** una primera ejecución del mismo APK no produjo informe en 8 min y no pude diagnosticarla porque desinstalé antes de leer el registro de la
+  app; la repetición, con el mismo APK, terminó en ~62 s. Causa no determinada.
+- **Backend:** `clean build` 683 pruebas, 682 aprobadas, 1 omitida, 0 fallidas; las 41 clases anteriores iguales y la única nueva es `MotorDifusoKotlinTest` (+6).
+
