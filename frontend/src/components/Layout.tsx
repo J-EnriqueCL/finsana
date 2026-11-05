@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useSesion } from '../auth/AuthContext'
 import { CajaError, aApiError, useEnLinea } from './ui'
 import { ApiError } from '../api/http'
+import { esNativo } from '../api/transporte'
 import { AvisoActualizacion } from '../pwa/AvisoActualizacion'
 
 const ENLACES: Array<[string, string]> = [
@@ -17,6 +18,8 @@ const ENLACES: Array<[string, string]> = [
 export function Layout() {
   const { usuario, cerrarSesion } = useSesion()
   const enLinea = useEnLinea()
+  // En la app Android no hay sesión que cerrar (un único usuario local) y funciona sin red: no se muestra «Salir» ni el aviso.
+  const nativo = esNativo()
   const [error, setError] = useState<ApiError | null>(null)
 
   async function salir() {
@@ -41,12 +44,14 @@ export function Layout() {
         </nav>
         <div className="usuario">
           <span title={usuario?.email}>{usuario?.nombre}</span>
-          <button type="button" className="secundario" onClick={salir}>
-            Salir
-          </button>
+          {!nativo && (
+            <button type="button" className="secundario" onClick={salir}>
+              Salir
+            </button>
+          )}
         </div>
       </header>
-      {!enLinea && (
+      {!enLinea && !nativo && (
         <div className="caja alerta" role="status">
           Sin conexión: FinSana necesita red para consultar y guardar datos. No se guarda nada sin conexión.
         </div>

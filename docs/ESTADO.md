@@ -1115,3 +1115,25 @@ backend ni la autenticación de la versión web.
   app; la repetición, con el mismo APK, terminó en ~62 s. Causa no determinada.
 - **Backend:** `clean build` 683 pruebas, 682 aprobadas, 1 omitida, 0 fallidas; las 41 clases anteriores iguales y la única nueva es `MotorDifusoKotlinTest` (+6).
 
+### Bloque 1: carcasa Android, transporte nativo y usuario local (hecho)
+
+- **Proyecto `android/`** (`applicationId` `com.finsana.app`, wrapper y combinación de herramientas de `verificacion-android`: AGP 9.0.0, Gradle 9.3.0, Kotlin
+  2.3.21, minSdk 26, targetSdk 36). Consume el núcleo con `includeBuild("../nucleo")`. **Sin permisos** (0, comprobado con `aapt2`), `allowBackup` apagado y sin
+  copias en la nube. Compilar: `android\compilar.ps1 assembleDebug` (construye el frontend, lo copia a `assets/www` y lanza Gradle; `-SinFrontend` lo omite).
+- **Dependencias:** además del núcleo, **`androidx.webkit:webkit:1.17.1`** (aprobada): `WebViewAssetLoader` y `addWebMessageListener`; estable, exige compileSdk 33 y
+  AGP 7.2 (comprobado en los metadatos del AAR; las 1.15 a 1.18 tienen los mismos requisitos). Para pruebas, `junit:junit:4.13.2` (ejecutor por defecto de AGP).
+- **Cómo se conectan interfaz y servicios:** la WebView carga el frontend desde `assets/www` en `https://appassets.androidplatform.net` (sin `file://`, sin servidor). El
+  frontend envía cada petición de `api()` por `window.finsanaNativo.postMessage` (solo para ese origen); el nativo la valida (`ValidadorSolicitud`), la ejecuta en el
+  hilo de datos único y responde por el mismo canal (`ProcesadorPuente`; el cuerpo viaja como texto JSON escapado, sin `evaluateJavascript`). Todo mensaje recibe una
+  respuesta; en el frontend un temporizador de 20 s rechaza lo que no responda. Transporte (`transporte/`), router y reglas (`api/`) y datos están separados.
+- **Seguridad de la vista:** origen único; el listener vuelve a comprobar origen y marco principal; navegación y recursos de otros orígenes bloqueados (403);
+  respuestas locales con CSP estricta (`connect-src 'self'`, sin scripts externos); sin acceso a archivos ni contenido de otras apps; sin ventanas múltiples.
+- **Usuario local:** un único usuario (`id` 1, «Yo»), apertura directa; `/auth/yo` y `/auth/csrf` existen solo por compatibilidad del cliente; registro e inicio de sesión
+  devuelven 404. No cambia la autenticación del backend ni de la versión web. El frontend, en la app, no registra el service worker ni muestra «Salir» ni el aviso de red.
+- **Frontend:** `api/transporte.ts` (nuevo), una rama en `enviar()` de `http.ts`, `registrar.ts` y `Layout.tsx`. El funcionamiento web no cambia (sin puente, todo va por `fetch`).
+- **Pruebas:** frontend `typecheck` correcto y **26/26** (14 anteriores + 12 del transporte: correlación por id, abortar, respuesta tardía, canal roto, TIMEOUT); Android JVM
+  **35/35** (JSON estricto, validador del puente, router y mapeo de errores, procesador). **En el emulador** (Pixel_9, API 37, x86_64) el frontend real carga con el
+  usuario local y recibe los errores del router con el formato del backend.
+- **Hallazgo:** el motor de expresiones regulares de Android (ICU) rechaza una `}` suelta que la JVM acepta; las pruebas JVM no lo detectaron y la app se cerró al arrancar
+  (corregido: llaves escapadas). Por eso lo que depende del entorno Android debe probarse también en el emulador.
+

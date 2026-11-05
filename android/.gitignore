@@ -1,0 +1,19 @@
+# Rutas locales de esta PC (SDK, JDK y, más adelante, la clave de firma): nunca en Git.
+/local.properties
+*.keystore
+*.jks
+
+# Artefactos y cachés de compilación.
+/build/
+/app/build/
+/.gradle/
+/.kotlin/
+*.apk
+*.aab
+*.idsig
+
+# Copia del frontend construido (la genera compilar.ps1 desde ../frontend).
+/app/src/main/assets/www/
+
+# Informes de las autopruebas en el emulador.
+/informes/

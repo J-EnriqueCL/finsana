@@ -1,11 +1,13 @@
+import { esNativo } from '../api/transporte'
 import { EVENTO_NUEVA_VERSION } from './AvisoActualizacion'
 
 /**
  * Registra el service worker SOLO en la build de producción (en desarrollo se evita para no mezclar cachés viejas).
  * El service worker (public/sw.js) cachea únicamente código estático; `/api/**` va siempre por red.
+ * En la app Android no se registra: los archivos ya viajan dentro del APK y la API no es de red.
  */
 export function registrarServiceWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || esNativo()) return
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js')

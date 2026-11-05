@@ -1,0 +1,66 @@
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+
+plugins {
+    id("com.android.application")
+}
+
+// ---------------------------------------------------------------- versiones exigidas (las mismas que verificacion-android)
+
+val kotlinExigido = "2.3.21"
+val kotlinResuelto: String = project.getKotlinPluginVersion()
+check(kotlinResuelto == kotlinExigido) {
+    "Kotlin Gradle Plugin resuelto = $kotlinResuelto; esta app exige exactamente $kotlinExigido"
+}
+
+android {
+    namespace = "com.finsana.app"
+    compileSdk {
+        version = release(36) {
+            minorApiLevel = 1
+        }
+    }
+    buildToolsVersion = "36.0.0"
+
+    defaultConfig {
+        applicationId = "com.finsana.app"
+        minSdk = 26 // java.time (YearMonth, Instant, Clock...) existe desde Android 8.0 (API 26)
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1-bloque1"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // PROVISIONAL: firmada con la clave de depuración local, solo para desarrollo y pruebas en el emulador.
+            // Antes de guardar datos reales se usará una clave propia, estable y respaldada (docs/ESTADO.md §19).
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    // El núcleo compartido (includeBuild ../nucleo en settings.gradle.kts): reglas financieras y motor difuso.
+    implementation("com.finsana:finsana-nucleo:0.1.0-SNAPSHOT")
+
+    // Única dependencia de AndroidX. Justificación: WebViewAssetLoader (servir el frontend desde assets en un origen https
+    // propio, sin file:// ni servidor) y WebViewCompat.addWebMessageListener (mensajería asíncrona con origen restringido,
+    // sin exponer objetos Java a cualquier página). 1.17.1: última versión estable con parche de la serie 1.17; exige
+    // compileSdk 33 y AGP 7.2, compatibles con esta combinación (AGP 9.0.0, compileSdk 36.1, minSdk 26).
+    implementation("androidx.webkit:webkit:1.17.1")
+
+    // Pruebas unitarias en la JVM de la lógica sin Android (validación del puente, JSON, router). JUnit 4 es el ejecutor
+    // que AGP usa por defecto.
+    testImplementation("junit:junit:4.13.2")
+}
