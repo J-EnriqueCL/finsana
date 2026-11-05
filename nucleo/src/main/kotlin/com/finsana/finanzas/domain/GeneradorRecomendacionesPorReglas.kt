@@ -17,7 +17,6 @@ import com.finsana.finanzas.domain.CodigoRecomendacion.REFERENCIA_ESTIMADA
 import com.finsana.finanzas.domain.TipoRecomendacion.ACCION
 import com.finsana.finanzas.domain.TipoRecomendacion.ALERTA
 import com.finsana.finanzas.domain.TipoRecomendacion.INFORMATIVA
-import org.springframework.stereotype.Component
 import java.math.BigDecimal
 
 /**
@@ -32,8 +31,9 @@ import java.math.BigDecimal
  *   sobre ellos.
  *
  * Orden de salida: alertas, acciones e informativas, y dentro de cada tipo el orden de este archivo.
+ *
+ * Sin estado ni transacciones; en el backend el bean se declara en `ServiciosAnalisisConfig`.
  */
-@Component
 class GeneradorRecomendacionesPorReglas : GeneradorRecomendaciones {
 
     override fun generar(entradas: EntradasRecomendacion): List<Recomendacion> {

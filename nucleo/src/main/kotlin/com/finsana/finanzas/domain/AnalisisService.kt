@@ -7,8 +7,7 @@ import com.finsana.shared.domain.DatosInsuficientesException
 import com.finsana.shared.domain.MotivoDato
 import com.finsana.shared.domain.RecursoNoEncontradoException
 import com.finsana.shared.domain.ReglaNegocioException
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import com.finsana.shared.domain.Transacciones
 import java.time.Clock
 import java.time.Instant
 import java.time.YearMonth
@@ -26,14 +25,16 @@ import java.time.YearMonth
  * esos meses, así que todas las lecturas describen el mismo estado aunque cada consulta vea su propia versión
  * (`READ COMMITTED`). El análisis NO lee los saldos vivos (activos, deudas, pasivos): solo los declarados del periodo.
  *
- * Las cabeceras de los tres meses anteriores se **crean** si no existen y luego se bloquean: `FOR UPDATE` no
+ * Las cabeceras de los tres meses anteriores se **crean** si no existen y luego se bloquean: `FOR NO KEY UPDATE` no
  * bloquea una fila ausente, y sin la fila un cierre concurrente de ese mes podría colarse entre la lectura de su
  * estado y la de sus movimientos. Una cabecera recién creada está ABIERTA, equivalente a su ausencia.
  *
  * Esto reduce los bloqueos cruzados, pero no los descarta: si PostgreSQL detecta uno, aborta una transacción y la
  * API responde 409 para reintentar.
+ *
+ * El límite transaccional lo pone [Transacciones]: `calcular` en una escritura y las consultas en lecturas; los servicios
+ * de periodo, resumen y gasto de referencia se unen a la transacción de `calcular`.
  */
-@Service
 class AnalisisService(
     private val periodos: PeriodoRepositorio,
     private val periodoService: PeriodoService,
@@ -44,6 +45,7 @@ class AnalisisService(
     private val recomendaciones: GeneradorRecomendaciones,
     private val repositorio: AnalisisRepositorio,
     private val reloj: Clock,
+    private val transacciones: Transacciones,
 ) {
 
     /**
@@ -54,8 +56,7 @@ class AnalisisService(
      * @throws DatosInsuficientesException si falta algún dato para evaluar.
      * @throws com.finsana.difuso.domain.MotorDifusoException si falla el motor (nada se guarda).
      */
-    @Transactional
-    fun calcular(usuarioId: Long, mes: YearMonth): AnalisisFinanciero {
+    fun calcular(usuarioId: Long, mes: YearMonth): AnalisisFinanciero = transacciones.escritura("$OPERACION.calcular") {
         exigirTerminadoYCerrado(usuarioId, mes) // salida temprana sin crear filas ni bloquear
 
         val ahora = Instant.now(reloj)
@@ -125,20 +126,20 @@ class AnalisisService(
             traza = resultado.reglasActivadas,
             recomendaciones = recs,
         )
-        return repositorio.guardar(usuarioId, nuevo)
+        repositorio.guardar(usuarioId, nuevo)
     }
 
-    @Transactional(readOnly = true)
-    fun obtener(usuarioId: Long, id: Long): AnalisisFinanciero =
+    fun obtener(usuarioId: Long, id: Long): AnalisisFinanciero = transacciones.lectura("$OPERACION.obtener") {
         repositorio.buscar(usuarioId, id) ?: throw RecursoNoEncontradoException("Análisis")
-
-    @Transactional(readOnly = true)
-    fun listar(usuarioId: Long, mes: YearMonth, pagina: Int = 0, tamano: Int = TAMANO_POR_DEFECTO): Pagina<AnalisisFinanciero> {
-        if (pagina < 0 || tamano !in 1..TAMANO_MAXIMO) {
-            throw ReglaNegocioException("PAGINACION_INVALIDA", "pagina >= 0 y tamano entre 1 y $TAMANO_MAXIMO")
-        }
-        return repositorio.listar(usuarioId, mes, pagina, tamano)
     }
+
+    fun listar(usuarioId: Long, mes: YearMonth, pagina: Int = 0, tamano: Int = TAMANO_POR_DEFECTO): Pagina<AnalisisFinanciero> =
+        transacciones.lectura("$OPERACION.listar") {
+            if (pagina < 0 || tamano !in 1..TAMANO_MAXIMO) {
+                throw ReglaNegocioException("PAGINACION_INVALIDA", "pagina >= 0 y tamano entre 1 y $TAMANO_MAXIMO")
+            }
+            repositorio.listar(usuarioId, mes, pagina, tamano)
+        }
 
     private fun exigirTerminadoYCerrado(usuarioId: Long, mes: YearMonth) {
         if (mes >= YearMonth.now(reloj) || periodos.buscar(usuarioId, mes)?.estado != EstadoPeriodo.CERRADO) {
@@ -165,5 +166,8 @@ class AnalisisService(
     companion object {
         const val TAMANO_POR_DEFECTO = 20
         const val TAMANO_MAXIMO = 100
+
+        /** Prefijo de los nombres de transacción: el mismo que asignaba `@Transactional` (`clase.método`). */
+        private val OPERACION: String = AnalisisService::class.java.name
     }
 }

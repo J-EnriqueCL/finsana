@@ -39,13 +39,13 @@ cd backend
 - `nucleo/src/main/kotlin/com/finsana/...`: núcleo compartido (Kotlin puro, **sin Spring ni JPA**, bytecode Java 17,
   solo `kotlin-stdlib`), incluido desde el backend con `includeBuild("../nucleo")` (coordenada `com.finsana:finsana-nucleo`).
   Mismos paquetes que en el backend. Contiene `difuso/domain/{ModeloDifuso,MotorDifusoService}.kt`, `shared/domain/{Excepciones,Transacciones}.kt`
-  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio,ResumenPeriodoService,GastoReferenciaService,PeriodoService,MovimientoService}.kt`
-  (fases 1a, 1b, 2 y 3, `docs/ESTADO.md` §11–16).
+  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio,ResumenPeriodoService,GastoReferenciaService,PeriodoService,MovimientoService,IndicadorFinancieroService,GeneradorRecomendacionesPorReglas,AnalisisService}.kt`
+  (fases 1a, 1b, 2, 3 y 4, `docs/ESTADO.md` §11–17).
   Los servicios del núcleo no llevan anotaciones: declaran su límite con el puerto `Transacciones` (`escritura`/`lectura` + `"Clase.metodo"`). En
   el backend lo implementa `TransaccionesSpring`, que replica `@Transactional`, y los beans se declaran en `*Config`
-  (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`, `ServiciosPeriodoMovimientoConfig`). Una llamada interna entre métodos públicos
-  usa una función privada sin transacción (como la auto-invocación sin proxy). G4 (`AnalisisService`) sigue en el backend
-  con `@Transactional`; migrarlo exige revisar antes sus transacciones. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
+  (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`, `ServiciosPeriodoMovimientoConfig`, `ServiciosAnalisisConfig`). Una llamada interna
+  entre métodos públicos usa una función privada sin transacción (como la auto-invocación sin proxy). Ya no queda ningún servicio con `@Transactional`
+  en el backend. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
   núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` aún lee las rutas anteriores: pendiente de adaptar.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
 - `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)

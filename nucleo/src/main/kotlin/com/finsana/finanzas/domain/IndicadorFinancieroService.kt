@@ -1,6 +1,5 @@
 package com.finsana.finanzas.domain
 
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -10,8 +9,9 @@ import java.math.RoundingMode
  *
  * Un indicador sin divisor devuelve [Calculo.NoCalculable] con su motivo (nunca 0 ni una división por
  * cero). Los resultados se redondean a [ESCALA] decimales con HALF_UP.
+ *
+ * Sin estado ni transacciones; en el backend el bean se declara en `ServiciosAnalisisConfig`.
  */
-@Service
 class IndicadorFinancieroService {
 
     fun calcular(

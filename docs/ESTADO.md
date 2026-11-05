@@ -834,8 +834,9 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
     añadida, ambas cosas aprobadas por el desarrollador: **124/124**, guardado como referencia.
 - **Lo que fija (124 pruebas):**
   - **G3-C1 (14):** cada método solo usa una transacción física propia, con nombre `Clase.metodo`, `readOnly` según lo declarado, `read committed`
-    y COMMITTED, y abre **una sola entrada** en el gestor. `PeriodoService.consultar` (4 lecturas) y `MovimientoService.consultar` no añaden entradas
-    anidadas.
+    y COMMITTED, y abre **una sola entrada** en el gestor. `PeriodoService.consultar` (4 lecturas) y `MovimientoService.consultar` no registran una
+    segunda entrada de servicio. La sonda anota solo las entradas al gestor con nombre de servicio del dominio o de transacción externa de la prueba;
+    no ve las de los repositorios de Spring Data, que se unen a la transacción en curso.
   - **G3-C2 (6):** un fallo tras la escritura real deja Hibernate sin pendientes y el SQL enviado sin confirmar, y revierte todo, también las
     cabeceras creadas en la llamada.
   - **G3-RC (42):** `RuntimeException`/`Error` revierten; `IOException` confirma. Se propaga la misma instancia, con el nombre, el `readOnly`, el
@@ -913,4 +914,75 @@ Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo
   - G4 (`AnalisisService`), `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas`.
   - `verificacion-android`, sin adaptar.
   - El motor Kotlin de producción.
+  - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
+
+## 17. Fase 4 (G4 `AnalisisService`, `IndicadorFinancieroService`, `GeneradorRecomendacionesPorReglas`): implementada y verificada (Claude, 2026-11-05, ejecución autónoma; commit pendiente de aprobación)
+
+Orden: se inspeccionaron las dependencias antes de mover nada. `AnalisisService` usa los otros dos (por constructor, y el generador por su puerto
+`GeneradorRecomendaciones`), así que se extrajeron primero **B** (indicadores), luego **C** (recomendaciones) y al final **A** (análisis), verificando
+cada bloque antes de pasar al siguiente. Solo PostgreSQL desechable de Testcontainers; no se usó la base de uso ni el PostgreSQL de desarrollo.
+
+- **Línea base** (HEAD `8662989`, árbol sin cambios de código): `clean build` = 642 pruebas en 39 clases, 641 aprobadas, 1 omitida (el exportador),
+  0 fallidas; **idéntico clase por clase** a la verificación aislada de G3. Informes de caracterización de G3, G2 y patrimonio idénticos byte a byte.
+- **Caracterización previa** (sobre el código con `@Transactional`/`@Service`/`@Component`, antes de mover nada):
+  - `TransaccionesAnalisisCaracterizacionTest` (34) con `SondaAnalisis` (envuelve solo `AnalisisRepositorio`) y la sonda de G3 (puertos de periodos,
+    saldos y movimientos, meses bloqueados y entradas en el gestor). Cubre:
+    - **G4-C1 (3):** `calcular` ocurre en UNA sola transacción física. Las **entradas lógicas** al gestor de los servicios participantes son cuatro,
+      no una: la de `calcular` abre la transacción y las otras tres se unen a ella (no abren otra). La sonda solo registra entradas de servicios del
+      dominio y de transacciones externas de la prueba, no las de los repositorios. Lo observado = `calcular(nueva, rw)`,
+      `PeriodoService.evaluarSuficiencia(unida, ro)`, `ResumenPeriodoService.resumen(unida, ro)`, `GastoReferenciaService.calcular(unida, ro)`.
+      `obtener` y `listar`: una entrada de solo lectura cada una, sin bloqueos.
+    - **G4-C2 (3):** un fallo tras guardar (con y sin cabeceras anteriores) o un fallo del motor revierte todo: ni análisis, ni recomendaciones,
+      ni las cabeceras creadas en la ventana. Hibernate sin pendientes y otra conexión no ve nada antes del rollback.
+    - **G4-RC (9), G4-P1 (3), G4-PR (2), G4-P3 (3):** `RuntimeException`/`Error` revierten, `IOException` confirma, misma instancia, nombre,
+      `readOnly`, aislamiento por defecto y sin timeout; unión a una externa de escritura/lectura; rollback-only.
+    - **G4-P2 (1):** `calcular` dentro de una externa de solo lectura falla en el `INSERT … ON CONFLICT` de `obtenerOCrearBloqueado`, se revierte
+      y no confirma nada.
+    - **G4-K1 (2) y G4-K2 (1):** `calcular` pide julio, agosto, septiembre y octubre **en ese orden**. Con historial, las cuatro cabeceras están
+      bloqueadas al guardar; sin cabeceras anteriores, las tres creadas no son visibles para otra conexión (aún no confirmadas) y octubre está
+      bloqueada. Junio, fuera de la ventana, no se toca. Todo se libera al confirmar su transacción (K1) o la externa (K2).
+    - **G4-R (5):** el análisis y las recomendaciones guardados coinciden con lo devuelto, y `obtener` devuelve las mismas recomendaciones en el mismo
+      orden (5 escenarios: válido, estimado sin historial, excedente negativo, reserva cero, carga elevada). **G4-O (1):** otro usuario no obtiene ni
+      lista; su `calcular` da `ANALISIS_PERIODO_ABIERTO` sin crear ni bloquear cabeceras y sin tocar los datos del propietario. **G4-B (1):** nombres
+      de bean y tipos.
+  - `RecomendacionesCaracterizacionTest` (1): rejilla de **14 400 combinaciones** alrededor de cada umbral, con la SHA-256 del texto completo de cada
+    resultado; huella global `a38a211a48c9c3c885ae4a6077d126edf01d8dff7f2bc775eee01bdc59881c01`.
+  - **Registro de intentos:** intento 1, 34 + 1 pruebas con 8 fallos, todos en `obtener` y `listar` de G4-P3/G4-RC. Causa: un defecto de **mi
+    arnés** (en un `@TestFactory`, `@BeforeEach` corre una vez por fábrica, no por prueba dinámica, y el fallo inyectado en `calcular` seguía
+    activo). Se corrigió el arnés con `nuevoUsuarioLimpio()`, sin cambiar producción ni aserciones. Intento 2: 35/35. Todas las expectativas
+    deducidas coincidieron; no hubo hallazgos nuevos.
+- **Bloque B** (`IndicadorFinancieroService`): `git mv` sin cambios de contenido (SHA-256 iguales), se quitó `@Service`, y el bean pasó a
+  `ServiciosAnalisisConfig` (`indicadorFinancieroService`). Pruebas del servicio, de análisis y de ciclo: sin fallos; las dos caracterizaciones
+  nuevas, idénticas. Exportador: 9 archivos con las huellas de `v1`.
+- **Bloque C** (`GeneradorRecomendacionesPorReglas`): `git mv` sin cambios de contenido, se quitó `@Component`; bean `generadorRecomendacionesPorReglas`
+  (tipo concreto, como antes). 104 pruebas en 7 clases sin fallos; caracterizaciones idénticas.
+- **Bloque A** (`AnalisisService`): `git mv` y adaptación: sin Spring, `transacciones: Transacciones` como último parámetro, `calcular` en
+  `escritura`, `obtener` y `listar` en `lectura`, con los nombres `AnalisisService.<método>` de siempre; los `return` finales pasan a ser la
+  expresión final y `TAMANO_*` siguen públicos. Bean `analisisService` en `ServiciosAnalisisConfig`. No hay auto-invocaciones entre métodos
+  públicos, así que no hizo falta extraer funciones privadas. El KDoc decía `FOR UPDATE`: se corrigió a `FOR NO KEY UPDATE` (H7). Sin *smart casts*
+  entre módulos. Pruebas, solo el constructor de `AnalisisServiceTest`.
+- **Verificación final:**
+  - `clean build` con Testcontainers: **677 pruebas en 41 clases: 676 aprobadas, 1 omitida (el exportador), 0 fallidas, 0 errores**. Las 39 clases de la
+    línea base tienen **exactamente** los mismos resultados; las únicas diferencias son las 2 clases nuevas: `TransaccionesAnalisisCaracterizacionTest`
+    (34) y `RecomendacionesCaracterizacionTest` (1), es decir, +35.
+  - Los 5 informes de caracterización (G4, rejilla, G3, G2, patrimonio) son idénticos byte a byte a sus referencias; `AnalisisConcurrenciaIntegrationTest`
+    (7) y `CicloPeriodoIntegrationTest` (10) igual que antes.
+  - Exportador hacia una carpeta temporal: los 9 archivos con la misma SHA-256 que `v1` y su manifiesto; FCL `d45f840a…` sin cambios.
+  - Núcleo: 110 clases, todas versión 61, sin referencias a Spring, Jakarta ni Hibernate. Ninguna clase ni fuente con la misma ruta en núcleo y
+    backend. En el backend ya no queda ningún `@Transactional` ni `@Service`/`@Component` en el dominio; solo `TransaccionesSpring` usa la API de
+    transacciones de Spring.
+  - Registro de intentos del `clean build`: el primero falló con 12 pruebas, todas de la caracterización de G3 (`initializationError`), por
+    `FATAL: sorry, too many clients already (53300)` al crear su contexto de Spring. No fue una regresión: la clase nueva añadía un contexto más (con
+    su pool) al mismo PostgreSQL desechable. Se añadió `@DirtiesContext(AFTER_CLASS)` **solo** a `TransaccionesAnalisisCaracterizacionTest`, sin tocar
+    aserciones ni referencias. El segundo intento lo interrumpió el usuario. El tercero pasó.
+- **Limitaciones y observaciones (no corregidas):**
+  - La suite de integración queda cerca del límite de conexiones del PostgreSQL desechable: cada configuración distinta de `@Import` crea un contexto
+    con su pool. Sin `@DirtiesContext` en la clase nueva, el build fallaba. Otro contexto nuevo en el futuro podría reabrir el problema. No se midió
+    el límite exacto ni se cambió la configuración del contenedor ni del pool.
+  - H2, H3, H5, H6 y H7 siguen como se documentaron; no se corrigieron. G4-K1 observa, no garantiza, que no hay interbloqueos.
+  - `verificacion-android` no se adaptó (su `Verificador` construye `IndicadorFinancieroService()` y `GastoReferenciaService`): sigue sin validar la
+    estructura nueva.
+- **Pendiente:**
+  - Verificación en un worktree aislado del commit, cuando se apruebe.
+  - Adaptar `verificacion-android` y el motor Kotlin de producción.
   - El servidor de desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
