@@ -1,0 +1,15 @@
+{"formato":"finsana-vectores-dorados","version":1,
+"generador":{"clase":"com.finsana.referencia.ExportadorVectoresDoradosTest","motor":"jFuzzyLogic","commit":"1f421d1b17","java":"25.0.2","vendedorJava":"Oracle Corporation"},
+"fcl":{"recurso":"fuzzy/finsana.fcl","sha256":"d45f840a1c5356d7efa2b70be0101201aab098476e666826ba26eeb39a58edad"},
+"versionModelo":"formulas=1;referencia=1;fcl=1;niveles=1;recomendaciones=1",
+"semilla":20261104,
+"archivos":[
+{"nombre":"membresia.json","sha256":"72b9c092a121a593ecbb4919cdf96ed47d470e2b147c7e6fef80c555bd8f70fe","elementos":56609},
+{"nombre":"motor-casos.json","sha256":"1c7f2e540068c3036f7cd9239039c32716500694dc6518d991b8f3f0fa95d6ca","elementos":12},
+{"nombre":"motor-frontera.json","sha256":"31ab205a3a3f72e55e61be66a43c3a67c803e8024cd43e3d876ef0113ddbd9cb","elementos":12167},
+{"nombre":"motor-aleatorio.json","sha256":"b8dd9e9fde418485c91deb799e1826ad32c8d4f789c324ce4f359f5810095310","elementos":4000},
+{"nombre":"puntajes.json","sha256":"da2f457b4cb59f65c5ad00130ba151e0c0b755c5833b5eee50aacc21a3a4b231","elementos":68},
+{"nombre":"indicadores.json","sha256":"b9c3e99e6ef42a9f07b31279983a55cc1c32463210a28da9b1bbe06058220f1c","elementos":1639},
+{"nombre":"gasto-referencia.json","sha256":"b7ba0e4604151b7871d10dad549ff5ef03df8ed347ef2068f7943fa686012eb5","elementos":314},
+{"nombre":"estudio.json","sha256":"12741f692005ee85a2e26cea55835579609fe28361df0d7b8b2290ad7f0c4dd1","elementos":6}
+]}
