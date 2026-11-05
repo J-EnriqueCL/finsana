@@ -166,10 +166,13 @@ internal fun ConsultaPeriodo.aRespuesta() = PeriodoResponse(
     estado = estado,
     cerradoEn = cerradoEn,
     saldos = saldo?.aRespuesta(),
-    suficiencia = when (suficiencia) {
-        is SuficienciaPeriodo.Suficiente -> SuficienciaResponse(true, emptyList())
+    suficiencia = when (val s = suficiencia) {
+        is SuficienciaPeriodo.Suficiente ->
+            SuficienciaResponse(true, emptyList())
         is SuficienciaPeriodo.Insuficiente ->
-            SuficienciaResponse(false, suficiencia.motivos.map { MotivoResponse(it.name, it.mensaje) })
+            SuficienciaResponse(false, s.motivos.map {
+                MotivoResponse(it.name, it.mensaje)
+            })
     },
 )
 

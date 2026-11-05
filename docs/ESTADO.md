@@ -461,3 +461,292 @@ verificar la PWA; decidir cómo servir el frontend en producción: el backend ho
 
 **Supuestos de la implementación:** `HashRouter`, CSS propio, service worker manual, procedencia de saldos derivada de si el usuario modifica
 los valores; lista completa en [frontend.md](frontend.md#supuestos-decisiones-menores-elegida-la-opción-más-sencilla).
+
+### Arranque local en esta PC (Claude, 2026-11-04 15:12; solo comprobaciones HTTP, **no** prueba de navegador)
+
+- **Entorno:** Java 25.0.2, Gradle wrapper 9.8.2, Docker 29.9.2, Compose v5.6.1, Node v26.13.0 / npm 11.20.0.
+- **Base de destino (identificada antes de arrancar Spring, solo lectura):** contenedor existente `finsana-postgres` (`postgres:16`, PostgreSQL 16.15,
+  local, volumen `finsana_finsana-pgdata`), base `finsana`, usuario por defecto del compose. **Flyway en v6, 6 de 6 migraciones exitosas, ninguna
+  pendiente; todas las tablas con 0 filas** (usuario, registro_mensual, movimiento, deuda, activo, pasivo, saldo_periodo, analisis_financiero,
+  recomendacion), así que la guarda de V6 no estaba en juego. Spring registró «Successfully validated 6 migrations» y «Schema is up to date. No migration necessary.».
+- **Backend:** `gradlew.bat bootRun --args="--spring.profiles.active=dev"`; «Started FinSanaApplicationKt in 6.6 s», escucha en `127.0.0.1:8080`.
+  No se ejecutó la batería de pruebas del backend en esta comprobación.
+- **Frontend:** `npm.cmd run dev`; Vite 6.4.5 listo en `http://localhost:5173/` (solo `::1`, sin `--host`).
+- **Comprobado por HTTP (no es prueba de navegador):** `/` → 200 con `<title>FinSana</title>`; `/src/main.tsx`, `App.tsx`, `pages/Acceso.tsx`,
+  manifest e icono → 200; `GET /api/v1/auth/csrf` vía el proxy → 200 con `XSRF-TOKEN` (`Path=/; SameSite=Strict`, sin `Secure` por ser perfil dev) y
+  `Cache-Control: no-store`; `GET /api/v1/auth/yo` sin sesión → 401. Tras las pruebas, `usuario` sigue con 0 filas: no se registró nada.
+- **No comprobado:** renderizado real de la pantalla de acceso, consola y red del navegador; registro, login y el resto de pantallas.
+- **Observación:** el compose publica PostgreSQL como `0.0.0.0:5432` (accesible desde la red local). No se cambió; si no lo quieres, el cambio sería
+  `"127.0.0.1:${FINSANA_DB_PORT:-5432}:5432"` en `docker-compose.yml` (requiere recrear el contenedor, sin tocar el volumen).
+
+### PostgreSQL limitado a 127.0.0.1 (Claude, 2026-11-04 ~15:20, esta PC)
+
+- **Cambio aprobado y aplicado:** `docker-compose.yml`, una línea: `"127.0.0.1:${FINSANA_DB_PORT:-5432}:5432"` (antes publicaba en `0.0.0.0`).
+- **Primer intento de recrear (`docker compose up -d postgres`) falló** al iniciar el contenedor nuevo: `ports are not available: listen tcp4 127.0.0.1:5432: bind: Solo se permite un uso de cada dirección de socket`; el contenedor quedó en `Created`. Causa **no confirmada** (hipótesis: el
+  puerto del contenedor anterior aún se estaba liberando; al revisar poco después nada escuchaba en 5432). El volumen no se tocó.
+- **Único reintento autorizado: correcto.** Contenedor `Up (healthy)`, publicación `5432/tcp -> 127.0.0.1:5432`, único listener `127.0.0.1:5432`, volumen
+  `finsana_finsana-pgdata` montado en `/var/lib/postgresql/data`.
+- **Flyway:** v1 a v6, todas `success = true`, sin migraciones nuevas. **Recuentos sin cambio:** 0 filas en usuario, registro_mensual, movimiento, deuda, activo,
+  pasivo, saldo_periodo, analisis_financiero y recomendacion (comprobado antes del arranque del backend y de nuevo tras él: `usuario` = 0).
+- **Backend** (perfil dev, nuevo PID 38844, `127.0.0.1:8080`): «Successfully validated 6 migrations», «Schema "public" is up to date», «Started FinSanaApplicationKt». Vite sigue en `localhost:5173`.
+- **Proxy:** `GET http://localhost:5173/api/v1/auth/csrf` → 200, `XSRF-TOKEN` con `Path=/; SameSite=Strict`, `Cache-Control: no-store`. Solo HTTP; no es prueba de navegador.
+- No se usó `down`, `-v`, `volume rm` ni `prune`; no se registraron usuarios.
+
+## 9. Evaluación offline, etapa 1: estudio del motor y vectores dorados (Claude, 2026-11-04, esta PC)
+
+Investigación autorizada; **no** se implementó almacenamiento, cifrado, sincronización ni UI offline, y no se eligió todavía entre PWA y
+Android. Sin cambios en producción, en el FCL (SHA-256 sigue `d45f840a…edad`) ni en pruebas existentes; sin dependencias nuevas; no se usó
+ninguna base de datos. Archivos nuevos (sin commit):
+
+- `backend/src/test/kotlin/com/finsana/referencia/ExportadorVectoresDoradosTest.kt`: exportador aislado. Solo corre con
+  `FINSANA_EXPORTAR_VECTORES=1`; sin ella **se omite** (comprobado: `tests="1" skipped="1"`). No levanta Spring ni abre conexiones.
+- `backend/src/test/kotlin/com/finsana/referencia/MotorDifusoReferencia.kt`: reimplementación independiente del algoritmo (solo pruebas).
+- `referencia/vectores-dorados/README.md` (formato y semántica) y `referencia/vectores-dorados/v1/*.json` (≈ 7.2 MB, datos sintéticos).
+
+**Ejecutado** (JDK 25.0.2, Gradle `--no-daemon`): la exportación pasó tres veces. Los 7 archivos de datos salieron **idénticos byte a byte**
+en las tres; `estudio.json` también, una vez quitado un campo de tiempo de ejecución que tenía la primera versión.
+
+**Lectura del motor** (fuentes `.java` incluidas en el JAR fijado `1f421d1b17`, contrastadas con su bytecode con `javap`): COG discreto de
+1000 puntos (`sipush 1000`), abscisas `x += 0.1` acumuladas desde 0, sin incluir 100; suma izquierda; `NaN` si la suma es 0. Detalle en el README.
+
+**Resultados medidos** (`referencia/vectores-dorados/v1/estudio.json`):
+
+| Comparación | Casos | Resultado |
+|---|---|---|
+| Reimplementación vs jFuzzyLogic (salud, riesgo, traza) | 516 028 (12 167 frontera + 4 000 aleatorios + 12 casos + rejilla de 499 849) | **0 diferencias de bits**; trazas idénticas |
+| Pertenencia, reimplementación vs jFuzzyLogic | 56 609 valores | 0 diferencias de bits |
+| Variante `x = i × paso` | 16 167 | bits distintos en 97.4 % (salud) y 99.6 % (riesgo); máx. 9.5e-13; sin cambios en 6 ni 2 decimales en estos casos |
+| Variante 1001 puntos (incluye 100) | 16 167 | máx. 0.068; cambia el puntaje mostrado en 824 (salud) y 3 608 (riesgo) casos; 1 cambio de nivel |
+| jFuzzyLogic vs integral continua (punto medio, 100 000 puntos) | 500 | máx. 0.031 (salud) y 0.035 (riesgo); cambia el mostrado en 63 y 268 casos |
+| Distancia a frontera HALF_UP (salidas de jFuzzyLogic) | 1 032 056 | 2 decimales: mínima 1.45e-6. 6 decimales: mínima **2.6e-14**; 73 casos a < 1e-9 y 6 a < 1e-12 |
+| `BigDecimal.valueOf(d)` vs valor binario exacto al redondear | 1 032 056 | 0 discrepancias a 2 y a 6 decimales |
+
+**Indicadores** (`indicadores.json`, servicio real): hay empates negativos (`-0.125 → -0.13`), no existe `-0.00` y hay resultados de 17 cifras
+(`-19999999999999700.00`), fuera del entero seguro de JavaScript.
+
+**Compatibilidad Android de jFuzzyLogic (análisis estático con `jdeps`; NO ejecutado en Android):** el cierre de clases alcanzable desde `FIS`
+(147 clases: 105 del JAR, incluido el runtime de ANTLR 3) solo usa 42 clases de `java.base` (`java.io`, `java.lang`, `java.util`) y no usa
+reflexión. Bytecode versión 50 (Java 6). Pero el JAR "gordo" (2 260 clases) trae ANTLRWorks, JFreeChart y JGoodies (Swing/AWT, `java.desktop`
+y APIs `com.apple.eawt` eliminadas), que no existen en Android: haría falta reducción R8 con reglas o reempaquetar. Licencia LGPL-3.0 (POM
+de JitPack). `jdeps` no ve reflexión ni comportamiento en tiempo de ejecución: **no se declara compatible**.
+
+**No verificado:** ejecución en ART/Android (ni de jFuzzyLogic ni de la reimplementación), `Double.toString` de ART, JavaScript/TypeScript
+contra los vectores, y vectores de recomendaciones y del flujo completo de análisis.
+
+## 10. Evaluación offline, etapa 2: app de verificación Android COMPILADA; **validación en Android aún pendiente** (Claude, 2026-11-04, esta PC)
+
+Ruta B elegida por el desarrollador como candidata (React + Capacitor con núcleo Kotlin). Proyecto aislado `verificacion-android/` (ver su
+README). Sin cambios en backend (JDK, wrapper, dependencias, configuración), producción, FCL ni pruebas existentes; sin variables globales;
+no se instaló nada en el teléfono ni se arrancó el emulador ni `adb`; no se instalaron componentes del SDK.
+
+- **Combinación aprobada y efectivamente usada** (comprobado): AGP **9.0.0** (`buildEnvironment`; AGP pide KGP `2.2.10 -> 2.3.21`), Kotlin Gradle
+  Plugin **2.3.21** (`{strictly 2.3.21} -> 2.3.21`; además una comprobación en el script falla si es otra), Gradle **9.3.0** con JVM del daemon JBR
+  **21.0.10** (`--version`), `kotlin-stdlib` **2.3.21** como única dependencia del APK (más `annotations` 13.0), bytecode **Java 17** (versión 61) y
+  metadatos Kotlin `mv=[2,3,0]` (`javap`), compileSdk 36.1, Build Tools 36.0.0, minSdk 26 (provisional), applicationId `com.finsana.verificacion.vectores`.
+- **Descargas:** Gradle 9.3.0 (validado por el wrapper con `distributionSha256Sum` `0d585f69…15e0e0`; el wrapper borra el zip tras descomprimirlo, así
+  que no se recalculó por separado), AGP 9.0.0 y dependencias desde Google Maven y Maven Central. `gradle-wrapper.jar` generado con Gradle 9.8.2 en
+  caché: SHA-256 `3b8a2577…8e98`, igual al publicado por Gradle.
+- **Compilación:** `assembleDebug` BUILD SUCCESSFUL con `--warning-mode all`; único aviso: «SDK XML version 4» (SDK instalado por un Android Studio
+  más nuevo que AGP 9.0). Primera compilación con un error propio detectado al inspeccionar el APK: `.MainActivity` se resolvía al paquete
+  `com.finsana.verificacion.vectores`; corregido con el nombre completo y recompilado.
+- **APK** (`verificacion-android/app/build/outputs/apk/debug/app-debug.apk`, fuera de Git): 1 775 071 B, SHA-256
+  `daadde19ca32a84f5c5f6d7f408effc8b016dafb70e9399f1bbf01eec0a9885d`, firmado v2 con el certificado de depuración local. `aapt2`: sin permisos
+  declarados, minSdk 26, targetSdk 36. `dexdump`: contiene los 19 archivos de dominio, `MotorDifusoReferencia`, la app y 3 anotaciones vacías. Los 9
+  vectores y el FCL dentro del APK son **byte a byte iguales** a los originales; `construccion.json` sin rutas locales.
+- **No verificado:** nada se ha ejecutado en Android. Pendiente: identificar el teléfono, instalar por USB, ejecutar y recuperar el informe.
+
+**Cobertura del motor en la prueba Android** (análisis en JVM con un programa temporal fuera del proyecto, solo lectura de los vectores; no es
+validación en Android). Las 516 028 evaluaciones del estudio = 16 179 casos guardados (12 + 12 167 + 4 000) + rejilla de 499 849 que solo produjo
+estadísticas: **la rejilla no se repite en el teléfono**. Frontera HALF_UP a 2 decimales: el mínimo global (1.45e-6) está en los guardados
+(aleatorio #1283). A 6 decimales: el mínimo global (2.6e-14) y los 6 casos a < 1e-12 están en los guardados; de los 73 a < 1e-9, 13 están en los
+guardados y 60 solo en la rejilla. El único cambio de nivel de la variante de 1001 puntos está en los guardados: aleatorio #1618,
+entradas 41.66 / 24.41 / 5.76, salud 79.99 BUENA (jFuzzyLogic) frente a 80.03 EXCELENTE (1001 puntos). Un motor de diagnóstico en Java
+reprodujo en bits las 32 358 salidas guardadas antes de localizarlo.
+
+**Teléfono identificado por `adb` (Claude, 2026-11-04 20:22; APK aún NO instalado):** un solo dispositivo USB, autorizado por el usuario
+(estado `device`). Samsung SM-F946U1 (Galaxy Z Fold5, `q5q`), Android 16, API 36 (`sdk_full` 36.1), One UI 8.5, parche de seguridad
+2026-09-05, ABI `arm64-v8a` (también `armeabi-v7a`), compilación `user`, módulo ART `com.google.android.art` 372042720, heap por app 512 MB,
+111 GB libres en `/data`. El paquete `com.finsana.verificacion.vectores` no estaba instalado. Cumple minSdk 26 y targetSdk 36; el APK no tiene
+código nativo. Hay 2 perfiles de usuario: `pm` sin `--user 0` falla con `SecurityException` para el usuario 150, así que la instalación debe
+ir con `--user 0`. El servidor `adb` quedó en marcha (`127.0.0.1:5037`).
+
+**Instalación y primera ejecución (Claude, 2026-11-04 20:37):** SHA-256 del APK recalculado antes de instalar: coincide (`daadde19…9885d`); un
+solo dispositivo autorizado. `adb -d install --user 0` → `Success` (sin bloqueo de Samsung ni de Play Protect); `pm`: instalado solo comprobado en el
+usuario 0, `DEBUGGABLE`, `LARGE_HEAP`, minSdk 26, targetSdk 36. `am start --user 0` → arranque en frío, 735 ms. Durante unos 2 min 40 s el proceso
+siguió vivo y aún no había escrito el informe. **A las 20:39:47 el teléfono dejó de aparecer en `adb`** (`no devices found`); Windows sigue
+viendo «SAMSUNG Mobile USB Composite Device» y «SAMSUNG Mobile USB Modem», pero sin interfaz ADB. No se reconectó ni se cambió nada.
+**Sin informe recuperado: la verificación NO está aprobada ni rechazada.**
+
+- **Reportado por el usuario (no comprobado por Claude):** en la pantalla del teléfono se ve «0 fallos» y «VEREDICTO: COINCIDE».
+- **Comprobado por Claude, 20:47–20:51:** `adb` sigue sin ver el dispositivo (0 dispositivos durante 3 min de espera). Windows sigue mostrando el
+  dispositivo compuesto y el módem de Samsung, sin interfaz ADB. No se reinstaló, no se relanzó la app, no se repitió ninguna prueba y no se cambió
+  ningún ajuste. El informe sigue en el almacenamiento interno de la app, pendiente de recuperar.
+
+**Informe recuperado y revisado (Claude, 2026-11-04 20:56–20:58).** Tras reconectar el usuario el cable, `adb` vio un solo dispositivo: el mismo
+SM-F946U1, Android 16, API 36.1, usuario 0. Con `run-as` se copiaron **solo** `files/informe-verificacion.json` (7 740 B, SHA-256 `ef37dfed…c664a`) y
+`files/informe-verificacion.txt` (984 B, `7a97ff2b…1c044`), con la misma huella en el teléfono y en la PC, a `verificacion-android/informes/` (fuera de
+Git). No se reinstaló, no se relanzó la app, no se repitió la prueba y no se leyeron registros generales ni datos de otras apps.
+
+- **Corresponde a esta ejecución:** el teléfono está en UTC−7 y la PC en UTC−6. Instalación a las 19:36:33 (teléfono, = 20:36:33 de la PC);
+  informes escritos a las 19:40 (= 20:40 de la PC); app lanzada una sola vez, a las 20:37:03 de la PC; duración medida en el teléfono 182 942 ms.
+  El JSON está completo y se interpreta entero. Registra AGP 9.0.0, KGP 2.3.21, Gradle 9.3.0 y las mismas huellas de las fuentes y los vectores que el APK.
+- **Veredicto del informe: `COINCIDE`.** Control negativo **6/6** (cada inyección: base 0 fallos, alterada 1 fallo). Integridad **21/21** (SHA-256 de
+  los 8 vectores del manifiesto, del FCL `d45f840a…`, del manifiesto, lista de archivos, recuentos y `VersionModelo`).
+- **Comprobaciones, todas con 0 fallos**, y cada recuento igual al calculado de forma independiente a partir de los vectores (sin omisiones):
+  membresía 58 613; motor-casos 208 (12 casos); motor-frontera 243 560 (12 167); motor-aleatorio 77 864 (4 000); puntajes 340 (68); indicadores
+  2 873 (1 639); gasto de referencia 1 239 (314). **Total: 384 697.**
+- **Casos delicados:** el más cercano a una frontera de 2 decimales (aleatorio #1283), los 6 a < 1e-12 a 6 decimales (incluidos frontera #3857 y
+  #8081) y el cambio de nivel de la variante de 1001 puntos (aleatorio #1618) están en conjuntos con todas sus comprobaciones ejecutadas y 0
+  fallos. Se deduce de esos recuentos: el informe no los enumera uno a uno.
+- **Diferencias Android/referencia:** ninguna. Observación: `Double.toString` de Android igual al literal de JDK 25 en **32 426 de 32 426** valores.
+- **Runtime:** Dalvik/ART `java.vm.version` 2.1.0, módulo ART 372042720, `arm64-v8a`; stdlib Kotlin cargada 2.3.21, compilador registrado 2.3.21.
+- **Tiempo en el teléfono:** 182,9 s en total; las comparaciones suman unos 33,7 s (membresía 0,95 s, frontera 24,7 s, aleatorio 8,0 s). El resto, unos
+  149 s, corresponde sobre todo a leer y analizar los JSON. La integridad no se cronometró por separado.
+- **Alcance de la conclusión:** en **este** teléfono, con **este** APK (`daadde19…9885d`), el dominio y el motor de referencia en Kotlin reproducen exactamente
+  los 16 179 casos del motor y el resto de los vectores v1. **No cubre** la rejilla de 499 849 puntos (no guardada), otros dispositivos u otras
+  versiones de Android o ART, la persistencia, las transacciones, los bloqueos, la inyección de Spring (las anotaciones eran vacías) ni la app FinSana.
+  La app de verificación sigue instalada; el servidor `adb` sigue en marcha.
+
+## 11. Extracción del núcleo Kotlin, fase 1a (Claude, 2026-11-04, esta PC; sin commit)
+
+Alcance aprobado: **solo** 5 archivos, sin cambiar su contenido ni sus paquetes. No se tocaron servicios, transacciones, inyección, seguridad,
+pruebas, FCL, migraciones ni la configuración de la aplicación; no hay cambios de visibilidad ni rutas de acceso amigas.
+
+- **Antes:** rama `chore/frontend-validado-laptop` en `01bed2d`, con cambios previos sin confirmar (`docker-compose.yml`, `docs/ESTADO.md`,
+  y archivos nuevos en `backend/src/test/kotlin/com/finsana/referencia/`, `referencia/` y `verificacion-android/`), conservados.
+- **Movidos con `git mv`** (renombres R100; SHA-256 idéntico antes y después) de `backend/src/main/kotlin/com/finsana/` a
+  `nucleo/src/main/kotlin/com/finsana/`: `difuso/domain/ModeloDifuso.kt` (`822301bd…`), `difuso/domain/MotorDifusoService.kt` (`2994d24b…`),
+  `finanzas/domain/ParametrosModelo.kt` (`72b423f4…`), `finanzas/domain/Movimiento.kt` (`afb00c61…`), `shared/domain/Excepciones.kt` (`5d27c7d5…`).
+- **Nuevos:** `nucleo/settings.gradle.kts` (`rootProject.name = "finsana-nucleo"`) y `nucleo/build.gradle.kts` (`group = "com.finsana"`, versión
+  `0.1.0-SNAPSHOT`, `kotlin("jvm")` 2.3.21, `jvmTarget` 17, `-Xjdk-release=17`, Java 17). **Modificados:** `backend/settings.gradle.kts`
+  (`includeBuild("../nucleo")`) y `backend/build.gradle.kts` (`implementation("com.finsana:finsana-nucleo:0.1.0-SNAPSHOT")`).
+- **Sustitución comprobada:** `com.finsana:finsana-nucleo:0.1.0-SNAPSHOT -> project ':nucleo'`; dependencias del núcleo: solo
+  `kotlin-stdlib` 2.3.21 (y `annotations` 13.0).
+- **`clean build` del backend con Docker:** línea base ANTES del cambio, 376 pruebas en 35 clases: 375 aprobadas, 1 omitida
+  (el exportador, sin su variable), 0 fallidas, 0 errores. DESPUÉS: los mismos 376 casos con los mismos nombres; por clase, idéntico; 375 aprobadas,
+  1 omitida, 0 fallidas, 0 errores. BUILD SUCCESSFUL.
+- **Exportador** (hacia una carpeta temporal, sin sobrescribir `v1`): PASSED. Los 8 archivos del manifiesto y el propio `manifiesto.json` salieron con el
+  **mismo SHA-256** que `v1`; `v1` sigue intacto.
+- **Bytecode:** núcleo 33 clases, todas versión 61 (Java 17); backend 211 clases, versión 69 (Java 25), como antes. **Duplicados:** ninguna clase
+  del núcleo en `backend/build/classes`; el JAR ejecutable lleva `BOOT-INF/lib/finsana-nucleo-0.1.0-SNAPSHOT.jar` y ninguna de esas clases en
+  `BOOT-INF/classes`.
+- **Sin cambios** (SHA-256 iguales a los previos): FCL `d45f840a…`, migraciones V1–V6, `application.yml` y `application-dev.yml`.
+- **Pendientes:**
+  - `verificacion-android/` sigue leyendo las rutas anteriores del backend y **no compila hasta adaptarlo**. El APK instalado
+    (`daadde19…`) es de la estructura anterior y **no valida** esta.
+  - El servidor de desarrollo arrancado antes (`127.0.0.1:8080`) sigue respondiendo, pero con las clases anteriores; no se reinició.
+  - Fase 1b (`Patrimonio`, `Periodo`, `Calculo`, `Puertos`, `Analisis` y `OperacionesPatrimonio.kt`), bloqueada hasta revisar sus transacciones.
+  - Sustituir las anotaciones transaccionales y el motor Kotlin de producción: sin empezar.
+
+## 12. Caracterización transaccional del grupo de patrimonio, C1 y C2 (Claude, 2026-11-04, esta PC; sin commit)
+
+Antes de la fase 1b, sobre el código ACTUAL (`OperacionesPatrimonio.kt` sin tocar). Solo pruebas nuevas; producción y pruebas existentes sin
+cambios; sin dependencias nuevas; solo PostgreSQL desechable de Testcontainers.
+
+- **Archivos nuevos:** `backend/src/test/kotlin/com/finsana/caracterizacion/SondaTransaccional.kt` (sonda que envuelve solo los puertos
+  `DeudaRepositorio`, `ActivoRepositorio` y `PasivoRepositorio`) y `…/TransaccionesPatrimonioCaracterizacionTest.kt` (72 pruebas). El informe legible
+  se escribe en `backend/build/caracterizacion/transacciones-patrimonio.md`, fuera de Git.
+- **Cómo mide:**
+  - La sonda no abre ni une transacciones y los servicios son los proxies reales. Antes de cada llamada se comprueba que la prueba no está
+    dentro de una transacción, salvo en P1–P3, que la crean a propósito.
+  - Transacción física = `pg_backend_pid()@transaction_timestamp()`, leído por la conexión ligada a la transacción. Desenlace con una
+    `TransactionSynchronization` que solo observa.
+  - "Confirmado" se lee desde otra conexión del pool con autocommit. En el fallo se separan tres estados: Hibernate pendiente (`Session.isDirty`),
+    SQL enviado (visible en la propia transacción) y confirmado (visible desde otra conexión).
+- **Resultados (ejecutados):** clase sola, 72/72 aprobadas. `clean build` completo con Docker: **448 pruebas en 36 clases, 447 aprobadas, 1 omitida
+  (el exportador), 0 fallidas**. Las 35 clases anteriores, idénticas a la línea base de la §11.
+- **Observado:**
+  - **C1:** los 16 métodos, cada uno en una transacción física propia, con nombre `Clase.metodo`, que confirma. Lecturas: `readOnly` en Spring y
+    `transaction_read_only = on` en PostgreSQL, sin xid. Escrituras: `off`, con xid y con el cambio visible desde otra conexión. Aislamiento: por
+    defecto en Spring, `read committed` en PostgreSQL.
+  - **C2:** en los 10 métodos de escritura, un fallo inyectado tras la escritura deja Hibernate sin pendientes, el SQL enviado y nada confirmado;
+    termina en ROLLED_BACK y sin cambios. Una `IOException` (comprobada) **confirma** la transacción y se propaga sin envolver; un `Error` revierte.
+  - **P1:** dentro de una transacción externa de escritura, los 16 se unen a ella (misma transacción física y mismo nombre). Su `readOnly`
+    declarado no cambia la externa y no confirman por su cuenta.
+  - **P3:** un fallo dentro de un método unido, aunque se capture, hace que la externa termine en `UnexpectedRollbackException` y se revierta.
+  - **Reglas:** un único `JpaTransactionManager` con `globalRollbackOnParticipationFailure = true`, `rollbackOnCommitFailure = false`,
+    `validateExistingTransaction = false`, sin timeout y sincronización `ALWAYS`. Atributos de los 16 métodos: `REQUIRED`, `DEFAULT`, sin timeout,
+    `readOnly` según lo declarado, rollback ante `RuntimeException`/`Error` y no ante `IOException`. Ninguna configuración global lo modifica.
+- **Hallazgo previo, NO corregido (H5, P2):** dentro de una transacción externa de solo lectura, `crear` y `eliminar` fallan
+  (`JpaSystemException`: `cannot execute INSERT/DELETE in a read-only transaction`). En cambio, `DeudaService.editar`, `actualizarSaldo`,
+  `ActivoService.editar`, `definirReservaEmergencia` y `PasivoService.editar` **terminan sin error y devuelven el objeto modificado, sin escribir
+  nada**, y la externa confirma. Hoy ningún camino de producción llama así a estos métodos.
+- **Pendiente:** fase 1b sin empezar. Ningún cambio en producción.
+
+## 13. Fase 1b (grupo de patrimonio): completada y verificada dentro de su alcance (Claude, 2026-11-04; sin commit)
+
+Historia de la fase: primero se detuvo por un bloqueo de compilación (ver abajo). El desarrollador aprobó una excepción de alcance solo para
+`PeriodoApi.kt`, y después se completó la verificación (ver «Verificación final»).
+
+- **Antes del cambio:** se añadieron a la caracterización 48 pruebas **RC** por comportamiento (16 métodos × `RuntimeException`, `IOException` y
+  `Error`: desenlace, misma instancia propagada, cambio confirmado o no, nombre, `readOnly`, aislamiento y timeout dentro de la transacción).
+  Se ejecutaron sobre el código ANTERIOR: **120/120 aprobadas** (72 + 48). El informe se guardó como referencia de "antes".
+- **Aplicado (sin commit):**
+  - `git mv` sin cambios de contenido (SHA-256 iguales antes y después) de `Patrimonio.kt`, `Periodo.kt`, `Calculo.kt`, `Puertos.kt` y
+    `Analisis.kt` al núcleo.
+  - `git mv` de `OperacionesPatrimonio.kt` y adaptación: sin Spring, constructor con `Transacciones`, los 16 cuerpos envueltos en
+    `escritura`/`lectura` con el mismo nombre `Clase.metodo`.
+  - Nuevos: `nucleo/…/shared/domain/Transacciones.kt`, `backend/…/shared/infrastructure/TransaccionesSpring.kt` y `TransaccionesConfig.kt`,
+    y `backend/…/finanzas/infrastructure/ServiciosPatrimonioConfig.kt`.
+  - Pruebas: `TransaccionesSpringTest` (nueva, diferencial frente a `TransactionInterceptor` de spring-tx 6.2.19) y `TransaccionesDirectas`
+    (nueva, de ayuda). `OperacionesPatrimonioTest`: solo los 3 constructores. Caracterización: se sustituyeron la prueba R de atributos y la
+    comprobación CGLIB.
+- **Bloqueo:** `compileKotlin` del backend falla en `finanzas/api/PeriodoApi.kt:172`: «Smart cast to 'SuficienciaPeriodo.Insuficiente' is
+  impossible, because 'suficiencia' is a public API property declared in different module». `ConsultaPeriodo` está ahora en el núcleo, y Kotlin
+  no permite ese *smart cast* entre módulos. Corregirlo exige cambiar `PeriodoApi.kt`, fuera del alcance aprobado, así que **no se cambió**.
+  Las pruebas no se compilaron ni ejecutaron con la nueva estructura. Ninguna prueba de esta fase está verificada.
+
+### Verificación final de la fase 1b (tras aprobar la excepción de `PeriodoApi.kt`)
+
+- **Excepción aplicada:** `PeriodoApi.kt` usa ahora `when (val s = suficiencia)` y `s.motivos`. Solo cambia la forma: sin casts forzados, sin `!!`,
+  sin cambios de visibilidad, de DTO, del contrato HTTP ni de validaciones. Ningún otro bloqueo de compilación.
+- **Compilación:** producción y pruebas compilan. Avisos: los dos de `SeguridadConfig.kt` ya existían en la línea base. El aviso previo de `!!`
+  innecesario en `AnalisisServicioIntegrationTest:109` ya no aparece. Un aviso por constructor obsoleto en la prueba nueva se corrigió usando la
+  sobrecarga vigente.
+- **Adaptador:** `TransaccionesSpringTest` 23/23. Incluye 17 escenarios que comparan el registro de llamadas, la definición y el desenlace con
+  el `TransactionInterceptor` real de spring-tx 6.2.19: retorno normal, `RuntimeException`, `Error`, `IOException`, fallo al iniciar, fallo en el
+  commit y en el rollback con `TransactionSystemException`, `UnexpectedRollbackException`, otra `RuntimeException` o `Error`. Comprueba
+  explícitamente: definición nueva por llamada, ningún segundo rollback tras un commit fallido, la misma instancia relanzada,
+  `applicationException`/`originalException` = la original cuando el gestor lanza `TransactionSystemException`, y que el bloque no se ejecuta si
+  falla el inicio.
+- **Caracterización antes y después:** antes, sobre el código anterior, 120 pruebas; después, 104 (se quitaron las 16 de la prueba R de
+  atributos, sustituida por RC). Las **103 observaciones de comportamiento** (C1 16, C2 12, P1 16, P2 10, P3 1, RC 48) son **idénticas** línea a
+  línea, y la configuración del gestor (fila R) también. R ahora comprueba que los servicios no tienen proxy y que hay una sola implementación
+  `TransaccionesSpring`.
+- **`clean build` completo con Testcontainers:** **503 pruebas en 37 clases: 502 aprobadas, 1 omitida (el exportador), 0 fallidas, 0 errores.**
+  Las 35 clases de la línea base de la §11, incluida `OperacionesPatrimonioTest`, dan los mismos resultados; las nuevas son la caracterización (104)
+  y `TransaccionesSpringTest` (23).
+- **Vectores:** exportador hacia una carpeta temporal, PASSED. Los 8 archivos del manifiesto y `manifiesto.json` con el mismo SHA-256 que `v1`;
+  `v1` sigue intacto.
+- **Núcleo:** 95 clases, todas versión 61. Ninguna referencia a `org/springframework`, `jakarta` ni `org/hibernate` en sus clases; `jdeps` solo
+  muestra `java.base` y la stdlib de Kotlin. Ninguna clase ni fuente duplicada en el backend (154 clases, versión 69).
+- **Alcance (Git):** 11 renombres R100 en el índice (los 5 de la fase 1a y los 6 de esta). Cambios en el árbol de trabajo: `OperacionesPatrimonio.kt`
+  (adaptado), `PeriodoApi.kt` (excepción aprobada), los 3 constructores de `OperacionesPatrimonioTest`, `backend/{build,settings}.gradle.kts`
+  (fase 1a) y la documentación. Nuevos: `Transacciones.kt`, `TransaccionesSpring.kt`, `TransaccionesConfig.kt`, `ServiciosPatrimonioConfig.kt` y las
+  pruebas. Sin cambios en FCL (`d45f840a…`), migraciones ni `application*.yml`.
+- **Diferencias conocidas del adaptador**, que no afectan a estos servicios: no expone `TransactionAspectSupport.currentTransactionStatus()` (sin uso
+  en el proyecto) y no trata valores `Future`/Vavr devueltos (ningún servicio los devuelve). H5 se mantiene como limitación de Spring/Hibernate,
+  documentada en el puerto como no contractual.
+- **Pendiente:** G2 (`ResumenPeriodoService`, `GastoReferenciaService`), G3 (`PeriodoService`, `MovimientoService`) y G4 (`AnalisisService`)
+  siguen con `@Transactional` en el backend. `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas` siguen en el backend.
+  `verificacion-android` sigue pendiente de adaptar y su APK no valida esta estructura. Motor Kotlin de producción: sin empezar. El servidor de
+  desarrollo (`127.0.0.1:8080`) sigue con las clases anteriores: no se reinició.
+
+### Cierre de la fase 1b: completada y verificada, aceptada por el desarrollador (2026-11-04)
+
+- **Comportamiento conservado:** las **103 observaciones de comportamiento** de la caracterización (C1 16, C2 12, P1 16, P2 10, P3 1,
+  RC 48) son idénticas antes (código con `@Transactional`) y después (puerto `Transacciones` + `TransaccionesSpring`).
+- **Sustitución aprobada:** las 16 pruebas R que leían los atributos de `@Transactional` (mecanismo anterior) se sustituyeron por las 48 RC, que
+  comprueban por comportamiento el desenlace, la misma instancia propagada, el nombre, `readOnly`, el aislamiento y el timeout de cada método
+  con `RuntimeException`, `IOException` y `Error`. La comprobación CGLIB pasó a comprobar que no hay proxy y que hay una sola `TransaccionesSpring`.
+- **Excepción de alcance aprobada:** `PeriodoApi.kt`, `when (val s = suficiencia)`, por el *smart cast* entre módulos. Sin cambios de contrato
+  HTTP, DTO, validaciones ni comportamiento.
+- **H5** (escritura unida a una transacción de solo lectura: INSERT/DELETE fallan; UPDATE de una entidad cargada se descarta sin error) se
+  mantiene como **limitación del backend (Spring/Hibernate), no del contrato** del puerto. Android no debe copiarlo.
+- **Pendientes:** G2 `ResumenPeriodoService` y `GastoReferenciaService`; G3 `PeriodoService` y `MovimientoService`; G4 `AnalisisService`;
+  además `IndicadorFinancieroService` y `GeneradorRecomendacionesPorReglas` (sin transacciones, siguen en el backend). Motor Kotlin de producción
+  sin empezar.
+- **Limitaciones de la verificación:**
+  - Los fallos en el commit real contra PostgreSQL no se caracterizaron; solo con el gestor falso de `TransaccionesSpringTest`.
+  - La concurrencia no se caracterizó para este grupo, que no usa bloqueos.
+  - `verificacion-android` no está adaptado a las rutas nuevas y su APK (`daadde19…`) no valida esta estructura.

@@ -36,6 +36,16 @@ cd backend
 ## Directorios
 
 - `backend/src/main/kotlin/com/finsana/{usuario,finanzas,difuso,shared}/{api,domain,infrastructure}`
+- `nucleo/src/main/kotlin/com/finsana/...`: núcleo compartido (Kotlin puro, **sin Spring ni JPA**, bytecode Java 17,
+  solo `kotlin-stdlib`), incluido desde el backend con `includeBuild("../nucleo")` (coordenada `com.finsana:finsana-nucleo`).
+  Mismos paquetes que en el backend. Contiene `difuso/domain/{ModeloDifuso,MotorDifusoService}.kt`, `shared/domain/{Excepciones,Transacciones}.kt`
+  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio}.kt` (fases 1a y 1b,
+  `docs/ESTADO.md` §11–13).
+  Los servicios del núcleo no llevan anotaciones: declaran su límite con el puerto `Transacciones` (`escritura`/`lectura` + `"Clase.metodo"`). En
+  el backend lo implementa `TransaccionesSpring`, que replica `@Transactional`, y los beans se declaran en `*Config`
+  (`ServiciosPatrimonioConfig`). Los servicios G2–G4 (`ResumenPeriodo`, `GastoReferencia`, `Periodo`, `Movimiento`, `Analisis`) siguen en el backend
+  con `@Transactional`; migrarlos exige revisar antes sus transacciones. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
+  núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` aún lee las rutas anteriores: pendiente de adaptar.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
 - `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)
 

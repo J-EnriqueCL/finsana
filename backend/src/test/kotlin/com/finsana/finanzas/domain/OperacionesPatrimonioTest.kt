@@ -39,7 +39,7 @@ class OperacionesPatrimonioTest {
     // --- Deudas
 
     private val deudas = mockk<DeudaRepositorio>()
-    private val servicioDeudas = DeudaService(deudas, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioDeudas = DeudaService(deudas, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val deuda = Deuda(7, usuario, bd("5000"), bd("500"), true, "Tarjeta", TipoDeuda.TARJETA_CREDITO, bd("45"))
 
     @Test
@@ -84,7 +84,7 @@ class OperacionesPatrimonioTest {
     // --- Activos y reserva
 
     private val activos = mockk<ActivoRepositorio>()
-    private val servicioActivos = ActivoService(activos, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioActivos = ActivoService(activos, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val liquido = Activo(3, usuario, TipoActivo.LIQUIDO, bd("1000"), false, "Cuenta")
     private val inversion = Activo(4, usuario, TipoActivo.INVERSION, bd("1000"), false, "Fondo")
 
@@ -127,7 +127,7 @@ class OperacionesPatrimonioTest {
     // --- Pasivos
 
     private val pasivos = mockk<PasivoRepositorio>()
-    private val servicioPasivos = PasivoService(pasivos, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioPasivos = PasivoService(pasivos, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
 
     @Test
     fun `un pasivo ajeno es indistinguible de uno inexistente`() {
