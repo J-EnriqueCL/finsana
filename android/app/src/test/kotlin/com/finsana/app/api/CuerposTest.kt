@@ -103,6 +103,47 @@ class CuerposTest {
     }
 
     @Test
+    fun `una fecha es ISO y real, y cualquier otra cosa es error de forma`() {
+        val l = lector(mapOf("f" to "2026-10-31"), "f")
+        assertEquals(java.time.LocalDate.of(2026, 10, 31), l.fecha("f"))
+        listOf("2026-02-30", "31/10/2026", "2026-10", "", "2026-10-31T00:00:00").forEach { malo ->
+            assertThrows("fecha '$malo'", CuerpoInvalido::class.java) { lector(mapOf("f" to malo), "f").fecha("f") }
+        }
+        assertThrows(CuerpoInvalido::class.java) { lector(mapOf("f" to 20261031), "f").fecha("f") }
+        val falta = lector(mapOf(), "f")
+        assertNull(falta.fecha("f"))
+        assertEquals(listOf("f" to "es obligatoria"), detalles { falta.cerrar() })
+    }
+
+    @Test
+    fun `un identificador acepta numero entero o cadena numerica y rechaza el resto`() {
+        assertEquals(7L, lector(mapOf("id" to BigDecimal("7")), "id").entero("id"))
+        assertEquals(7L, lector(mapOf("id" to BigDecimal("7.0")), "id").entero("id"))
+        assertEquals(7L, lector(mapOf("id" to " 7 "), "id").entero("id"))
+        assertNull(lector(mapOf(), "id").entero("id"))
+        listOf<Any>(BigDecimal("7.5"), "siete", "7.5", true, "9223372036854775808").forEach { malo ->
+            assertThrows("id $malo", CuerpoInvalido::class.java) { lector(mapOf("id" to malo), "id").entero("id") }
+        }
+    }
+
+    @Test
+    fun `mayorQueCero distingue cero y negativos con el mensaje del monto de un movimiento`() {
+        listOf("0", "0.00", "-1", "0.001").forEach { malo ->
+            val l = lector(mapOf("m" to malo), "m")
+            l.decimal("m", enteros = 12, mayorQueCero = true)
+            val d = detalles { l.cerrar() }
+            assertTrue("monto '$malo': $d", "m" to "debe ser mayor que cero" in d)
+        }
+        val ok = lector(mapOf("m" to "0.01"), "m")
+        assertEquals(BigDecimal("0.01"), ok.decimal("m", enteros = 12, mayorQueCero = true))
+        ok.cerrar()
+        // Sin la opción, el cero es válido y el negativo dice "no puede ser negativo" (saldos).
+        val cero = lector(mapOf("m" to "0"), "m")
+        cero.decimal("m", enteros = 12)
+        cero.cerrar()
+    }
+
+    @Test
     fun `todas las restricciones se acumulan y se lanzan juntas`() {
         val l = lector(mapOf("nombre" to "", "monto" to "-5"), "nombre", "monto")
         l.texto("nombre", max = 120)

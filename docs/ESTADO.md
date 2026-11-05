@@ -1160,3 +1160,16 @@ backend ni la autenticación de la versión web.
   aislamiento por propietario, posición actual, y el contrato HTTP completo por el puente. **Interfaz real por CDP** (`android/e2e`): registrar activos, reserva, deudas con tasa y saldo, pasivos, error de validación comprensible,
   baja con confirmación, **cerrar la app y recuperar los datos**; y el diálogo nativo (Aceptar → `true`, Cancelar → `false`). Frontend 26/26.
 
+
+### Bloque 3: movimientos, periodos y saldos (hecho)
+
+- **Migración V2** (SQLite, `PRAGMA user_version` 2; V1 intacta): `registro_mensual` (cabecera; `periodo` = día 1; estado/`cerrado_en` coherentes por CHECK), `saldo_periodo` (1 por cabecera, cascada) y `movimiento`
+  (combinación tipo/categoría/deuda por CHECK como en PostgreSQL; FK compuesta `(deuda_id, usuario_id)`; monto > 0). Importes como texto; totales y sumas en `BigDecimal`, nunca `SUM()`.
+  **Limitación:** "reserva ≤ líquidos" y "líquidos + inversiones ≤ totales" no están en la base (comparar texto no es comparar números); las aplica el dominio (`PosicionPatrimonial`).
+- **Sin bloqueos de fila:** `obtenerOCrearBloqueado` = `INSERT OR IGNORE` + lectura; `buscarBloqueado` = `buscar`. La exclusión la dan el hilo de datos y la transacción. Dentro de una lectura, crear la cabecera
+  **falla** (no se ignora) y no deja nada; si una escritura falla tras crear la cabecera, esta se revierte (ambos probados).
+- **Rutas** `/movimientos` y `/periodos` con el contrato del backend (errores 400/404/409/422 con los mismos códigos); `LectorCuerpo` suma `fecha`, `entero` y `mayorQueCero`.
+- **Pruebas:** JVM **61/61**; autopruebas en emulador **38/38** (22 del bloque 2 + 16 nuevas: migración 1→2 con datos, CHECK de la base, contrato HTTP, orden/paginación/filtros, cierre y reapertura,
+  saldos y reconfirmación, resumen exacto, rollback de la cabecera, aislamiento entre dos usuarios, persistencia tras reiniciar); interfaz real por CDP `e2e/movimientos.mjs` **10/10** (alta, edición, baja con confirmación,
+  saldos, rechazo de saldo inválido, cierre, bloqueo, reinicio de la app, reapertura) y `patrimonio.mjs` 7/7 sin regresión. Solo emulador (Pixel_9, API 37); no probado en teléfono.
+- **Hallazgos:** mis expectativas de prueba (tasa de excedente = porcentaje con 2 decimales; categorías con movimientos) estaban mal, no el código; el ayudante CDP debe preferir campos de formulario ante etiquetas repetidas.

@@ -30,8 +30,12 @@ const AYUDAS = `
   const norm = (s) => (s ?? '').replace(/\\s+/g, ' ').trim()
   const botones = () => [...document.querySelectorAll('button, a, [role=tab]')].filter(visible)
   const etiquetas = () => [...document.querySelectorAll('label')].filter(visible)
+  // Varias pantallas repiten etiquetas (el filtro «Tipo» de la lista y el «Tipo» del formulario): se prefieren los campos de un
+  // formulario y, si ahí no está, los demás (por ejemplo el selector «Mes» del encabezado).
   const porEtiqueta = (texto) => {
-    const l = etiquetas().find((x) => norm(x.querySelector('span')?.textContent ?? x.textContent).startsWith(texto))
+    const coincide = (x) => norm(x.querySelector('span')?.textContent ?? x.textContent).startsWith(texto)
+    const todas = etiquetas()
+    const l = todas.filter((x) => x.closest('form')).find(coincide) ?? todas.find(coincide)
     if (!l) throw new Error('No hay un campo con la etiqueta: ' + texto)
     return l.querySelector('input, select, textarea')
   }

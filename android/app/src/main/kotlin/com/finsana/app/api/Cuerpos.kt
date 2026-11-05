@@ -1,6 +1,8 @@
 package com.finsana.app.api
 
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 /**
  * Lee y valida el cuerpo JSON de una petición con las mismas reglas observables que el backend (Jackson + Bean Validation):
@@ -61,7 +63,7 @@ class LectorCuerpo(private val cuerpo: Map<String, Any?>?, permitidos: Set<Strin
      * `@Digits(integer, fraction)` => "admite hasta N enteros y M decimales" (cuenta los dígitos significativos: "12.50" y
      * "12.500" tienen 1 decimal).
      */
-    fun decimal(campo: String, obligatorio: Boolean = true, enteros: Int, decimales: Int = 2): BigDecimal? {
+    fun decimal(campo: String, obligatorio: Boolean = true, enteros: Int, decimales: Int = 2, mayorQueCero: Boolean = false): BigDecimal? {
         val v = valor(campo)
         if (v == null) {
             if (obligatorio) error(campo, "es obligatorio")
@@ -77,7 +79,12 @@ class LectorCuerpo(private val cuerpo: Map<String, Any?>?, permitidos: Set<Strin
             else -> formatoInvalido(campo)
         }
         if (v is String && v.trim().length > 64) formatoInvalido(campo)
-        if (d.signum() < 0) error(campo, "no puede ser negativo")
+        // `@DecimalMin("0.01")` (movimientos) => "debe ser mayor que cero"; `@DecimalMin("0")` => "no puede ser negativo".
+        if (mayorQueCero) {
+            if (d.signum() <= 0 || d < BigDecimal("0.01")) error(campo, "debe ser mayor que cero")
+        } else if (d.signum() < 0) {
+            error(campo, "no puede ser negativo")
+        }
         val s = d.stripTrailingZeros()
         val parteEntera = s.precision() - s.scale()
         val parteDecimal = if (s.scale() < 0) 0 else s.scale()
@@ -95,6 +102,36 @@ class LectorCuerpo(private val cuerpo: Map<String, Any?>?, permitidos: Set<Strin
         }
         if (v !is Boolean) formatoInvalido(campo)
         return v
+    }
+
+    /** Fecha ISO `yyyy-MM-dd` (como Jackson con `LocalDate`). Un texto que no es una fecha real es error de forma (400 `CUERPO_INVALIDO`). */
+    fun fecha(campo: String, obligatorio: Boolean = true): LocalDate? {
+        val v = valor(campo)
+        if (v == null) {
+            if (obligatorio) error(campo, "es obligatoria")
+            return null
+        }
+        if (v !is String) formatoInvalido(campo)
+        return try {
+            LocalDate.parse(v)
+        } catch (e: DateTimeParseException) {
+            formatoInvalido(campo)
+        }
+    }
+
+    /** Entero largo (identificadores). Acepta número JSON entero o cadena numérica, como Jackson. Otra cosa es error de forma. */
+    fun entero(campo: String, obligatorio: Boolean = false): Long? {
+        val v = valor(campo)
+        if (v == null) {
+            if (obligatorio) error(campo, "es obligatorio")
+            return null
+        }
+        val texto = when (v) {
+            is BigDecimal -> if (v.stripTrailingZeros().scale() <= 0) v.toBigInteger().toString() else formatoInvalido(campo)
+            is String -> v.trim()
+            else -> formatoInvalido(campo)
+        }
+        return texto.toLongOrNull() ?: formatoInvalido(campo)
     }
 
     /** Lanza `VALIDACION_FALLIDA` con todos los errores de restricciones acumulados, si los hay. */

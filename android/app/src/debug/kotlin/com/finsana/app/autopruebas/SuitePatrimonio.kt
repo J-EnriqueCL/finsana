@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import com.finsana.app.Servicios
+import com.finsana.app.datos.Migraciones
 import com.finsana.app.datos.TransaccionRevertidaException
 import com.finsana.app.json.Json
 import com.finsana.finanzas.domain.DatosActivo
@@ -49,33 +50,17 @@ object SuitePatrimonio {
         arrayOf(usuario, nombre, tipo, saldo, pago, tasa, activa, creado, actualizado),
     )
 
-    /** Respuesta decodificada del puente: (estado, cuerpo JSON como Map/List, texto crudo del cuerpo). */
-    private class Resp(val estado: Int, val cuerpo: Any?, val texto: String?) {
-        val mapa: Map<*, *> get() = cuerpo as Map<*, *>
-        val lista: List<*> get() = cuerpo as List<*>
-        val codigo: Any? get() = (cuerpo as? Map<*, *>)?.get("codigo")
-    }
-
-    private var contadorPeticiones = 0
-
-    private fun llamar(s: Servicios, metodo: String, url: String, cuerpo: Map<String, Any?>? = null): Resp {
-        val mensaje = Json.escribir(mapOf("id" to "t${++contadorPeticiones}", "metodo" to metodo, "url" to url, "cuerpo" to cuerpo?.let { Json.escribir(it) }))
-        val sobre = Json.leer(s.procesador.procesar(mensaje)) as Map<*, *>
-        val texto = sobre["cuerpo"] as String?
-        return Resp((sobre["estado"] as BigDecimal).toInt(), texto?.let { Json.leer(it) }, texto)
-    }
-
     fun suite(): Suite = Suite("Patrimonio").apply {
 
         // ---------------------------------------------------------------------------------------------- esquema y migración
         caso("la migración inicial crea el esquema, la versión, el usuario local y activa las claves foráneas") { e ->
             val s = e.nueva("a1.db")
             val bd = s.almacen.bd
-            igual("1", escalar(bd, "PRAGMA user_version"), "user_version")
+            igual(Migraciones.VERSION_ACTUAL.toString(), escalar(bd, "PRAGMA user_version"), "user_version")
             igual("1", escalar(bd, "PRAGMA foreign_keys"), "claves foráneas activas")
             val tablas = bd.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'android_metadata'", null)
                 .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
-            igual(setOf("usuario", "deuda", "activo", "pasivo"), tablas, "tablas")
+            igual(setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento"), tablas, "tablas")
             igual("Yo", escalar(bd, "SELECT nombre FROM usuario WHERE id = 1"), "usuario local")
             igual("FULL", mapOf("0" to "OFF", "1" to "NORMAL", "2" to "FULL", "3" to "EXTRA")[escalar(bd, "PRAGMA synchronous")], "durabilidad")
         }

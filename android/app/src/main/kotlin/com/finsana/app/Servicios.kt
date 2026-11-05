@@ -2,17 +2,26 @@ package com.finsana.app
 
 import com.finsana.app.api.ApiLocal
 import com.finsana.app.api.rutasBasicas
+import com.finsana.app.api.rutasMovimientos
 import com.finsana.app.api.rutasPatrimonio
+import com.finsana.app.api.rutasPeriodos
 import com.finsana.app.datos.Almacen
 import com.finsana.app.datos.ActivoRepositorioSqlite
 import com.finsana.app.datos.ConexionSqlite
 import com.finsana.app.datos.DeudaRepositorioSqlite
+import com.finsana.app.datos.MovimientoRepositorioSqlite
+import com.finsana.app.datos.PeriodoRepositorioSqlite
+import com.finsana.app.datos.SaldoPeriodoRepositorioSqlite
 import com.finsana.app.datos.PasivoRepositorioSqlite
 import com.finsana.app.datos.PosicionPatrimonialRepositorioSqlite
 import com.finsana.app.datos.TransaccionesLocales
 import com.finsana.app.transporte.ProcesadorPuente
 import com.finsana.finanzas.domain.ActivoService
 import com.finsana.finanzas.domain.DeudaService
+import com.finsana.finanzas.domain.IndicadorFinancieroService
+import com.finsana.finanzas.domain.MovimientoService
+import com.finsana.finanzas.domain.PeriodoService
+import com.finsana.finanzas.domain.ResumenPeriodoService
 import com.finsana.finanzas.domain.PasivoService
 import java.time.Clock
 
@@ -32,12 +41,25 @@ class Servicios(
     val activos = ActivoRepositorioSqlite(almacen)
     val pasivos = PasivoRepositorioSqlite(almacen)
     val posicion = PosicionPatrimonialRepositorioSqlite(almacen)
+    val movimientos = MovimientoRepositorioSqlite(almacen)
+    val periodos = PeriodoRepositorioSqlite(almacen)
+    val saldos = SaldoPeriodoRepositorioSqlite(almacen)
 
     val deudaService = DeudaService(deudas, reloj, transacciones)
     val activoService = ActivoService(activos, reloj, transacciones)
     val pasivoService = PasivoService(pasivos, reloj, transacciones)
 
-    val api = ApiLocal(rutasBasicas(reloj, tokenCsrf) + rutasPatrimonio(deudaService, activoService, pasivoService))
+    val movimientoService = MovimientoService(movimientos, periodos, deudas, reloj, transacciones)
+    val periodoService = PeriodoService(periodos, saldos, posicion, reloj, transacciones)
+    val resumenService = ResumenPeriodoService(movimientos, periodos, reloj, transacciones)
+    val indicadorService = IndicadorFinancieroService()
+
+    val api = ApiLocal(
+        rutasBasicas(reloj, tokenCsrf) +
+            rutasPatrimonio(deudaService, activoService, pasivoService) +
+            rutasMovimientos(movimientoService) +
+            rutasPeriodos(periodoService, resumenService, indicadorService, reloj),
+    )
 
     val procesador = ProcesadorPuente(api)
 }

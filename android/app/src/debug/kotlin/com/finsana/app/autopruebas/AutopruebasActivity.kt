@@ -21,7 +21,7 @@ class AutopruebasActivity : Activity() {
         val contexto = applicationContext
         Thread({
             val resultados = try {
-                Ejecutor.ejecutar(contexto, listOf(SuitePatrimonio.suite()))
+                Ejecutor.ejecutar(contexto, listOf(SuitePatrimonio.suite(), SuiteMovimientos.suite()))
             } catch (t: Throwable) {
                 Log.e(ETIQUETA, "Las autopruebas terminaron con error", t)
                 listOf(Resultado("autopruebas", false, "${t.javaClass.name}: ${t.message}", 0))
