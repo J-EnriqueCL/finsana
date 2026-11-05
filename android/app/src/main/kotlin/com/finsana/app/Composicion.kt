@@ -1,7 +1,8 @@
 package com.finsana.app
 
-import com.finsana.app.api.ApiLocal
-import com.finsana.app.api.rutasBasicas
+import android.content.Context
+import com.finsana.app.datos.Almacen
+import com.finsana.app.transporte.EjecutorDatos
 import com.finsana.app.transporte.ProcesadorPuente
 import java.time.Clock
 import java.time.ZoneId
@@ -9,9 +10,11 @@ import java.util.UUID
 
 /**
  * Raíz de composición de la app: une las piezas una sola vez por proceso. El transporte ([ProcesadorPuente]) no conoce el
- * dominio; el router ([ApiLocal]) no conoce Android.
+ * dominio; el router no conoce Android; el acceso a los datos solo es válido en el hilo de datos.
  */
 object Composicion {
+
+    const val ARCHIVO_BD = "finsana.db"
 
     /** Zona horaria de negocio: la misma regla del backend (inicial America/Mazatlan). */
     private val ZONA = ZoneId.of("America/Mazatlan")
@@ -20,5 +23,18 @@ object Composicion {
 
     private val tokenCsrf: String = UUID.randomUUID().toString()
 
-    val procesador: ProcesadorPuente by lazy { ProcesadorPuente(ApiLocal(rutasBasicas(reloj, tokenCsrf))) }
+    @Volatile
+    private var contexto: Context? = null
+
+    fun iniciar(contextoAplicacion: Context) {
+        contexto = contextoAplicacion.applicationContext
+    }
+
+    /** Se construye de forma perezosa; la base se abre en el primer acceso, que ocurre en el hilo de datos. */
+    val servicios: Servicios by lazy {
+        val c = checkNotNull(contexto) { "Composicion.iniciar debe llamarse al crear la aplicación" }
+        Servicios(Almacen(c, ARCHIVO_BD, verificarHilo = EjecutorDatos::exigirHilo), reloj, tokenCsrf, EjecutorDatos::exigirHilo)
+    }
+
+    val procesador: ProcesadorPuente get() = servicios.procesador
 }

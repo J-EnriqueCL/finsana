@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      SOLO en el build de depuración: las autopruebas del emulador no existen en el APK personal (release). Está exportada para
+      poder lanzarla con `adb shell am start`; solo opera sobre bases temporales con datos ficticios, nunca sobre finsana.db.
+    -->
+    <application>
+        <activity
+            android:name="com.finsana.app.autopruebas.AutopruebasActivity"
+            android:exported="true" />
+    </application>
+</manifest>

@@ -73,14 +73,15 @@ class ApiLocalTest {
     }
 
     @Test
-    fun `las plantillas extraen segmentos y validan que sean identificadores positivos`() {
+    fun `las plantillas extraen segmentos y exigen que el identificador sea numerico`() {
         val ruta = Ruta("GET", "/cosas/{id}/partes/{mes}") { p -> Respuesta.ok(mapOf("id" to p.parametroLong("id"), "mes" to p.parametros.getValue("mes"))) }
         val a = api(ruta)
         assertEquals(mapOf("id" to 12L, "mes" to "2026-10"), cuerpo(a.manejar(solicitud("GET", "/cosas/12/partes/2026-10"))))
         val malo = a.manejar(solicitud("GET", "/cosas/abc/partes/2026-10"))
         assertEquals(400, malo.estado)
         assertEquals("PARAMETRO_INVALIDO", cuerpo(malo)["codigo"])
-        assertEquals(400, a.manejar(solicitud("GET", "/cosas/0/partes/2026-10")).estado)
+        // Un número inexistente (0, negativo) no es un error de forma: lo resuelve el servicio (404), como en el backend.
+        assertEquals(200, a.manejar(solicitud("GET", "/cosas/0/partes/2026-10")).estado)
         assertEquals(404, a.manejar(solicitud("GET", "/cosas/12/partes")).estado)
     }
 

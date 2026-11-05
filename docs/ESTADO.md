@@ -1137,3 +1137,26 @@ backend ni la autenticación de la versión web.
 - **Hallazgo:** el motor de expresiones regulares de Android (ICU) rechaza una `}` suelta que la JVM acepta; las pruebas JVM no lo detectaron y la app se cerró al arrancar
   (corregido: llaves escapadas). Por eso lo que depende del entorno Android debe probarse también en el emulador.
 
+### Bloque 2: patrimonio, SQLite y transacciones reales (hecho)
+
+- **Almacenamiento:** SQLite del sistema (`datos/`), sin librerías. Migración por versión (`PRAGMA user_version`, dentro de la transacción del helper; una base de una
+  versión **más nueva** que la app se rechaza sin tocarla). V1: `usuario` (con el usuario local `id` 1), `deuda`, `activo`, `pasivo`. Claves foráneas **activadas** por conexión,
+  `synchronous=FULL`, sin WAL. **Dinero y ratios como texto decimal exacto** (`"1234.50"`), nunca `REAL`; las sumas se hacen con `BigDecimal` en Kotlin, no con `SUM()`. Fechas ISO; instantes
+  UTC con 6 decimales fijos (orden alfabético = cronológico). Restricciones `CHECK` (importe bien formado, nombre, tipo, activa 0/1, reserva solo en activos líquidos, formato de instante).
+  Limitación: la afinidad TEXT de SQLite convierte un número a texto antes del CHECK, así que la base no distingue un `REAL`; que nunca se enlace un `double` lo garantizan el código y las pruebas.
+- **Transacciones reales** (`TransaccionesLocales` sobre `ConexionSqlite`), con el contrato del puerto: sin transacción en curso abre y confirma; con una en curso se une (no abre otra y no
+  cambia el modo); `RuntimeException`/`Error` revierten y, si estaba unida, marcan la exterior (**rollback-only**: al terminar se revierte y se lanza `TransaccionRevertidaException`); una excepción
+  comprobada confirma y relanza la misma instancia. **Escritura dentro de lectura: falla siempre** (`PRAGMA query_only` mientras dura una lectura): INSERT, UPDATE y DELETE lanzan
+  `SQLiteReadOnlyException` y no cambian nada; **no se copia H5** (el UPDATE descartado en silencio del backend). Transacción exterior inmediata (`beginTransactionNonExclusive`). **No se traducen los
+  bloqueos de PostgreSQL** (`FOR NO KEY UPDATE`): no hay bloqueos por fila en SQLite; la exclusión la dan el hilo de datos único y la transacción. `EjecutorDatos.exigirHilo()` hace fallar de inmediato
+  cualquier acceso a los datos desde otro hilo, así que peticiones, y más adelante respaldo y restauración, siguen el mismo protocolo.
+- **Repositorios** de deudas, activos, pasivos y posición actual (puertos del núcleo, siempre con propietario; ajeno e inexistente indistinguibles; listas ordenadas por nombre con `Collator` en español).
+  **API local** de patrimonio con el contrato del backend: `LectorCuerpo` reproduce Jackson (400 `CUERPO_INVALIDO`: cuerpo ausente, propiedad desconocida, enumeración o decimal ilegible) y Bean Validation
+  (400 `VALIDACION_FALLIDA`, un detalle por campo, mismos mensajes); las reglas de negocio las aplica el núcleo (422).
+- **Diálogos de JavaScript:** el frontend usa `window.confirm` (eliminar y cerrar/reabrir); una WebView sin `WebChromeClient` lo ignora y devuelve `false`. Se implementó `DialogosWeb` (diálogos nativos, solo para el origen local).
+- **Pruebas:** JVM **58/58** (política transaccional con un motor falso: 13; lector de cuerpos; transporte). **Autopruebas en el emulador con SQLite real: 22/22** (solo en el build de depuración, bases temporales con
+  datos ficticios): esquema y migración, versión más nueva, claves foráneas y borrado en cascada, CHECK, decimales exactos (`0.10 + 0.20 = 0.30`), instantes, **reinicio**, commit, rollback por
+  `RuntimeException` y `Error`, comprobada, **rollback-only**, **escritura dentro de lectura**, violación de clave foránea revirtiendo lo anterior, acceso desde otro hilo, **200 peticiones simultáneas** sin pérdidas,
+  aislamiento por propietario, posición actual, y el contrato HTTP completo por el puente. **Interfaz real por CDP** (`android/e2e`): registrar activos, reserva, deudas con tasa y saldo, pasivos, error de validación comprensible,
+  baja con confirmación, **cerrar la app y recuperar los datos**; y el diálogo nativo (Aceptar → `true`, Cancelar → `false`). Frontend 26/26.
+

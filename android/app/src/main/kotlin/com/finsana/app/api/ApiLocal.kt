@@ -18,8 +18,9 @@ class ParametroInvalido(val parametro: String, mensaje: String = "valor no váli
 /** Una petición dirigida a una [Ruta], con los segmentos variables de la plantilla ya extraídos. */
 class Peticion(val solicitud: Solicitud, val parametros: Map<String, String>) {
 
+    /** Un identificador numérico de la ruta. Como en el backend, un número que no existe es 404 (no 400); solo un no-número es 400. */
     fun parametroLong(nombre: String): Long =
-        parametros.getValue(nombre).toLongOrNull()?.takeIf { it > 0 } ?: throw ParametroInvalido(nombre)
+        parametros.getValue(nombre).toLongOrNull() ?: throw ParametroInvalido(nombre)
 }
 
 /**

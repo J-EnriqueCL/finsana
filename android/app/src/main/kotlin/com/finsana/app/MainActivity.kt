@@ -6,11 +6,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowInsets
-import android.webkit.ConsoleMessage
-import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -20,6 +17,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.finsana.app.transporte.ClienteWeb
+import com.finsana.app.transporte.DialogosWeb
 import com.finsana.app.transporte.EjecutorDatos
 import com.finsana.app.transporte.ManejadorWww
 import com.finsana.app.transporte.PuenteWeb
@@ -67,14 +65,8 @@ class MainActivity : Activity() {
 
         val webView = WebView(this)
         configurar(webView.settings)
-        if (depurable) {
-            webView.webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                    Log.i(PuenteWeb.ETIQUETA, "consola[${m.messageLevel()}] ${m.message()} (${m.sourceId()?.substringAfterLast('/')}:${m.lineNumber()})")
-                    return true
-                }
-            }
-        }
+        // Diálogos de JavaScript (confirmar eliminaciones y cierres) como diálogos nativos; además, consola en depuración.
+        webView.webChromeClient = DialogosWeb(this, ORIGEN, depurable)
 
         val cargador = WebViewAssetLoader.Builder()
             .setDomain(DOMINIO)
