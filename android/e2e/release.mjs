@@ -32,8 +32,8 @@ try {
     adb('shell', 'svc', 'data', 'disable')
     adb('shell', 'am', 'force-stop', PAQUETE)
     adb('shell', 'am', 'start', '-n', `${PAQUETE}/${PAQUETE}.MainActivity`)
-    await esperarNativo('Resumen')
-    await esperarNativo('Patrimonio')
+    await esperarNativo('Inicio')
+    await esperarNativo('Mis cuentas')
   })
 
   await g.paso('no hay puerto de depuración de la WebView (CDP) abierto', async () => {
@@ -43,7 +43,7 @@ try {
   })
 
   await g.paso('conserva los datos del build anterior (misma firma): Patrimonio → Activos y reserva muestra «Caja E2E»', async () => {
-    await pulsarNativo('Patrimonio')
+    await pulsarNativo('Mis cuentas')
     await esperarNativo('Activos y reserva')
     await pulsarNativo('Activos y reserva')
     await esperarNativo('Caja E2E (Líquido)')
@@ -51,6 +51,7 @@ try {
   })
 
   await g.paso('la pantalla de Respaldo está disponible y advierte que el archivo no está cifrado', async () => {
+    await pulsarNativo('Más')
     await pulsarNativo('Respaldo')
     await esperarNativo('Respaldo y restauración')
     await esperarNativo('Exportar respaldo')

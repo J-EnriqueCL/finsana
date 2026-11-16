@@ -1,6 +1,7 @@
 package com.finsana.app.transporte
 
 import com.finsana.app.api.ApiLocal
+import com.finsana.app.api.ControlAbierto
 import com.finsana.app.api.Respuesta
 import com.finsana.app.api.Ruta
 import com.finsana.app.json.Json
@@ -18,6 +19,7 @@ class ProcesadorPuenteTest {
             Ruta("POST", "/crear") { p -> Respuesta.creado(mapOf("recibido" to p.solicitud.cuerpo)) },
             Ruta("GET", "/explota") { throw IllegalStateException("secreto interno") },
         ),
+        ControlAbierto,
     )
     private val procesador = ProcesadorPuente(api)
 

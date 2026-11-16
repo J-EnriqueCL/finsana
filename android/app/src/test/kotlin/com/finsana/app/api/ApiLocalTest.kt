@@ -23,7 +23,7 @@ class ApiLocalTest {
 
     private fun solicitud(metodo: String, ruta: String) = Solicitud("n1", metodo, ruta, emptyMap(), null)
 
-    private fun api(vararg extra: Ruta) = ApiLocal(rutasBasicas(reloj, "token-de-prueba") + extra)
+    private fun api(vararg extra: Ruta) = ApiLocal(rutasBasicas(reloj, "token-de-prueba") + extra, ControlAbierto)
 
     private fun cuerpo(r: Respuesta) = r.cuerpo as Map<*, *>
 

@@ -40,6 +40,9 @@ object Composicion {
         Servicios(
             Almacen(c, ARCHIVO_BD, verificarHilo = EjecutorDatos::exigirHilo), reloj, tokenCsrf,
             c.assets.open(RUTA_FCL).use { it.readBytes() }, c, ArchivosAndroid(c.contentResolver), EjecutorDatos::exigirHilo,
+            // El control de acceso lo DECLARA cada variante en su propio `ConfiguracionAcceso` (src/debug, src/release, src/prueba): `main`
+            // no define ninguno, así que una variante sin él no compila y ninguna queda abierta por olvido.
+            ConfiguracionAcceso.control(),
         )
     }
 

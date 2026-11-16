@@ -35,7 +35,7 @@ try {
   await g.paso('abre la app', async () => {
     reiniciarApp({ limpiarDatos: false })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
   })
   await g.paso('«Aceptar» del diálogo nativo hace que confirm() devuelva true', async () => {
     afirmar((await dispararYPulsar('Aceptar')) === true, 'confirm() no devolvió true')

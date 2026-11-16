@@ -40,9 +40,11 @@ class Ruta(val metodo: String, plantilla: String, val manejador: (Peticion) -> R
  * Router local: reproduce el contrato de `/api/v1` del backend sin servidor. Solo decide ruta y método y traduce excepciones;
  * las reglas son las de los servicios del núcleo (que cada ruta invoca).
  */
-class ApiLocal(private val rutas: List<Ruta>) {
+class ApiLocal(private val rutas: List<Ruta>, private val control: ControlAcceso) {
 
     fun manejar(s: Solicitud): Respuesta {
+        // El control va PRIMERO, antes de buscar la ruta: una ruta desconocida o con otro método tampoco lo elude (ni revela si existe).
+        if (!permitido(s)) return Respuesta.error(401, "NO_AUTENTICADO", "Se requiere iniciar sesión")
         val coincidentes = rutas.mapNotNull { r -> r.parametros(s.ruta)?.let { r to it } }
         if (coincidentes.isEmpty()) return Respuesta.error(404, "RUTA_NO_ENCONTRADA", "La ruta solicitada no existe")
         val (ruta, parametros) = coincidentes.firstOrNull { it.first.metodo == s.metodo }
@@ -52,6 +54,13 @@ class ApiLocal(private val rutas: List<Ruta>) {
         } catch (t: Throwable) {
             MapeoErrores.aRespuesta(t)
         }
+    }
+
+    /** Una excepción (o error) del control NUNCA es autorización: se trata como denegación, con la misma respuesta que una denegación normal. */
+    private fun permitido(s: Solicitud): Boolean = try {
+        control.permite(s)
+    } catch (t: Throwable) {
+        false
     }
 }
 

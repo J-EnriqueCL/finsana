@@ -58,7 +58,7 @@ internal fun PosicionPatrimonial.aJson() = mapOf(
     "cuotasPrevistas" to Importe(cuotasPrevistas),
 )
 
-private fun SaldoPeriodo.aJson() = mapOf(
+internal fun SaldoPeriodo.aJson() = mapOf(
     "fechaSaldo" to fechaSaldo.toString(),
     "capturadoEn" to capturadoEn.toString(),
     "procedencia" to procedencia,

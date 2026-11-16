@@ -11,7 +11,7 @@ try {
   await g.paso('arranca la app con datos vacíos y abre sin pedir sesión', async () => {
     reiniciarApp({ limpiarDatos: true })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     const t = await p.e2e('texto')
     afirmar(t.includes('Yo'), 'no aparece el usuario local')
     afirmar(!t.includes('Salir'), 'no debe haber botón Salir en la app')
@@ -90,7 +90,7 @@ try {
     p.cerrar()
     reiniciarApp({ limpiarDatos: false })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     await p.e2e('click', 'Patrimonio')
     await p.e2e('click', 'Activos y reserva')
     const t = await p.esperarTexto('Cuenta de nómina')

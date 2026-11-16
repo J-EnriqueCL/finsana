@@ -43,7 +43,7 @@ try {
   await g.paso('arranca con datos vacíos y registra una deuda para poder pagarla', async () => {
     reiniciarApp({ limpiarDatos: true })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     await irA('Patrimonio')
     await p.esperarTexto('Aquí registras tus saldos')
     await irA('Deudas')
@@ -142,7 +142,7 @@ try {
     p.cerrar()
     reiniciarApp({ limpiarDatos: false })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     await abrirMes('Periodos')
     const t = await p.esperarTexto('Reabrir mes')
     afirmar(t.includes('Cerrado') && t.includes('9,000.00'), 'faltan el cierre o los saldos tras reabrir la app')

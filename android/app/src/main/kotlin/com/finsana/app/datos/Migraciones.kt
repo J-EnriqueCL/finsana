@@ -259,8 +259,34 @@ object Migraciones {
         """,
     )
 
+    /**
+     * Versión 4: perfil financiero (solo aditiva; no toca ninguna tabla existente).
+     *
+     * - Una fila por usuario (`usuario_id` es la clave). **Sin fila = comportamiento actual de la app**; nunca se crea sola.
+     * - El perfil no cambia fórmulas, resultados ni recomendaciones: solo qué se muestra y en qué orden.
+     * - Las reglas (gastos siempre activo; análisis requiere deudas y reserva) las aplica el núcleo; aquí quedan también como defensa.
+     */
+    private val V4 = listOf(
+        """
+        CREATE TABLE perfil_financiero (
+            usuario_id      INTEGER PRIMARY KEY REFERENCES usuario (id) ON DELETE CASCADE,
+            enfoque         TEXT NOT NULL CHECK (enfoque IN ('CONTROL_GASTOS','DEUDAS','RESERVA','AHORRO','COMPLETO')),
+            vista           TEXT NOT NULL CHECK (vista IN ('SENCILLA','DETALLADA')),
+            explicacion     TEXT NOT NULL CHECK (explicacion IN ('UNA_ACCION','VARIAS_OPCIONES','SOLO_ALERTAS')),
+            mod_gastos      INTEGER NOT NULL CHECK (typeof(mod_gastos) = 'integer' AND mod_gastos = 1),
+            mod_deudas      INTEGER NOT NULL CHECK (typeof(mod_deudas) = 'integer' AND mod_deudas IN (0, 1)),
+            mod_reserva     INTEGER NOT NULL CHECK (typeof(mod_reserva) = 'integer' AND mod_reserva IN (0, 1)),
+            mod_inversiones INTEGER NOT NULL CHECK (typeof(mod_inversiones) = 'integer' AND mod_inversiones IN (0, 1)),
+            mod_analisis    INTEGER NOT NULL CHECK (typeof(mod_analisis) = 'integer' AND mod_analisis IN (0, 1)),
+            creado_en       TEXT NOT NULL ${instante("creado_en")},
+            actualizado_en  TEXT NOT NULL ${instante("actualizado_en")},
+            CHECK (mod_analisis = 0 OR (mod_deudas = 1 AND mod_reserva = 1))
+        )
+        """,
+    )
+
     /** Migraciones en orden: el índice 0 lleva de la base vacía a la versión 1. */
-    private val TODAS: List<List<String>> = listOf(V1, V2, V3)
+    private val TODAS: List<List<String>> = listOf(V1, V2, V3, V4)
 
     val VERSION_ACTUAL: Int = TODAS.size
 

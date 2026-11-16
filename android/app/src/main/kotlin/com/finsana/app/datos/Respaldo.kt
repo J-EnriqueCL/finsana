@@ -45,6 +45,11 @@ object Respaldo {
         3 to listOf(
             "usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion",
         ),
+        // Esquema 4: añade el perfil financiero (preferencias). Un respaldo de esquema 3 no lo trae: al restaurarlo no queda perfil.
+        4 to listOf(
+            "usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion",
+            "perfil_financiero",
+        ),
     )
 
     /** Tablas de un esquema: la entrada más reciente que no sea posterior a él. */

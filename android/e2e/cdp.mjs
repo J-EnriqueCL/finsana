@@ -74,6 +74,14 @@ const AYUDAS = `
 })()
 `
 
+/** Nombre anterior de una pantalla -> pasos para llegar a ella con la navegación nueva (Inicio, Movimientos, Mis cuentas, Más). */
+const NAVEGACION_ANTERIOR = {
+  Patrimonio: ['Mis cuentas'],
+  Periodos: ['Más', 'Cerrar mes y saldos'],
+  'Análisis': ['Más', 'Análisis de mi situación'],
+  Respaldo: ['Más', 'Respaldo'],
+}
+
 export class Pagina {
   constructor(ws) {
     this.ws = ws
@@ -112,6 +120,20 @@ export class Pagina {
 
   /** Llama a una ayuda inyectada: `await p.e2e('click', 'Guardar')`. */
   async e2e(nombre, ...args) {
+    // Tras el rediseño, algunas pantallas ya no están en la barra inferior: se llega a ellas con los pasos nuevos.
+    const camino = nombre === 'click' ? NAVEGACION_ANTERIOR[args[0]] : undefined
+    if (camino) {
+      await this.evaluar(AYUDAS)
+      const visible = await this.evaluar(`window.__e2e.existe(${JSON.stringify(args[0])})`)
+      if (!visible) {
+        for (const [i, paso] of camino.entries()) {
+          // El primer paso es una pestaña (texto exacto); el segundo, una tarjeta de «Más» (título + descripción).
+          await this.evaluar(`window.__e2e.${i === 0 ? 'click' : 'clickContiene'}(${JSON.stringify(paso)})`)
+          await dormir(400)
+        }
+        return
+      }
+    }
     await this.evaluar(AYUDAS)
     return this.evaluar(`window.__e2e.${nombre}(...${JSON.stringify(args)})`)
   }

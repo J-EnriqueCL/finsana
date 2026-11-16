@@ -39,7 +39,7 @@ try {
   await g.paso('prepara el mes anterior: ingreso, gasto, saldos del último día y cierre', async () => {
     reiniciarApp({ limpiarDatos: true })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     await abrirMes('Movimientos', 'Nuevo movimiento')
     await nuevoMovimiento({ tipo: 'INGRESO', monto: '10000', dia: 1, categoria: 'SALARIO' })
     await esperarFilas(1)
@@ -87,7 +87,7 @@ try {
     p.cerrar()
     reiniciarApp({ limpiarDatos: false })
     p = await conectar()
-    await p.esperarTexto('Resumen de')
+    await p.esperarTexto('Registrar movimiento')
     await abrirMes('Análisis', 'Historial de')
     await p.esperarTexto('Análisis #1')
     await p.e2e('clickContiene', 'Análisis #1')

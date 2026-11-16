@@ -60,7 +60,7 @@ object SuitePatrimonio {
             igual("1", escalar(bd, "PRAGMA foreign_keys"), "claves foráneas activas")
             val tablas = bd.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'android_metadata'", null)
                 .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
-            igual(setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion"), tablas, "tablas")
+            igual(setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion", "perfil_financiero"), tablas, "tablas")
             igual("Yo", escalar(bd, "SELECT nombre FROM usuario WHERE id = 1"), "usuario local")
             igual("FULL", mapOf("0" to "OFF", "1" to "NORMAL", "2" to "FULL", "3" to "EXTRA")[escalar(bd, "PRAGMA synchronous")], "durabilidad")
         }
@@ -76,6 +76,22 @@ object SuitePatrimonio {
                 igual("99", escalar(it, "PRAGMA user_version"), "la versión no se modificó")
                 igual("Caja", escalar(it, "SELECT nombre FROM activo"), "los datos siguen ahí")
             }
+        }
+
+        // Regresión de la etapa 2.1: el único cambio compartido es un parámetro OPCIONAL del manejador de errores. Sin él, la app personal conserva
+        // el comportamiento por omisión de Android, que ante un archivo CORRUPTO lo borra y lo recrea vacío (riesgo conocido, no cambia aquí).
+        caso("Almacen sin manejador inyectado conserva el comportamiento por omisión ante corrupción y no tiene tabla de marca") { e ->
+            val nombre = "a3.db"
+            val archivo = e.contexto.getDatabasePath(nombre)
+            e.contexto.deleteDatabase(nombre)
+            archivo.parentFile?.mkdirs()
+            archivo.writeBytes(ByteArray(8192) { (it % 251).toByte() })
+            val s = e.abrir(nombre) // sin manejador: el de Android borra el archivo corrupto y crea uno nuevo
+            val bd = s.almacen.bd
+            igual(Migraciones.VERSION_ACTUAL.toString(), escalar(bd, "PRAGMA user_version"), "base recreada con el esquema actual")
+            igual("1", escalar(bd, "SELECT count(*) FROM usuario"), "solo el usuario local (base vacía de datos)")
+            igual("0", escalar(bd, "SELECT count(*) FROM sqlite_master WHERE name = 'propiedad_cuenta'"), "la base de la app personal no tiene la tabla de marca")
+            igual("0", escalar(bd, "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'propiedad_cuenta%'"), "ni sus disparadores")
         }
 
         // ---------------------------------------------------------------------------------------------- restricciones

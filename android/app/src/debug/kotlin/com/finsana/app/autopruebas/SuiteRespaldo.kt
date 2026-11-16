@@ -2,6 +2,7 @@ package com.finsana.app.autopruebas
 
 import android.net.Uri
 import com.finsana.app.Servicios
+import com.finsana.app.datos.Migraciones
 import com.finsana.app.datos.Respaldo
 import com.finsana.app.json.Json
 import com.finsana.app.respaldo.Fase
@@ -21,15 +22,15 @@ import java.util.concurrent.Callable
  */
 object SuiteRespaldo {
 
-    private fun uri(nombre: String): Uri = Uri.parse("mem://$nombre")
+    internal fun uri(nombre: String): Uri = Uri.parse("mem://$nombre")
 
-    private fun esperar(r: Resp, estado: Int, codigo: String? = null, contexto: String) {
+    internal fun esperar(r: Resp, estado: Int, codigo: String? = null, contexto: String) {
         afirmar(r.estado == estado && (codigo == null || r.codigo == codigo)) { "$contexto: esperado $estado ${codigo ?: ""}, obtenido ${r.estado} ${r.texto}" }
     }
 
     private fun id(r: Resp): Long = (r.mapa["id"] as BigDecimal).toLong()
 
-    private fun mov(s: Servicios, tipo: String, monto: String, fecha: String, categoria: String? = null, deuda: Long? = null): Long {
+    internal fun mov(s: Servicios, tipo: String, monto: String, fecha: String, categoria: String? = null, deuda: Long? = null): Long {
         val cuerpo = mutableMapOf<String, Any?>("tipo" to tipo, "monto" to monto, "fecha" to fecha)
         if (categoria != null) cuerpo["categoria"] = categoria
         if (deuda != null) cuerpo["deudaId"] = deuda
@@ -39,7 +40,7 @@ object SuiteRespaldo {
     }
 
     /** Datos completos y variados: patrimonio, movimientos, un mes cerrado con saldos y un análisis; y un hueco en los identificadores. */
-    private fun poblar(s: Servicios): Long {
+    internal fun poblar(s: Servicios): Long {
         val deuda = s.deudaService.crear(1, DatosDeuda("Tarjeta Ñandú", TipoDeuda.TARJETA_CREDITO, BigDecimal("1000.50"), BigDecimal("600"), BigDecimal("36.00"), true)).id
         val caja = s.activoService.crear(1, DatosActivo("Caja «ahorro»", TipoActivo.LIQUIDO, BigDecimal("5000"))).id
         s.activoService.definirReservaEmergencia(1, caja, true)
@@ -70,7 +71,7 @@ object SuiteRespaldo {
     }
 
     /** Todo lo que la interfaz puede leer, como texto exacto: dos fotografías iguales significan datos idénticos. */
-    private fun fotografia(s: Servicios, analisis: Long?): String = buildString {
+    internal fun fotografia(s: Servicios, analisis: Long?): String = buildString {
         for (ruta in listOf(
             "/activos", "/deudas", "/pasivos", "/movimientos?mes=2026-10&tamano=100", "/movimientos?mes=2026-09&tamano=100",
             "/periodos/2026-10", "/periodos/2026-09", "/periodos/2026-10/analisis",
@@ -78,7 +79,7 @@ object SuiteRespaldo {
         if (analisis != null) appendLine("/analisis/$analisis => ${llamar(s, "GET", "/api/v1/analisis/$analisis").texto}")
     }
 
-    private fun exportarA(s: Servicios, e: Entorno, nombre: String): ByteArray {
+    internal fun exportarA(s: Servicios, e: Entorno, nombre: String): ByteArray {
         s.respaldo.selector = SelectorFalso()
         val e1 = s.respaldo.exportar()
         igual(Fase.ESPERANDO_SELECTOR, e1.fase, "tras pedir exportar")
@@ -89,7 +90,7 @@ object SuiteRespaldo {
     }
 
     /** Elige el archivo y lo valida (sin confirmar). */
-    private fun abrirArchivo(s: Servicios, nombre: String) = s.respaldo.apply {
+    internal fun abrirArchivo(s: Servicios, nombre: String) = s.respaldo.apply {
         selector = SelectorFalso()
         seleccionarRestauracion()
         procesarAbierto(uri(nombre))
@@ -120,7 +121,7 @@ object SuiteRespaldo {
             // El archivo trae encabezado propio y no está vacío.
             val encabezado = Json.leer(String(archivo, 0, archivo.indexOf('\n'.code.toByte()), Charsets.UTF_8)) as Map<*, *>
             igual("finsana-respaldo", encabezado["formato"], "formato")
-            igual("3", (encabezado["esquema"] as BigDecimal).toPlainString(), "esquema")
+            igual(Migraciones.VERSION_ACTUAL.toString(), (encabezado["esquema"] as BigDecimal).toPlainString(), "esquema")
             val secOrigen = origen.almacen.bd.rawQuery("SELECT seq FROM sqlite_sequence WHERE name='movimiento'", null).use { it.moveToFirst(); it.getLong(0) }
 
             // Otra base, con OTROS datos que deben desaparecer.

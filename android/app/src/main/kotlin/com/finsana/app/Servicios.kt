@@ -1,17 +1,21 @@
 package com.finsana.app
 
 import com.finsana.app.api.ApiLocal
+import com.finsana.app.api.ControlAcceso
 import com.finsana.app.api.rutasBasicas
 import com.finsana.app.api.rutasAnalisis
 import com.finsana.app.api.rutasMovimientos
 import com.finsana.app.api.rutasPatrimonio
+import com.finsana.app.api.rutasPerfil
 import com.finsana.app.api.rutasPeriodos
+import com.finsana.app.api.rutasRequisitos
 import com.finsana.app.datos.Almacen
 import com.finsana.app.datos.ActivoRepositorioSqlite
 import com.finsana.app.datos.AnalisisRepositorioSqlite
 import com.finsana.app.datos.ConexionSqlite
 import com.finsana.app.datos.DeudaRepositorioSqlite
 import com.finsana.app.datos.MovimientoRepositorioSqlite
+import com.finsana.app.datos.PerfilRepositorioSqlite
 import com.finsana.app.datos.PeriodoRepositorioSqlite
 import com.finsana.app.datos.SaldoPeriodoRepositorioSqlite
 import com.finsana.app.datos.PasivoRepositorioSqlite
@@ -26,7 +30,9 @@ import com.finsana.finanzas.domain.GastoReferenciaService
 import com.finsana.finanzas.domain.GeneradorRecomendacionesPorReglas
 import com.finsana.finanzas.domain.IndicadorFinancieroService
 import com.finsana.finanzas.domain.MovimientoService
+import com.finsana.finanzas.domain.PerfilService
 import com.finsana.finanzas.domain.PeriodoService
+import com.finsana.finanzas.domain.RequisitosAnalisisService
 import com.finsana.finanzas.domain.ResumenPeriodoService
 import com.finsana.finanzas.domain.PasivoService
 import android.content.Context
@@ -47,6 +53,8 @@ class Servicios(
     contexto: Context,
     archivos: EntradaSalidaArchivos,
     verificarHilo: () -> Unit,
+    /** Sin valor por omisión: quien construye `Servicios` elige EXPLÍCITAMENTE el control de acceso (ver `ControlAcceso`). */
+    control: ControlAcceso,
 ) {
     val transacciones = TransaccionesLocales(ConexionSqlite(almacen), verificarHilo)
 
@@ -58,6 +66,7 @@ class Servicios(
     val periodos = PeriodoRepositorioSqlite(almacen)
     val saldos = SaldoPeriodoRepositorioSqlite(almacen)
     val analisisRepositorio = AnalisisRepositorioSqlite(almacen)
+    val perfiles = PerfilRepositorioSqlite(almacen)
 
     val deudaService = DeudaService(deudas, reloj, transacciones)
     val activoService = ActivoService(activos, reloj, transacciones)
@@ -69,10 +78,13 @@ class Servicios(
     val indicadorService = IndicadorFinancieroService()
     val motor = MotorDifusoKotlin(bytesFcl)
     val gastoReferenciaService = GastoReferenciaService(movimientos, periodos, transacciones)
+    val requisitosService = RequisitosAnalisisService(periodoService, resumenService, gastoReferenciaService, indicadorService, movimientos, reloj, transacciones)
     val analisisService = AnalisisService(
         periodos, periodoService, resumenService, gastoReferenciaService, indicadorService, motor,
         GeneradorRecomendacionesPorReglas(), analisisRepositorio, reloj, transacciones,
     )
+
+    val perfilService = PerfilService(perfiles, reloj, transacciones)
 
     val respaldo = ServicioRespaldo(contexto, almacen, transacciones, reloj, archivos)
 
@@ -82,7 +94,10 @@ class Servicios(
             rutasMovimientos(movimientoService) +
             rutasPeriodos(periodoService, resumenService, indicadorService, reloj) +
             rutasAnalisis(analisisService) +
+            rutasRequisitos(requisitosService) +
+            rutasPerfil(perfilService) +
             rutasRespaldo(respaldo),
+        control,
     )
 
     val procesador = ProcesadorPuente(api)

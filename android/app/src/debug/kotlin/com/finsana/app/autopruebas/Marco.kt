@@ -3,6 +3,7 @@ package com.finsana.app.autopruebas
 import android.content.Context
 import com.finsana.app.Composicion
 import com.finsana.app.Servicios
+import com.finsana.app.api.ControlAbierto
 import com.finsana.app.datos.Almacen
 import com.finsana.app.json.Json
 import com.finsana.app.transporte.EjecutorDatos
@@ -39,7 +40,7 @@ class Entorno(val contexto: Context) {
         val almacen = if (version == null) Almacen(contexto, nombre, verificarHilo = EjecutorDatos::exigirHilo)
         else Almacen(contexto, nombre, version, EjecutorDatos::exigirHilo)
         abiertas += almacen
-        return Servicios(almacen, reloj, "token-de-prueba", contexto.assets.open(Composicion.RUTA_FCL).use { it.readBytes() }, contexto, archivos, EjecutorDatos::exigirHilo)
+        return Servicios(almacen, reloj, "token-de-prueba", contexto.assets.open(Composicion.RUTA_FCL).use { it.readBytes() }, contexto, archivos, EjecutorDatos::exigirHilo, ControlAbierto)
     }
 
     fun limpiar() {
