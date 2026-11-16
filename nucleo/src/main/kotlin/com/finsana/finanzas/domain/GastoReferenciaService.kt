@@ -25,18 +25,40 @@ class GastoReferenciaService(
     private val transacciones: Transacciones,
 ) {
 
-    fun calcular(usuarioId: Long, mes: YearMonth, saldo: SaldoPeriodo): ReferenciaGasto = transacciones.lectura("$OPERACION.calcular") {
-        val cuotas = saldo.posicion.cuotasPrevistas
+    /**
+     * Lo que el historial permite saber: el estado de los tres meses anteriores y, SOLO si los tres están cerrados, el promedio
+     * de gasto esencial. Es la primera parte de [calcular] expuesta tal cual (misma lectura, mismas reglas) para poder mostrar de
+     * dónde saldrá la referencia antes de calcularla.
+     */
+    class HistorialGasto(
+        val meses: List<YearMonth>,
+        /** Los meses sin cabecera no aparecen: son ausencia de dato. */
+        val estados: Map<YearMonth, EstadoPeriodo>,
+        /** `null` si algún mes no está cerrado. Un mes cerrado sin gastos esenciales aporta un cero confirmado. */
+        val promedioEsencial: BigDecimal?,
+    ) {
+        val todosCerrados: Boolean get() = promedioEsencial != null
+    }
+
+    fun historial(usuarioId: Long, mes: YearMonth): HistorialGasto = transacciones.lectura("$OPERACION.historial") { leerHistorial(usuarioId, mes) }
+
+    private fun leerHistorial(usuarioId: Long, mes: YearMonth): HistorialGasto {
         val anteriores = (MESES_HISTORIAL downTo 1).map { mes.minusMonths(it.toLong()) }
         val estados = periodos.estados(usuarioId, anteriores)
+        if (anteriores.any { estados[it] != EstadoPeriodo.CERRADO }) return HistorialGasto(anteriores, estados, null)
+        val suma = anteriores.fold(BigDecimal.ZERO) { acumulado, m -> acumulado + gastoEsencialDe(usuarioId, m) }
+        return HistorialGasto(anteriores, estados, suma.divide(BigDecimal(MESES_HISTORIAL), 2, RoundingMode.HALF_UP))
+    }
 
-        if (anteriores.all { estados[it] == EstadoPeriodo.CERRADO }) {
-            val suma = anteriores.fold(BigDecimal.ZERO) { acumulado, m -> acumulado + gastoEsencialDe(usuarioId, m) }
-            val promedio = suma.divide(BigDecimal(MESES_HISTORIAL), 2, RoundingMode.HALF_UP)
+    fun calcular(usuarioId: Long, mes: YearMonth, saldo: SaldoPeriodo): ReferenciaGasto = transacciones.lectura("$OPERACION.calcular") {
+        val cuotas = saldo.posicion.cuotasPrevistas
+        val historial = leerHistorial(usuarioId, mes)
+
+        if (historial.promedioEsencial != null) {
             return@lectura ReferenciaGasto.Disponible(
                 metodo = MetodoGastoReferencia.PROMEDIO_TRES_MESES_CERRADOS,
-                mesesUtilizados = anteriores,
-                gastoEsencialMensual = promedio,
+                mesesUtilizados = historial.meses,
+                gastoEsencialMensual = historial.promedioEsencial,
                 cuotasPrevistas = cuotas,
             )
         }

@@ -7,8 +7,10 @@ import com.finsana.finanzas.domain.GastoReferenciaService
 import com.finsana.finanzas.domain.GeneradorRecomendaciones
 import com.finsana.finanzas.domain.GeneradorRecomendacionesPorReglas
 import com.finsana.finanzas.domain.IndicadorFinancieroService
+import com.finsana.finanzas.domain.MovimientoRepositorio
 import com.finsana.finanzas.domain.PeriodoRepositorio
 import com.finsana.finanzas.domain.PeriodoService
+import com.finsana.finanzas.domain.RequisitosAnalisisService
 import com.finsana.finanzas.domain.ResumenPeriodoService
 import com.finsana.shared.domain.Transacciones
 import org.springframework.context.annotation.Bean
@@ -45,4 +47,16 @@ class ServiciosAnalisisConfig {
         reloj: Clock,
         transacciones: Transacciones,
     ) = AnalisisService(periodos, periodoService, resumenes, gastoReferencia, indicadores, motor, recomendaciones, repositorio, reloj, transacciones)
+
+    /** Consulta de solo lectura de lo que falta para analizar un mes (vista previa; no guarda ni cierra nada). */
+    @Bean
+    fun requisitosAnalisisService(
+        periodoService: PeriodoService,
+        resumenes: ResumenPeriodoService,
+        gastoReferencia: GastoReferenciaService,
+        indicadores: IndicadorFinancieroService,
+        movimientos: MovimientoRepositorio,
+        reloj: Clock,
+        transacciones: Transacciones,
+    ) = RequisitosAnalisisService(periodoService, resumenes, gastoReferencia, indicadores, movimientos, reloj, transacciones)
 }
