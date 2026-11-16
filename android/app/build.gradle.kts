@@ -41,7 +41,7 @@ android {
     val usaClavePropia = firmaPropia.getProperty("storeFile") != null
     if (usaClavePropia) {
         signingConfigs {
-            create("propia") {
+            create("release") {
                 storeFile = file(firmaPropia.getProperty("storeFile"))
                 storePassword = firmaPropia.getProperty("storePassword")
                 keyAlias = firmaPropia.getProperty("keyAlias")
@@ -55,7 +55,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName(if (usaClavePropia) "propia" else "debug")
+            signingConfig = signingConfigs.getByName(if (usaClavePropia) "release" else "debug")
         }
     }
 
