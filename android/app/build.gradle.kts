@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -52,10 +53,52 @@ android {
         logger.warn("AVISO: la versión release se firma con la clave de DEPURACIÓN (provisional). Ver android/FIRMA.md para usar una clave propia.")
     }
 
+    // BuildConfig: solo la variante `prueba` define campos (URL y clave PÚBLICA de Supabase). En debug y release la clase se genera
+    // vacía de esos campos y ningún código de esas variantes los usa.
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // ------------------------------------------------------------ variante de PRUEBA TÉCNICA de acceso con Supabase
+    // Configuración local (FUERA de Git): android/local.properties, claves `supabase.url` y `supabase.publishableKey`. Si faltan, la app
+    // de prueba compila igual y muestra «falta configurar»; debug y release no las incorporan nunca. Aquí NO va ninguna clave secret ni
+    // service_role: una clave así dentro de un APK sería pública. Si se detecta una al compilar la variante `prueba`, el build falla.
+    val localProps = Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    // Un -Psupabase.url=... en la línea de comandos tiene prioridad sobre local.properties (útil para builds de prueba con valores ficticios).
+    val supabaseUrl = (findProperty("supabase.url") as String? ?: localProps.getProperty("supabase.url", "")).trim()
+    val supabaseClave = (findProperty("supabase.publishableKey") as String? ?: localProps.getProperty("supabase.publishableKey", "")).trim()
+    // ID de cliente WEB de Google (identificador público, no un secreto): lo usa Credential Manager para pedir el ID token. Opcional: sin él,
+    // «Continuar con Google» explica qué falta.
+    val googleWebClientId = (findProperty("supabase.googleWebClientId") as String? ?: localProps.getProperty("supabase.googleWebClientId", "")).trim()
+    fun claveEsServiceRole(clave: String): Boolean = runCatching {
+        val carga = Base64.getUrlDecoder().decode(clave.split('.')[1])
+        String(carga, Charsets.UTF_8).contains("\"service_role\"")
+    }.getOrDefault(false)
+    if (gradle.startParameter.taskNames.any { it.contains("prueba", ignoreCase = true) }) {
+        check(!supabaseClave.startsWith("sb_secret_") && !claveEsServiceRole(supabaseClave)) {
+            "supabase.publishableKey en local.properties parece una clave SECRETA (secret o service_role). Usa solo la clave publishable (o anon). No se muestra su valor."
+        }
+    }
+    fun literal(valor: String) = "\"" + valor.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
     buildTypes {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (usaClavePropia) "release" else "debug")
+        }
+        // Se instala JUNTO a la app personal: otro applicationId = otra carpeta de datos (otra finsana.db), sin compartir nada.
+        // Firmada con la clave de depuración local; nunca con la clave propia de release.
+        create("prueba") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".prueba"
+            versionNameSuffix = "-prueba"
+            matchingFallbacks += "debug"
+            buildConfigField("String", "SUPABASE_URL", literal(supabaseUrl))
+            buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(supabaseClave))
+            buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(googleWebClientId))
         }
     }
 
@@ -84,6 +127,12 @@ dependencies {
     // Pruebas unitarias en la JVM de la lógica sin Android (validación del puente, JSON, router). JUnit 4 es el ejecutor
     // que AGP usa por defecto.
     testImplementation("junit:junit:4.13.2")
+
+    // «Continuar con Google» (SOLO variante `prueba`; debug y release no las incluyen). Versiones ESTABLES verificadas en Google Maven:
+    // androidx.credentials 1.6.0 (la 1.7 está en alfa) y googleid 1.2.1. Se usan los métodos con callback (getCredentialAsync), sin coroutines.
+    "pruebaImplementation"("androidx.credentials:credentials:1.6.0")
+    "pruebaImplementation"("androidx.credentials:credentials-play-services-auth:1.6.0")
+    "pruebaImplementation"("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 }
 
 // ---------------------------------------------------------------- FCL del motor difuso (una sola fuente)
@@ -110,5 +159,9 @@ val copiarFcl = tasks.register<CopiarFcl>("copiarFcl") {
 }
 
 androidComponents {
+    // AGP solo crea pruebas unitarias para debug: se habilitan también para la variante `prueba` (src/testPrueba).
+    beforeVariants(selector().withBuildType("prueba")) { variante ->
+        variante.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
     onVariants { variante -> variante.sources.assets?.addGeneratedSourceDirectory(copiarFcl, CopiarFcl::destino) }
 }

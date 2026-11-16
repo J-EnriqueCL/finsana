@@ -2,6 +2,7 @@ package com.finsana.app.datos
 
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
@@ -18,13 +19,17 @@ import android.database.sqlite.SQLiteOpenHelper
  *
  * @param nombre archivo de la base; `null` crea una base en memoria (pruebas).
  * @param version versión de esquema a abrir (solo las pruebas de migración usan otra distinta de [Migraciones.VERSION_ACTUAL]).
+ * @param manejadorErrores qué hacer si SQLite informa de corrupción. `null` (el valor por omisión, y el que usan la app personal y sus
+ * pruebas) conserva el comportamiento de Android: el manejador por omisión BORRA la base y la recrea vacía. Solo las bases por cuenta de la
+ * variante `prueba` inyectan uno que no borra nada.
  */
 class Almacen(
     contexto: Context,
     nombre: String?,
     version: Int = Migraciones.VERSION_ACTUAL,
     private val verificarHilo: () -> Unit = {},
-) : SQLiteOpenHelper(contexto, nombre, null, version) {
+    manejadorErrores: DatabaseErrorHandler? = null,
+) : SQLiteOpenHelper(contexto, nombre, null, version, manejadorErrores) {
 
     val bd: SQLiteDatabase
         get() {
