@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinSana · Maqueta del recorrido comercial</title>
+<style>
+:root{--fondo:#eef2f1;--sup:#fff;--texto:#14211c;--suave:#5a6b64;--borde:#d6dfdc;--marca:#0a7d5a;--marca-f:#e0f4ec;--alerta:#a15c00;--alerta-f:#fff3dc;--malo:#b3261e;--info:#0b5cab;--info-f:#e3f0fc;--sombra:0 1px 3px rgba(0,0,0,.12)}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f1613;--sup:#18221e;--texto:#e6efeb;--suave:#9db0a8;--borde:#2c3a35;--marca:#3fcf9f;--marca-f:#16342a;--alerta:#f0b45a;--alerta-f:#3a2c10;--malo:#ff8a80;--info:#8fc4f6;--info-f:#14283d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:15px/1.4 system-ui,Segoe UI,Roboto,sans-serif}
+.marco{display:grid;grid-template-columns:270px 410px minmax(260px,1fr);gap:20px;max-width:1100px;margin:0 auto;padding:16px;align-items:start}
+@media(max-width:1000px){.marco{grid-template-columns:1fr;max-width:430px}}
+.panel{background:var(--sup);border:1px solid var(--borde);border-radius:12px;padding:14px;box-shadow:var(--sombra)}
+.panel h2{font-size:.95rem;margin:0 0 8px}
+.aviso-maqueta{grid-column:1/-1;background:var(--alerta-f);color:var(--alerta);border:1px solid var(--alerta);border-radius:10px;padding:10px 14px;font-weight:600}
+.btn-ctl{display:block;width:100%;text-align:left;margin:0 0 6px;padding:9px 10px;border:1px solid var(--borde);background:var(--sup);color:var(--texto);border-radius:8px;font:inherit;cursor:pointer}
+.btn-ctl.on{border-color:var(--marca);background:var(--marca-f);font-weight:600}
+select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--borde);background:var(--sup);color:var(--texto);font:inherit}
+.salto{display:flex;flex-wrap:wrap;gap:6px}.salto button{flex:1 1 auto;padding:6px 8px;border:1px solid var(--borde);border-radius:6px;background:var(--sup);color:var(--texto);font:inherit;font-size:.82rem;cursor:pointer}
+.tel{width:390px;max-width:100%;height:800px;border:10px solid #1b2622;border-radius:34px;background:var(--fondo);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.pantalla{flex:1;overflow-y:auto;padding:14px}
+.barra{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--sup);border-bottom:1px solid var(--borde)}
+.barra b{color:var(--marca);font-size:1.1rem}
+.chip{font-size:.78rem;padding:4px 9px;border-radius:99px;border:1px solid var(--borde);background:var(--sup);color:var(--texto);cursor:pointer}
+nav.menu{display:flex;border-top:1px solid var(--borde);background:var(--sup)}
+nav.menu button{flex:1;padding:10px 4px;border:0;background:none;color:var(--suave);font:inherit;font-size:.82rem;cursor:pointer}
+nav.menu button.on{color:var(--marca);font-weight:700}
+h1{font-size:1.35rem;margin:6px 0 8px}h3{margin:0 0 6px;font-size:1rem}
+.tarjeta{background:var(--sup);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:var(--sombra);border:1px solid var(--borde)}
+.tarjeta.prio{border-color:var(--marca);box-shadow:0 0 0 2px var(--marca-f)}
+.etq{display:inline-block;font-size:.72rem;font-weight:700;color:var(--marca);background:var(--marca-f);padding:2px 8px;border-radius:99px;margin-bottom:6px}
+.grande{font-size:1.9rem;font-weight:800;margin:2px 0}.pos{color:var(--marca)}.neg{color:var(--malo)}
+.suave{color:var(--suave);font-size:.88rem}
+.fila{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--borde)}.fila:last-child{border:0}
+.barrita{height:8px;border-radius:4px;background:var(--marca-f);margin-top:3px}.barrita i{display:block;height:100%;border-radius:4px;background:var(--marca)}
+.caja{border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--info-f);color:var(--info);font-size:.9rem}
+.caja.alerta{background:var(--alerta-f);color:var(--alerta)}.caja.sim{background:var(--alerta-f);color:var(--alerta);border:1px dashed var(--alerta);font-weight:600}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:0;background:var(--marca);color:#fff;font:inherit;font-weight:700;cursor:pointer;margin:8px 0}
+.btn.sec{background:none;color:var(--marca);border:1.5px solid var(--marca)}.btn.txt{background:none;color:var(--suave);font-weight:500}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.opc{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1.5px solid var(--borde);border-radius:12px;margin:0 0 8px;cursor:pointer;background:var(--sup)}
+.opc.on{border-color:var(--marca);background:var(--marca-f)}.opc b{display:block}
+.opc .r{width:18px;height:18px;border-radius:50%;border:2px solid var(--suave);flex:none;margin-top:2px}.opc.on .r{border-color:var(--marca);background:radial-gradient(var(--marca) 45%,transparent 50%)}
+.mod{border:1px solid var(--borde);border-radius:12px;padding:10px;margin:0 0 10px;background:var(--sup)}
+.mod .tit{font-weight:700;margin-bottom:6px}.mini{display:flex;flex-wrap:wrap;gap:6px}
+.mini button{flex:1 1 30%;padding:8px 6px;border:1.5px solid var(--borde);border-radius:9px;background:var(--sup);color:var(--texto);font:inherit;font-size:.82rem;cursor:pointer}
+.mini button.on{border-color:var(--marca);background:var(--marca-f);font-weight:700}
+.puntos{display:flex;gap:6px;margin:4px 0 10px}.puntos i{flex:1;height:5px;border-radius:3px;background:var(--borde)}.puntos i.on{background:var(--marca)}
+input.sim{width:100%;padding:11px;border:1px solid var(--borde);border-radius:10px;background:var(--fondo);color:var(--suave);font:inherit;margin:4px 0 10px}
+.tabs2{display:flex;gap:6px;margin:0 0 10px}.tabs2 button{flex:1;padding:9px;border:1px solid var(--borde);border-radius:9px;background:var(--sup);color:var(--texto);font:inherit;cursor:pointer}.tabs2 button.on{border-color:var(--marca);background:var(--marca-f);font-weight:700}
+.rev{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--borde)}.rev:last-child{border:0}.rev a{color:var(--marca);cursor:pointer;font-size:.85rem;white-space:nowrap}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;margin:0 4px 6px 0}
+.t-existe{background:var(--marca-f);color:var(--marca)}.t-nuevo{background:var(--info-f);color:var(--info)}.t-sim{background:var(--alerta-f);color:var(--alerta)}.t-pend{background:#eadcf8;color:#5b2a8c}
+.notas p{margin:6px 0;font-size:.88rem}
+.rec{border-left:4px solid var(--borde);padding:6px 10px;margin:8px 0;background:var(--fondo);border-radius:6px}.rec.ALERTA{border-color:var(--malo)}.rec.ACCION{border-color:var(--marca)}.rec b{display:block}
+</style>
+</head>
+<body>
+<div class="marco">
+  <div class="aviso-maqueta">MAQUETA · datos ficticios · no es la app · no guarda nada ni se conecta a nada · el acceso y la suscripción son SIMULADOS, no son autenticación ni cobro reales.</div>
+  <aside class="panel" id="controles"></aside>
+  <div class="tel"><div id="tel" style="display:flex;flex-direction:column;height:100%"></div></div>
+  <aside class="panel notas" id="notas"></aside>
+</div>
+<script>
+'use strict';
+const PASOS = ['p1','p2','p3','p4','revision'];
+const MES_EN_CURSO = 'noviembre', MES_ANALIZADO = 'octubre', FECHA_HOY = '15 nov 2026', FECHA_CIERRE = '31 oct 2026';
+const TEXTO_ENFOQUE = {CONTROL_GASTOS:'Controlar mis gastos',DEUDAS:'Salir de deudas',RESERVA:'Formar mi reserva',AHORRO:'Ahorrar más',COMPLETO:'Ver todo mi panorama'};
+const TEXTO_VISTA = {SENCILLA:'Sencilla: lo esencial, con menos números',DETALLADA:'Detallada: todos los números y el desglose'};
+const TEXTO_EXPL = {UNA_ACCION:'Una sola acción a la vez',VARIAS_OPCIONES:'Varias opciones para elegir',SOLO_ALERTAS:'Solo avisarme de lo importante'};
+// Preferencias de herramientas (interfaz). NO son declaraciones financieras.
+const HERRAMIENTAS = [
+  ['deudas','Deudas y pagos','Tus deudas, sus cuotas y los pagos que haces.'],
+  ['reserva','Reserva para emergencias','Marcar qué parte de tu dinero líquido es tu reserva.'],
+  ['inversiones','Inversiones y otros bienes','Registrar lo que tienes invertido y otros bienes.'],
+  ['analisis','Análisis de mi situación','Una evaluación educativa de un mes cerrado, con recomendaciones generales.']
+];
+const PRESET = {
+  A:{enfoque:'CONTROL_GASTOS',deudas:false,reserva:false,inversiones:false,analisis:false,vista:'SENCILLA',explicacion:'SOLO_ALERTAS'},
+  B:{enfoque:'COMPLETO',deudas:true,reserva:true,inversiones:true,analisis:true,vista:'DETALLADA',explicacion:'VARIAS_OPCIONES'},
+  ACTUAL:{enfoque:'COMPLETO',deudas:true,reserva:true,inversiones:true,analisis:true,vista:'DETALLADA',explicacion:'VARIAS_OPCIONES'}
+};
+// Registros (lo que usan los cálculos). Datos ficticios.
+const PERSONA = {
+  // pagosOct = pagos de deuda registrados en octubre; saldoCierre = saldo de deuda ya declarado al 31 oct (null = nada declarado);
+  // deuda = saldo registrado hoy; otrosListo = el resto de requisitos del modelo para octubre ya está cubierto.
+  A:{ingresos:18500,pagos:0,reserva:0,deuda:0,inv:0,deudasReg:0,pagosOct:0,saldoCierre:null,otrosListo:true,cats:[['Vivienda',6500,1],['Comida',3100,1],['Transporte',1400,1],['Ocio',1300,0]]},
+  B:{ingresos:18500,pagos:2000,reserva:24600,deuda:14800,inv:8000,deudasReg:1,pagosOct:2000,saldoCierre:14800,otrosListo:true,cats:[['Vivienda',5200,1],['Comida',2800,1],['Transporte',1300,1],['Salud',900,1],['Servicios',1000,1],['Ocio',1100,0]]},
+  D:{ingresos:18500,pagos:0,reserva:24600,deuda:0,inv:8000,deudasReg:1,pagosOct:14800,saldoCierre:null,otrosListo:false,cats:[['Vivienda',5200,1],['Comida',2800,1],['Transporte',1300,1],['Salud',900,1],['Servicios',1000,1],['Ocio',1100,0]]}
+};
+const RECS = [
+  {tipo:'ALERTA',t:'Tu reserva cubre pocos meses',x:'Una referencia educativa es tener cubiertos al menos 3 meses de gastos básicos.'},
+  {tipo:'ACCION',t:'Destina una parte de tu excedente a tu reserva',x:'Un monto fijo cada mes ayuda a llegar a la referencia sin sentirlo.'},
+  {tipo:'INFORMATIVA',t:'Tu carga de deuda está dentro de lo habitual',x:'Tus cuotas previstas están por debajo del 36 % de tus ingresos.'}
+];
+let S;
+function nuevo(esc){
+  const base = esc==='E' || esc==='D' ? PRESET.ACTUAL : PRESET[esc];
+  return {esc, pantalla: esc==='E'?'inicio':esc==='D'?'requisitos':'bienvenida', tab: esc==='D'?'mas':'inicio', resp:{...base}, persona: esc==='A'?'A':esc==='D'?'D':'B',
+    decl:{deudas:null,reserva:null}, cierre: esc==='D' ? {deudas:'no',reserva:'si'} : {deudas:null,reserva:null},
+    sub:'sin', sesion:'abierta', sinPerfil:false, invitacion: esc==='E', edicion:false, vuelve:false, acceso:'crear', aviso:''};
+}
+const $ = s => document.querySelector(s);
+const fmt = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const reg = () => PERSONA[S.persona];
+
+// ------------------------------------------------------------------ entrada
+function bienvenida(){ return `
+  <div class="pantalla"><div style="text-align:center;padding:30px 6px 10px"><div style="font-size:2.4rem;font-weight:800;color:var(--marca)">FinSana</div>
+  <h1>Entiende tus finanzas, a tu ritmo</h1>
+  <p class="suave">Una herramienta educativa para ver cuánto entra, cuánto sale y cómo estás. Responde unas preguntas y tu Inicio se arma a tu medida.</p></div>
+  <button class="btn" data-a="acceso" data-v="crear">Crear cuenta</button>
+  <button class="btn sec" data-a="acceso" data-v="entrar">Ya tengo cuenta</button>
+  <p class="suave" style="text-align:center">Tu cuenta se guarda en nuestro servidor; tus movimientos y saldos se quedan en tu teléfono. <i>(Texto sujeto a la decisión de privacidad.)</i></p>
+  <p class="suave" style="text-align:center">Herramienta educativa. No es asesoría financiera personalizada.</p></div>`; }
+
+function acceso(){
+  const cerrada = S.sesion==='cerrada';
+  const crear = S.acceso==='crear' && !cerrada;
+  return `<div class="pantalla">
+  <div class="caja sim">ACCESO SIMULADO: aquí no hay cuenta real, ni contraseña, ni servidor. Los campos están deshabilitados a propósito; no escribas datos reales.</div>
+  ${cerrada?`<div class="caja">Tu sesión se cerró. Tus datos siguen en este teléfono; inicia sesión para abrirlos de nuevo.</div>`:''}
+  <h1>${crear?'Crea tu cuenta':'Inicia sesión'}</h1>
+  <div class="tabs2"><button class="${crear?'on':''}" data-a="acceso" data-v="crear">Crear cuenta</button><button class="${!crear?'on':''}" data-a="acceso" data-v="entrar">Iniciar sesión</button></div>
+  <label class="suave">Correo</label><input class="sim" disabled value="ana@ejemplo.test (simulado)">
+  <label class="suave">Contraseña</label><input class="sim" disabled value="•••••••••• (simulado)">
+  ${crear?`<p class="suave">Te enviaríamos un correo para verificar tu cuenta. Solo pedimos tu correo: tus finanzas no se suben.</p>`:`<p class="suave"><u>Olvidé mi contraseña</u> <i>(recuperación: aún no existe)</i></p>`}
+  <button class="btn" data-a="entrarSim">Continuar (simulado)</button>
+  ${cerrada?'':'<button class="btn txt" data-a="ir" data-v="bienvenida">Volver</button>'}</div>`; }
+
+// ------------------------------------------------------------------ configuración guiada (solo preferencias)
+function cabecera(n){ return `<div class="puntos">${[1,2,3,4].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>
+  <div class="suave">Paso ${n} de 4 · tu avance se guarda en cada paso; si sales, continúas aquí.</div>`; }
+function navPaso(i){
+  const sig = S.vuelve ? 'Volver a la revisión' : (i===3 ? 'Revisar mis elecciones' : 'Siguiente');
+  return `<div style="margin-top:12px"><button class="btn" data-a="sig">${sig}</button>
+  ${S.vuelve?'':`<button class="btn txt" data-a="sig">Omitir este paso (dejar lo sugerido)</button><button class="btn txt" data-a="ant">Atrás</button>`}
+  <button class="btn txt" data-a="salir">Salir y configurar después</button></div>`; }
+function opcion(clave, valor, titulo, texto){
+  const on = S.resp[clave]===valor;
+  return `<div class="opc ${on?'on':''}" data-a="set" data-v="${clave}=${valor}"><span class="r"></span><span><b>${titulo}</b><span class="suave">${texto||''}</span></span></div>`; }
+function p1(){ return `<div class="pantalla">${cabecera(1)}<h1>¿Qué quieres lograr primero?</h1>
+  <p class="suave">Decide qué verás primero en tu Inicio. No cambia ningún cálculo.</p>
+  ${Object.entries(TEXTO_ENFOQUE).map(([k,t])=>opcion('enfoque',k,t,{CONTROL_GASTOS:'Ver a dónde se va tu dinero.',DEUDAS:'Tener tus deudas siempre a la vista.',RESERVA:'Saber cuántos meses te cubre tu reserva.',AHORRO:'Cuidar lo que te sobra cada mes.',COMPLETO:'Un panorama con todo lo que uses.'}[k])).join('')}
+  ${navPaso(0)}</div>`; }
+function p2(){
+  const r = S.resp;
+  return `<div class="pantalla">${cabecera(2)}<h1>¿Qué herramientas quieres usar?</h1>
+  <div class="caja">Esto elige las herramientas que tendrás a la mano. No declara cuánto tienes ni cuánto debes.</div>
+  <div class="mod"><div class="tit">Ingresos y gastos 🔒</div><span class="suave">Siempre incluida: es la base de la app.</span></div>
+  ${HERRAMIENTAS.map(([k,t,x])=>`<div class="mod"><div class="tit">${t}</div><span class="suave">${x}</span>
+    <div class="mini" style="margin-top:6px"><button class="${r[k]?'on':''}" data-a="tool" data-v="${k}=true">En mi Inicio</button><button class="${!r[k]?'on':''}" data-a="tool" data-v="${k}=false">Por ahora no</button></div></div>`).join('')}
+  <span class="suave">Puedes cambiar esto cuando quieras en Más → Mi perfil. Apagar una herramienta solo la oculta: no borra tus datos.</span>
+  ${navPaso(1)}</div>`; }
+function p3(){ return `<div class="pantalla">${cabecera(3)}<h1>¿Cómo quieres verlo?</h1>
+  ${Object.entries(TEXTO_VISTA).map(([k,t])=>opcion('vista',k,t.split(':')[0],t.split(': ')[1])).join('')}${navPaso(2)}</div>`; }
+function p4(){ return `<div class="pantalla">${cabecera(4)}<h1>¿Cómo quieres que te acompañe?</h1>
+  <p class="suave">Los avisos importantes se muestran siempre, elijas lo que elijas.</p>
+  ${Object.entries(TEXTO_EXPL).map(([k,t])=>opcion('explicacion',k,t,'')).join('')}${navPaso(3)}</div>`; }
+function revision(){ const r = S.resp;
+  const herr = ['Ingresos y gastos', ...HERRAMIENTAS.filter(([k])=>r[k]).map(([,t])=>t)];
+  return `<div class="pantalla"><h1>Revisa tus elecciones</h1>
+  <div class="tarjeta">
+  <div class="rev"><span><b>Prioridad</b><br>${TEXTO_ENFOQUE[r.enfoque]}</span><a data-a="cambiar" data-v="p1">Cambiar</a></div>
+  <div class="rev"><span><b>Herramientas que tendrás a la mano</b><br>${herr.join('<br>')}</span><a data-a="cambiar" data-v="p2">Cambiar</a></div>
+  <div class="rev"><span><b>Vista</b><br>${TEXTO_VISTA[r.vista].split(':')[0]}</span><a data-a="cambiar" data-v="p3">Cambiar</a></div>
+  <div class="rev"><span><b>Acompañamiento</b><br>${TEXTO_EXPL[r.explicacion]}</span><a data-a="cambiar" data-v="p4">Cambiar</a></div></div>
+  <div class="caja">Estas son preferencias de interfaz: no declaran cuánto tienes ni cuánto debes, y no cambian tus cálculos ni tus datos. Podrás ajustarlas en Más → Mi perfil.</div>
+  <button class="btn" data-a="confirmar">${S.edicion?'Guardar cambios':'Confirmar y entrar'}</button>
+  <button class="btn txt" data-a="ir" data-v="${S.edicion?'inicio':'p4'}">${S.edicion?'Cancelar':'Atrás'}</button></div>`; }
+
+// ------------------------------------------------------------------ Inicio personalizado
+function calc(){
+  const p = reg(), gasto = p.cats.reduce((a,c)=>a+c[1],0), esencial = p.cats.filter(c=>c[2]).reduce((a,c)=>a+c[1],0);
+  const egresos = gasto + p.pagos, bal = p.ingresos - egresos;
+  return {p, gasto, esencial, egresos, bal, tasa:(bal/p.ingresos*100), carga:(p.pagos/p.ingresos*100), cob:(p.reserva/(esencial+p.pagos))};
+}
+function cBalance(c, r, prio){
+  const det = r.vista==='DETALLADA';
+  return `<div class="tarjeta ${prio?'prio':''}">${prio?'<span class="etq">Tu prioridad</span><br>':''}<h3>Balance registrado de ${MES_EN_CURSO}</h3>
+  <span class="etq" style="background:var(--alerta-f);color:var(--alerta)">Mes en curso · Datos parciales</span>
+  <div class="grande">${c.bal>=0?'+':'−'}${fmt(Math.abs(c.bal))}</div>
+  <span class="suave">Ingresos menos gastos y pagos de deuda registrados. No es dinero disponible para gastar ni un diagnóstico de tu salud financiera.</span>
+  ${det?`<div style="margin-top:8px"><div class="fila"><span>Ingresos netos registrados</span><b>${fmt(c.p.ingresos)}</b></div><div class="fila"><span>Gastos registrados</span><b>${fmt(c.gasto)}</b></div>
+  ${c.p.pagos>0?`<div class="fila"><span>Pagos de deuda registrados</span><b>${fmt(c.p.pagos)}</b></div>`:''}<div class="fila"><span>Salidas registradas</span><b>${fmt(c.egresos)}</b></div><div class="fila"><span>Balance sobre ingresos</span><b>${c.tasa.toFixed(1)} %</b></div></div>`
+  :`<div class="suave" style="margin-top:6px">Entraron ${fmt(c.p.ingresos)} · salieron ${fmt(c.egresos)}</div>`}
+  ${c.p.pagos>0&&!r.deudas?`<div class="caja" style="margin:8px 0 0">Incluye ${fmt(c.p.pagos)} de pagos de deuda que ya registraste, aunque la herramienta Deudas y pagos esté oculta.</div>`:''}</div>`; }
+function cSalidas(c, r, prio){
+  const filas = [...c.p.cats].sort((a,b)=>b[1]-a[1]).slice(0, r.vista==='SENCILLA'?3:99);
+  return `<div class="tarjeta ${prio?'prio':''}">${prio?'<span class="etq">Tu prioridad</span><br>':''}<h3>A dónde se va tu dinero</h3>
+  ${filas.map(([n,m])=>`<div><div class="fila" style="border:0"><span>${n}</span><b>${fmt(m)} · ${(m/c.gasto*100).toFixed(0)} %</b></div><div class="barrita"><i style="width:${m/c.gasto*100}%"></i></div></div>`).join('')}
+  ${r.vista==='SENCILLA'&&c.p.cats.length>3?`<span class="suave">Mostrando las 3 más grandes.</span>`:''}</div>`; }
+function cDeudas(c, r, prio){
+  return `<div class="tarjeta ${prio?'prio':''}">${prio?'<span class="etq">Tu prioridad</span><br>':''}<h3>Deudas y pagos</h3>
+  <div class="fila"><span>Saldo registrado</span><b>${fmt(c.p.deuda)}</b></div>${r.vista==='DETALLADA'?`<div class="fila"><span>Cuotas previstas al mes</span><b>${fmt(c.p.pagos)}</b></div><div class="fila"><span>Carga sobre tus ingresos</span><b>${c.carga.toFixed(1)} %</b></div>`:''}</div>`; }
+function cReserva(c, r, prio){
+  return `<div class="tarjeta ${prio?'prio':''}">${prio?'<span class="etq">Tu prioridad</span><br>':''}<h3>Reserva para emergencias</h3>
+  <div class="grande">${c.cob.toFixed(1)} meses</div><span class="suave">de tus gastos básicos y cuotas, según lo registrado</span>
+  ${r.vista==='DETALLADA'?`<div class="fila"><span>Reserva marcada</span><b>${fmt(c.p.reserva)}</b></div><div class="fila"><span>Gasto básico + cuotas al mes</span><b>${fmt(c.esencial+c.p.pagos)}</b></div>`:''}</div>`; }
+function cInversiones(c){ return `<div class="tarjeta"><h3>Inversiones y otros bienes</h3><div class="fila"><span>Registrado</span><b>${fmt(c.p.inv)}</b></div></div>`; }
+function cAnalisis(c, r){
+  const lista = r.explicacion==='SOLO_ALERTAS' ? RECS.filter(x=>x.tipo==='ALERTA') : r.explicacion==='UNA_ACCION' ? RECS.slice(0,1) : RECS;
+  const pagado = S.sub==='activa';
+  return `<div class="tarjeta"><h3>Análisis de mi situación</h3><span class="suave">${MES_ANALIZADO[0].toUpperCase()+MES_ANALIZADO.slice(1)} (mes cerrado) · ejemplo ficticio</span>
+  <div class="fila"><span>Salud financiera</span><b>58 · Media</b></div><div class="fila"><span>Riesgo</span><b>Medio</b></div>
+  ${lista.map(x=>`<div class="rec ${x.tipo}"><b>${x.t}</b><span class="suave">${x.x}</span></div>`).join('')}
+  <button class="btn sec" data-a="ir" data-v="requisitos" ${pagado?'':'disabled'}>Calcular un nuevo análisis</button>
+  ${pagado?'':`<span class="suave">Calcular nuevos análisis requiere una suscripción activa. <b>Puedes seguir consultando este y exportar tus datos.</b></span>`}
+  <span class="suave" style="display:block;margin-top:6px">Herramienta educativa. No es asesoría personalizada.</span></div>`; }
+function banner(){
+  let h = '';
+  if (S.invitacion) h += `<div class="caja"><b>Personaliza FinSana</b><br>Responde unas preguntas y ajusta tu Inicio. Es opcional y no cambia tus datos ni tus cálculos.
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="margin:0" data-a="empezarExistente">Empezar</button><button class="btn sec" style="margin:0" data-a="ahoraNo">Ahora no</button></div></div>`;
+  if (S.aviso) h += `<div class="caja">${S.aviso}</div>`;
+  if (S.sinPerfil) h += `<div class="caja">No guardaste una configuración: Inicio funciona como siempre. Puedes hacerla cuando quieras en Más → Mi perfil.</div>`;
+  if (S.sub==='vencida') h += `<div class="caja alerta"><b>Tu suscripción venció.</b> Puedes seguir consultando y exportando tus datos. Para calcular nuevos análisis necesitas renovarla.
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sec" style="margin:0" data-a="ir" data-v="planes">Ver planes</button><button class="btn sec" style="margin:0" data-a="ir" data-v="exportar">Exportar mis datos</button></div></div>`;
+  if (S.sub==='sin') h += `<div class="caja">Estás usando el acceso básico: consulta y exportación de tus datos. <u data-a="ir" data-v="planes" style="cursor:pointer">Ver planes</u></div>`;
+  return h; }
+function inicio(){
+  const r = S.resp, c = calc();
+  const orden = {CONTROL_GASTOS:['salidas','balance'],DEUDAS:['deudas','balance'],RESERVA:['reserva','balance'],AHORRO:['balance','salidas'],COMPLETO:['balance','salidas']}[r.enfoque];
+  const resto = ['balance','salidas','deudas','reserva','inversiones','analisis'].filter(k=>!orden.includes(k));
+  const visible = {balance:true,salidas:true,deudas:r.deudas,reserva:r.reserva,inversiones:r.inversiones,analisis:r.analisis};
+  const secuencia = [...new Set([...orden, ...resto])].filter(k=>visible[k]);
+  const tarjetas = secuencia.map((k,i)=>{ const prio = i===0 && r.enfoque!=='COMPLETO' && !S.sinPerfil;
+    return {balance:()=>cBalance(c,r,prio),salidas:()=>cSalidas(c,r,prio),deudas:()=>cDeudas(c,r,prio),reserva:()=>cReserva(c,r,prio),inversiones:()=>cInversiones(c),analisis:()=>cAnalisis(c,r)}[k](); }).join('');
+  return `<div class="pantalla"><h1>Inicio</h1>${banner()}${tarjetas}<button class="btn">+ Registrar movimiento</button></div>`; }
+
+// ------------------------------------------------------------------ situación y requisitos del análisis (propuesta visual)
+const TXT_DECL = {si:'Sí',no:'No',despues:'Prefiero no decirlo todavía'};
+function pregunta(grupo, clave, texto, opciones){
+  const v = S[grupo][clave];
+  return `<div class="mod"><div class="tit">${texto}</div><div class="mini">${opciones.map(([val,t])=>`<button class="${v===val?'on':''}" data-a="${grupo}" data-v="${clave}=${val}">${t}</button>`).join('')}</div></div>`; }
+function fechaDe(v, fecha){ return v ? `<span class="suave">Declarado el ${fecha}</span>` : `<span class="suave">Aún no has respondido. No es obligatorio.</span>`; }
+function contradiccionesActuales(){
+  const p = reg(), out = [];
+  if (S.decl.deudas==='no' && p.deuda>0) out.push(`Declaraste que hoy no tienes deudas, pero hay una deuda con saldo registrado de ${fmt(p.deuda)} (Tarjeta Azul).`);
+  if (S.decl.reserva==='no' && p.reserva>0) out.push(`Declaraste que no tienes reserva, pero hay una reserva marcada de ${fmt(p.reserva)}.`);
+  return out; }
+function situacion(){
+  const p = reg(), cs = contradiccionesActuales();
+  return `<div class="pantalla"><h1>Mi situación</h1>
+  <div class="caja">Aquí cuentas cómo estás <b>hoy</b>. Es opcional. Lo que declares queda con su fecha y <b>no se aplica a meses pasados</b>.</div>
+  <h3>Situación actual</h3>
+  ${pregunta('decl','deudas','¿Tienes deudas?',[['si','Sí'],['no','No'],['despues','Prefiero no decirlo todavía']])}${fechaDe(S.decl.deudas, FECHA_HOY)}
+  ${pregunta('decl','reserva','¿Tienes una reserva para emergencias?',[['si','Sí'],['no','No'],['despues','Prefiero no decirlo todavía']])}${fechaDe(S.decl.reserva, FECHA_HOY)}
+  ${cs.map(t=>`<div class="caja alerta" style="margin-top:10px"><b>Conviene revisar</b><br>${t} No cambiamos nada automáticamente.
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sec" style="margin:0" data-a="ir" data-v="cuentas">Ver mis registros</button></div></div>`).join('')}
+  <h3 style="margin-top:14px">Registros que existen hoy</h3>
+  <div class="tarjeta"><div class="fila"><span>Deudas registradas</span><b>${p.deudasReg}</b></div><div class="fila"><span>Saldo de deuda registrado hoy</span><b>${fmt(p.deuda)}</b></div><div class="fila"><span>Reserva marcada</span><b>${p.reserva>0?fmt(p.reserva):'ninguna'}</b></div>
+  <span class="suave">Son lo que usan los cálculos. Una declaración nunca los borra ni los sobrescribe.</span></div>
+  <button class="btn txt" data-a="tab" data-v="mas">Volver</button></div>`; }
+function requisitos(){
+  const p = reg(), mes = MES_ANALIZADO;
+  const cd = S.cierre.deudas, cr = S.cierre.reserva;
+  const gasto = p.cats.reduce((a,c)=>a+c[1],0), balMes = p.ingresos - gasto - p.pagosOct;
+  // Solo bloquea una incompatibilidad real en la MISMA fecha, o un requisito del modelo. Los pagos del mes y los registros históricos no prueban el saldo al cierre.
+  const incompat = [];
+  if (cd==='no' && p.saldoCierre>0) incompat.push(`Ya hay un saldo de deuda de ${fmt(p.saldoCierre)} declarado al ${FECHA_CIERRE}, y ahora indicas que no tenías deudas en esa fecha.`);
+  const modelo = [];
+  if (cd==='si' && !(p.saldoCierre>0)) modelo.push('Si tenías deudas al cierre, el modelo necesita el saldo y las cuotas previstas de ese mes. Decláralos en «Cerrar mes y saldos».');
+  const sinResp = cd===null||cd==='aun_no'||cr===null||cr==='aun_no';
+  const otros = [];
+  if (!p.otrosListo) { otros.push('Los demás saldos al cierre (activos y pasivos).'); otros.push('Las cuotas previstas del mes: se declaran aparte; no se calculan a partir de lo que pagaste.'); }
+  const listo = !sinResp && incompat.length===0 && modelo.length===0 && otros.length===0;
+  const deudaCeroAceptada = cd==='no' && incompat.length===0;
+  return `<div class="pantalla"><h1>Antes de analizar ${mes}</h1>
+  <div class="caja sim">Propuesta visual: así se pediría lo que falta. No existe todavía en la app.</div>
+  <h3>1 · Pagos del periodo (registros)</h3>
+  <div class="tarjeta"><b>Balance registrado de ${mes}</b>
+  <div class="fila"><span>Ingresos netos registrados</span><b>${fmt(p.ingresos)}</b></div><div class="fila"><span>Gastos registrados</span><b>${fmt(gasto)}</b></div>
+  <div class="fila"><span>Pagos de deuda registrados</span><b>${fmt(p.pagosOct)}</b></div><div class="fila"><span>Balance</span><b>${balMes>=0?'+':'−'}${fmt(Math.abs(balMes))}</b></div>
+  <span class="suave">Incluye los pagos de deuda del mes, también si liquidaste una deuda. Lo pagado no se convierte en cuotas previstas ni prueba cuánto debías al cierre.</span></div>
+  <h3>2 · Saldo al cierre de ${mes} (tu declaración al ${FECHA_CIERRE})</h3>
+  ${pregunta('cierre','deudas',`¿Tenías deudas al ${FECHA_CIERRE}?`,[['si','Sí'],['no','No, ya no debía nada'],['aun_no','Aún no lo sé']])}${fechaDe(cd&&cd!=='aun_no', FECHA_CIERRE)}
+  ${pregunta('cierre','reserva',`¿Tenías reserva para emergencias al ${FECHA_CIERRE}?`,[['si','Sí'],['no','No'],['aun_no','Aún no lo sé']])}${fechaDe(cr&&cr!=='aun_no', FECHA_CIERRE)}
+  ${deudaCeroAceptada?`<div class="caja">Saldo de deuda al ${FECHA_CIERRE}: <b>${fmt(0)}</b> (declarado por ti). Es válido aunque hayas pagado durante ${mes}: pudiste liquidarla en el mes. Los pagos se conservan en el balance.</div>`:''}
+  ${incompat.map(t=>`<div class="caja alerta"><b>Conviene revisar</b><br>${t} No cambiamos nada automáticamente: elige cuál es correcta.</div>`).join('')}
+  ${modelo.map(t=>`<div class="caja alerta">${t}</div>`).join('')}
+  ${sinResp?`<div class="caja">Sin esas respuestas no se calcula el análisis: no se asume cero.</div>`:''}
+  <h3>3 · Situación actual (hoy)</h3>
+  <div class="tarjeta"><div class="fila"><span>Tu declaración de hoy sobre deudas</span><b>${S.decl.deudas?TXT_DECL[S.decl.deudas]:'sin respuesta'}</b></div><div class="fila"><span>Saldo de deuda registrado hoy</span><b>${fmt(p.deuda)}</b></div>
+  <span class="suave">Es otra fecha: no se usa como saldo de ${mes}, ni como cero ni como deuda pendiente.</span></div>
+  ${otros.length?`<div class="caja alerta"><b>Aún falta para poder analizar</b><br>${otros.map(t=>'· '+t).join('<br>')}<br><span class="suave">Declarar el saldo de deuda no garantiza que el resto del análisis esté listo.</span></div>`:''}
+  <button class="btn" data-a="calcular" ${listo?'':'disabled'}>Calcular análisis de ${mes} (simulado)</button>
+  <button class="btn txt" data-a="volver">Volver</button></div>`; }
+
+// ------------------------------------------------------------------ resto de pestañas
+function movimientos(){ return `<div class="pantalla"><h1>Movimientos</h1><div class="caja">Pantalla sin cambios en esta maqueta (lista de ejemplo).</div>
+  ${[['Renta','−$5,200.00'],['Supermercado','−$890.00'],['Nómina','+$18,500.00'],['Transporte','−$320.00']].map(([a,b])=>`<div class="fila"><span>${a}</span><b>${b}</b></div>`).join('')}</div>`; }
+function cuentas(){ return `<div class="pantalla"><h1>Mis cuentas</h1><div class="caja">Pantalla sin cambios en esta maqueta (registros de ejemplo).</div>
+  ${S.persona==='D'?`<div class="fila"><span>Tarjeta Azul (deuda liquidada)</span><b>${fmt(0)}</b></div><div class="fila"><span>Cuenta de nómina (reserva)</span><b>${fmt(24600)}</b></div><div class="fila"><span>Fondo indexado</span><b>${fmt(8000)}</b></div>`:S.persona==='B'?`<div class="fila"><span>Tarjeta Azul (deuda)</span><b>${fmt(14800)}</b></div><div class="fila"><span>Cuenta de nómina (reserva)</span><b>${fmt(24600)}</b></div><div class="fila"><span>Fondo indexado</span><b>${fmt(8000)}</b></div>`:`<p class="suave">Aún no hay cuentas registradas.</p>`}</div>`; }
+function mas(){
+  const r = S.resp;
+  return `<div class="pantalla"><h1>Más</h1>
+  <div class="tarjeta"><b>Mi perfil</b><br><span class="suave">Preferencias: qué herramientas tienes a la mano y cómo ves tu Inicio. No declara cuánto tienes ni debes.</span><button class="btn sec" data-a="miPerfil">Abrir Mi perfil</button></div>
+  <div class="tarjeta"><b>Mi situación</b><br><span class="suave">Declaraciones con fecha, solo si quieres hacerlas. Opcional.</span><button class="btn sec" data-a="ir" data-v="situacion">Abrir Mi situación</button></div>
+  <div class="tarjeta"><b>Mi cuenta y suscripción</b><br><span class="suave">Correo, plan y cerrar sesión.</span><button class="btn sec" data-a="ir" data-v="cuenta">Abrir</button></div>
+  <div class="tarjeta"><b>Cerrar mes y saldos</b><br><span class="suave">Confirma que un mes está completo y declara tus saldos.</span></div>
+  <div class="tarjeta"><b>Análisis de mi situación</b><br>${r.analisis
+    ? `<span class="suave">Evaluación educativa de un mes cerrado. Si falta algo, te lo pedimos al analizar.</span><button class="btn sec" data-a="ir" data-v="requisitos">Analizar ${MES_ANALIZADO}</button>`
+    : `<span class="suave">No la elegiste como herramienta. Puedes activarla cuando quieras.</span><button class="btn sec" data-a="activarYAnalizar">Activar y analizar ${MES_ANALIZADO}</button>`}</div>
+  <div class="tarjeta"><b>Respaldo y exportación</b><br><span class="suave">Siempre disponible, con o sin suscripción.</span><button class="btn sec" data-a="ir" data-v="exportar">Exportar mis datos</button></div></div>`; }
+function exportar(){ return `<div class="pantalla"><h1>Exportar mis datos</h1><div class="caja sim">Simulado: no se exporta nada.</div>
+  <p>Guarda una copia de tus movimientos, cuentas y análisis en un archivo que tú eliges.</p>
+  <div class="caja alerta">El archivo <b>no está cifrado</b>. Contiene tu información financiera y tus preferencias. Nunca contiene tu contraseña ni tu sesión.</div>
+  <div class="caja">Disponible con suscripción activa, vencida o sin suscripción.</div>
+  <button class="btn" disabled>Exportar (simulado)</button><button class="btn txt" data-a="tab" data-v="mas">Volver</button></div>`; }
+function cuenta(){
+  const est = {activa:'Activa',vencida:'Vencida',sin:'Sin suscripción (acceso básico)'}[S.sub];
+  return `<div class="pantalla"><h1>Mi cuenta</h1><div class="caja sim">Cuenta y suscripción simuladas.</div>
+  <div class="tarjeta"><b>Cuenta</b><div class="fila"><span>Correo</span><span>ana@ejemplo.test</span></div>
+  <button class="btn sec" data-a="cerrarSesion">Cerrar sesión (simulado)</button>
+  <span class="suave">Cerrar sesión no borra los datos de este teléfono.</span></div>
+  <div class="tarjeta"><b>Suscripción</b><div class="fila"><span>Estado</span><b>${est}</b></div><div class="fila"><span>Plan</span><span>por definir</span></div>
+  <p class="suave"><b>Siempre disponible, sin suscripción:</b> consultar tus datos, exportarlos y cambiar tu perfil.</p>
+  <p class="suave"><b>Candidatas a requerir suscripción (por decidir):</b> calcular nuevos análisis y recomendaciones; sincronizar tu perfil entre teléfonos.</p>
+  <button class="btn" data-a="ir" data-v="planes">Ver planes</button></div>
+  <button class="btn txt" data-a="tab" data-v="mas">Volver</button></div>`; }
+function planes(){ return `<div class="pantalla"><h1>Planes</h1><div class="caja sim">Marcador de posición: no hay cobros, precios ni planes definidos.</div>
+  <div class="tarjeta"><b>Acceso básico</b><br><span class="suave">Consultar y exportar tus datos. Registrar movimientos (por decidir).</span></div>
+  <div class="tarjeta"><b>Plan de pago · por definir</b><br><span class="suave">Precio y periodo por definir.</span><button class="btn" disabled>Suscribirme (no disponible)</button></div>
+  <div class="caja">La suscripción la verificaría el servidor; esta pantalla nunca decide por sí sola si está pagada.</div>
+  <button class="btn txt" data-a="volver">Volver</button></div>`; }
+
+// ------------------------------------------------------------------ marco, notas y controles
+const APP = ['inicio','movimientos','cuentas','mas','cuenta','planes','exportar','situacion','requisitos'];
+function marco(){
+  if (S.sesion==='cerrada') return `<div class="barra"><b>FinSana</b></div>${acceso()}`;
+  const enApp = APP.includes(S.pantalla);
+  const f = {bienvenida,acceso,p1,p2,p3,p4,revision,inicio,movimientos,cuentas,mas,cuenta,planes,exportar,situacion,requisitos}[S.pantalla];
+  const r = S.resp;
+  const tabs = [['inicio','Inicio'],['movimientos','Movimientos'],...(r.deudas||r.reserva||r.inversiones?[['cuentas','Mis cuentas']]:[]),['mas','Más']];
+  const activa = ['cuenta','planes','exportar','situacion','requisitos'].includes(S.pantalla) ? 'mas' : S.pantalla;
+  return `<div class="barra"><b>FinSana</b>${enApp?`<span class="chip" data-a="ir" data-v="cuenta">ana@ejemplo.test ▾</span>`:'<span></span>'}</div>${f()}
+  ${enApp?`<nav class="menu">${tabs.map(([k,t])=>`<button class="${activa===k?'on':''}" data-a="tab" data-v="${k}">${t}</button>`).join('')}</nav>`:''}`; }
+const NOTAS = {
+  bienvenida:[['nuevo','Pantalla nueva. Hoy la app Android abre directo en Inicio.'],['pend','Texto de privacidad sujeto a la decisión A/B.']],
+  acceso:[['sim','Simulado. El backend sí tiene registro e inicio de sesión (web); Android no tiene ninguno.'],['nuevo','Verificación de correo y recuperación: aún no existen.'],['pend','Mecanismo de sesión móvil por decidir (arquitectura).']],
+  p1:[['nuevo','Mapea a «enfoque» del perfil que ya existe.'],['nuevo','Hoy el enfoque no cambia nada en Inicio; aquí sí ordena las tarjetas.']],
+  p2:[['nuevo','Capa 1 · PREFERENCIAS de herramientas: solo interfaz. Mapean a los interruptores de módulo que ya existen en el perfil.'],['pend','Propuesta visual, no implementada: aquí el análisis no depende de que Deudas y Reserva estén encendidas. En producción la regla actual (y sus CHECK) sigue igual.']],
+  p3:[['nuevo','Mapea a «vista». Hoy no se aplica a Inicio.']],
+  p4:[['nuevo','Mapea a «explicación». Nunca oculta alertas ni cambia las recomendaciones generadas.']],
+  revision:[['existe','Guardar usaría el PUT /perfil existente (solo preferencias).'],['nuevo','El estado del onboarding es una tabla aparte, aún inexistente.']],
+  inicio:[['nuevo','Inicio y navegación reaccionan al perfil. Hoy solo cambia el acceso al análisis en Más.'],['existe','«Balance registrado» = ingresos − gastos − pagos de deuda registrados. No es el diagnóstico del modelo.'],['sim','Cifras ficticias.']],
+  movimientos:[['existe','Sin cambios.']],cuentas:[['existe','Sin cambios; la pestaña solo aparece si hay herramientas de cuentas elegidas (propuesta).']],
+  mas:[['existe','Mi perfil y respaldo existen hoy.'],['pend','«Mi situación» (declaraciones con fecha) es una propuesta visual: no existe en producción.']],
+  situacion:[['pend','Capa 2 · DECLARACIONES con fecha: concepto propuesto, no implementado.'],['nuevo','Capa 3 · REGISTROS: lo que usan los cálculos. Una declaración nunca los borra ni sobrescribe; si se contradicen, se pide revisar.']],
+  requisitos:[['existe','Los requisitos del análisis (mes cerrado, saldos, referencia) ya existen como consulta.'],['pend','Propuesta visual. Pagos del periodo, saldo al cierre y situación actual son cosas distintas: pagar en octubre no contradice un saldo cero al 31 de octubre, y un registro histórico no prueba saldo pendiente. Solo bloquea una incompatibilidad real en la misma fecha o un requisito del modelo. Los pagos nunca se convierten en cuotas previstas.']],
+  cuenta:[['sim','Cuenta y suscripción simuladas.'],['pend','Cerrar sesión ≠ suscripción vencida: son estados distintos.']],
+  planes:[['pend','Qué se paga, precios, periodos y gracia: producto, por decidir.'],['pend','La verificación de pago iría en servidor y en la capa nativa, no en un botón de React.']],
+  exportar:[['existe','El respaldo existe hoy y no está cifrado. La exportación legible (CSV) no existe.'],['nuevo','Nunca incluye credenciales ni sesión.']]
+};
+function notas(){
+  const n = S.sesion==='cerrada' ? [['pend','Sesión cerrada: no hay identidad, pero los datos siguen en el teléfono. Qué se puede consultar sin sesión es una decisión pendiente.']] : (NOTAS[S.pantalla]||[]);
+  const cls = {existe:'t-existe',nuevo:'t-nuevo',sim:'t-sim',pend:'t-pend'}, txt = {existe:'Existe hoy',nuevo:'Nuevo (propuesto)',sim:'Simulado',pend:'Pendiente de decidir'};
+  const r = S.resp;
+  return `<h2>Notas de diseño de esta pantalla</h2>${n.map(([k,t])=>`<p><span class="tag ${cls[k]}">${txt[k]}</span><br>${t}</p>`).join('')}
+  <h2 style="margin-top:14px">Tres capas, separadas</h2>
+  <p class="suave"><b>1 · Preferencias (herramientas):</b> ${['Ingresos y gastos',...HERRAMIENTAS.filter(([k])=>r[k]).map(([,t])=>t)].join(', ')}.<br>
+  <b>2 · Declaraciones:</b> deudas hoy: ${S.decl.deudas?TXT_DECL[S.decl.deudas]:'sin respuesta'}; reserva hoy: ${S.decl.reserva?TXT_DECL[S.decl.reserva]:'sin respuesta'}.<br>
+  <b>3 · Registros:</b> ${reg().deudasReg} deuda(s), pagos de deuda en ${MES_ANALIZADO}: ${fmt(reg().pagosOct)}.</p>`; }
+function controles(){
+  const b = (k,t)=>`<button class="btn-ctl ${S.esc===k?'on':''}" data-a="esc" data-v="${k}">${t}</button>`;
+  return `<h2>Recorridos</h2>${b('A','A · Solo quiero controlar gastos')}${b('B','B · Quiero ver todo mi panorama')}${b('E','C · Ya usaba FinSana (invitación)')}${b('D','D · Liquidé mi deuda durante octubre')}
+  <button class="btn-ctl" data-a="reiniciar">↺ Reiniciar recorrido</button>
+  <h2 style="margin-top:14px">Saltar a</h2><div class="salto">${[['bienvenida','Bienvenida'],['acceso','Acceso'],['p1','Config'],['revision','Revisión'],['inicio','Inicio'],['situacion','Mi situación'],['requisitos','Antes de analizar']].map(([k,t])=>`<button data-a="saltar" data-v="${k}">${t}</button>`).join('')}</div>
+  <h2 style="margin-top:14px">Simular suscripción</h2><select data-sel="sub"><option value="sin" ${S.sub==='sin'?'selected':''}>Sin suscripción (acceso básico)</option><option value="activa" ${S.sub==='activa'?'selected':''}>Activa</option><option value="vencida" ${S.sub==='vencida'?'selected':''}>Vencida</option></select>
+  <h2 style="margin-top:14px">Simular sesión</h2><button class="btn-ctl ${S.sesion==='cerrada'?'on':''}" data-a="cerrarSesion">Cerrar sesión (distinto de «vencida»)</button>
+  <p class="suave" style="margin-top:12px">Nada se guarda: al recargar la página todo vuelve al principio.</p>`; }
+
+// ------------------------------------------------------------------ comportamiento
+function pintar(){ $('#tel').innerHTML = marco(); $('#notas').innerHTML = notas(); $('#controles').innerHTML = controles(); const p = document.querySelector('.pantalla'); if (p) p.scrollTop = 0; }
+const parseV = v => v==='true'?true:v==='false'?false:v;
+function act(a, v){
+  const r = S.resp;
+  switch(a){
+    case 'esc': S = nuevo(v); break;
+    case 'reiniciar': S = nuevo(S.esc); break;
+    case 'saltar': S.sesion='abierta'; S.pantalla=v; S.vuelve=false; if(v==='inicio'){S.edicion=false;S.tab='inicio'} break;
+    case 'acceso': S.acceso=v; S.pantalla='acceso'; break;
+    case 'entrarSim': { const volvia = S.sesion==='cerrada'; S.sesion='abierta'; S.pantalla = volvia && S.antes ? S.antes : (S.esc==='E' ? 'inicio' : 'p1'); if (S.pantalla==='inicio') S.tab='inicio'; break; }
+    case 'ir': S.pantalla=v; if(v==='inicio') S.tab='inicio'; break;
+    case 'volver': S.pantalla = S.tab==='inicio'?'inicio':'mas'; break;
+    case 'tab': S.tab=v; S.pantalla = v; break;
+    case 'set': { const [k,val]=v.split('='); r[k]=parseV(val); break; }
+    case 'tool': { const [k,val]=v.split('='); r[k]=parseV(val); break; }
+    case 'decl': { const [k,val]=v.split('='); S.decl[k]=val; break; }
+    case 'cierre': { const [k,val]=v.split('='); S.cierre[k]=val; break; }
+    case 'sig': { const i = PASOS.indexOf(S.pantalla); S.pantalla = S.vuelve ? 'revision' : PASOS[i+1]; S.vuelve=false; break; }
+    case 'ant': { const i = PASOS.indexOf(S.pantalla); S.pantalla = i<=0 ? 'acceso' : PASOS[i-1]; break; }
+    case 'cambiar': S.pantalla=v; S.vuelve=true; break;
+    case 'salir': if (S.esc && S.esc!=='E') { S.resp={...PRESET.ACTUAL}; S.sinPerfil=true; } S.pantalla='inicio'; S.tab='inicio'; S.vuelve=false; break;
+    case 'confirmar': S.sinPerfil=false; S.invitacion=false; S.edicion=false; S.vuelve=false; S.pantalla='inicio'; S.tab='inicio'; break;
+    case 'miPerfil': S.edicion=true; S.vuelve=true; S.pantalla='revision'; break;
+    case 'empezarExistente': S.invitacion=false; S.edicion=true; S.pantalla='p1'; S.vuelve=false; break;
+    case 'ahoraNo': S.invitacion=false; S.aviso='Listo. Tu configuración actual se conserva; puedes personalizar cuando quieras en Más → Mi perfil.'; break;
+    case 'activarYAnalizar': r.analisis=true; S.pantalla='requisitos'; break;
+    case 'calcular': S.aviso='Simulado: aquí se calcularía el análisis de '+MES_ANALIZADO+' y tu declaración del cierre quedaría con fecha '+FECHA_CIERRE+'.'; S.pantalla='inicio'; S.tab='inicio'; break;
+    case 'cerrarSesion': if (S.sesion!=='cerrada') S.antes=S.pantalla; S.sesion='cerrada'; S.acceso='entrar'; break;
+  }
+  if (a!=='ahoraNo' && a!=='calcular') S.aviso = '';
+  pintar();
+}
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el) act(el.dataset.a, el.dataset.v); });
+document.addEventListener('change', e => { const el = e.target.closest('[data-sel]'); if (el) { S.sub = el.value; pintar(); } });
+S = nuevo('A');
+// Atajo para revisión: #esc=B&p=inicio&sub=activa&vista=SENCILLA
+try { const q = new URLSearchParams(location.hash.slice(1)); if (q.get('esc')) S = nuevo(q.get('esc')); if (q.get('p')) S.pantalla = q.get('p'); if (q.get('sub')) S.sub = q.get('sub'); if (q.get('enfoque')) S.resp.enfoque = q.get('enfoque'); if (q.get('expl')) S.resp.explicacion = q.get('expl'); if (q.get('vista')) S.resp.vista = q.get('vista'); if (q.get('sesion')) S.sesion = q.get('sesion'); } catch (e) {}
+pintar();
+</script>
+</body>
+</html>
