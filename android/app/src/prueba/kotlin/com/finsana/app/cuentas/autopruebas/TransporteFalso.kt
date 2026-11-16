@@ -14,6 +14,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * Usuarios simulados (la contraseña es `clave-ficticia-<letra>`): ana (A), beto (B), nored (la consulta de usuario falla por red), mismatch (la
  * consulta de usuario devuelve OTRO UID), mayus (el UID del inicio de sesión viene en mayúsculas).
+ * Usuarios CON SUFIJO NUMÉRICO (etapa 4): `ana<n>@ejemplo.test` (contraseña `clave-ficticia-A`) y `beto<n>@ejemplo.test` (`clave-ficticia-B`) son una cuenta
+ * NUEVA y distinta por cada n (UID `cccccccc-0000-4000-8000-1<n con 11 dígitos>` para ana y `…-2<n…>` para beto), de modo que cada ejecución de una prueba de
+ * interfaz parte de una base vacía sin borrar nada.
  */
 object TransporteFalso : TransporteHttp {
     const val UID_A = "cccccccc-0000-4000-8000-0000000000a1"
@@ -32,6 +35,17 @@ object TransporteFalso : TransporteHttp {
         Usuario("mismatch@ejemplo.test", "clave-ficticia-D", UID_DISCORDANTE, UID_OTRO),
         Usuario("mayus@ejemplo.test", "clave-ficticia-F", UID_MAYUS, UID_MAYUS),
     )
+
+    private val CON_SUFIJO = Regex("^(ana|beto)([0-9]{1,11})@ejemplo[.]test$")
+
+    private fun buscar(correo: Any?, clave: Any?): Usuario? {
+        usuarios.firstOrNull { it.correo == correo && it.clave == clave }?.let { return it }
+        val m = CON_SUFIJO.matchEntire(correo as? String ?: return null) ?: return null
+        val esAna = m.groupValues[1] == "ana"
+        if (clave != (if (esAna) "clave-ficticia-A" else "clave-ficticia-B")) return null
+        val uid = "cccccccc-0000-4000-8000-" + (if (esAna) "1" else "2") + m.groupValues[2].padStart(11, '0')
+        return Usuario(correo as String, clave as String, uid, uid)
+    }
 
     private val sesiones = HashMap<String, Usuario>() // token simulado -> usuario
     private var contador = 0
@@ -53,7 +67,7 @@ object TransporteFalso : TransporteHttp {
 
     private fun token(s: SolicitudHttp): RespuestaHttp {
         val cuerpo = Json.leer(s.cuerpo ?: "{}") as? Map<*, *>
-        val u = usuarios.firstOrNull { it.correo == cuerpo?.get("email") && it.clave == cuerpo?.get("password") }
+        val u = buscar(cuerpo?.get("email"), cuerpo?.get("password"))
             ?: return RespuestaHttp(400, """{"error_code":"invalid_credentials"}""")
         val token = "tok-simulado-${++contador}"
         sesiones[token] = u

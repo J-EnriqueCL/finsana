@@ -51,7 +51,7 @@ class AutopruebasCuentasActivity : Activity() {
             val lineas = ArrayList<String>()
             var fallidos = 0
             val bd = contexto.getDatabasePath(Composicion.ARCHIVO_BD)
-            val casos = SuiteCuentas.casos() + SuiteApertura.casos() + SuiteSesion.casos()
+            val casos = SuiteCuentas.casos() + SuiteApertura.casos() + SuiteSesion.casos() + SuiteRecorrido.casos()
             MedidasCuentas.lineas.clear()
             MedidasCuentas.nota("RESTOS PREVIOS al empezar (finsana-*, sin contar finsana.db; no se limpian): " + describirRestos(archivosConPrefijo(contexto, listOf("finsana-"))))
             for (caso in casos) {
