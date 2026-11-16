@@ -5,7 +5,7 @@
   --texto: #14201e;
   --suave: #5b6b68;
   --borde: #d5dedb;
-  --primario: #0f766e;
+  --primario: #047857; /* esmeralda; con texto blanco da contraste 5.5:1 */
   --primario-texto: #ffffff;
   --ok: #166534;
   --ok-fondo: #dcfce7;
@@ -14,8 +14,8 @@
   --peligro: #b91c1c;
   --info-fondo: #e0f2fe;
   --info: #075985;
-  --radio: 10px;
-  --alto-barra: 56px;
+  --radio: 14px;
+  --alto-barra: 72px;
   color-scheme: light dark;
 }
 
@@ -26,7 +26,7 @@
     --texto: #e7efed;
     --suave: #9db0ac;
     --borde: #2a3a37;
-    --primario: #2dd4bf;
+    --primario: #34d399;
     --primario-texto: #052e2a;
     --ok: #86efac;
     --ok-fondo: #14391f;
@@ -527,4 +527,581 @@ button.enlace.peligro {
 .acceso form button.enlace {
   display: block;
   margin: 0.75rem auto 0;
+}
+
+/* ================================================================== rediseño: navegación, Inicio y componentes compartidos */
+:root {
+  --sombra: 0 1px 2px rgba(15, 40, 32, 0.06), 0 4px 14px rgba(15, 40, 32, 0.05);
+}
+body {
+  overflow-x: hidden; /* nunca desplazamiento horizontal de la página */
+}
+.contenido {
+  overflow-wrap: anywhere;
+}
+
+/* Navegación: icono + texto. Celular: barra inferior; PC: barra superior. */
+.menu a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 56px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.menu a .icono {
+  width: 24px;
+  height: 24px;
+}
+@media (min-width: 720px) {
+  .menu a {
+    flex-direction: row;
+    gap: 0.4rem;
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
+  .menu a .icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+.menu a.activo {
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+
+/* Inicio */
+.inicio {
+  padding-bottom: 5.5rem; /* espacio para que el botón fijo no tape lo último de la lista */
+}
+.saludo {
+  margin: 0;
+  color: var(--suave);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.titulo-mes {
+  margin: 0;
+  font-size: 1.7rem;
+}
+.titulo-mes::first-letter {
+  text-transform: uppercase; /* solo la inicial: «noviembre de 2026» -> «Noviembre de 2026» */
+}
+/* Selector de mes compacto en Inicio: la etiqueta sigue ahí para lectores de pantalla, pero no ocupa lugar. */
+.inicio .encabezado .campo.en-linea > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.inicio .encabezado input[type="month"] {
+  width: auto;
+  min-width: 9.5rem;
+}
+.hero {
+  background: var(--primario);
+  color: var(--primario-texto);
+  border-radius: 20px;
+  padding: 1.25rem 1.25rem 1.1rem;
+  margin: 1rem 0;
+  box-shadow: var(--sombra);
+}
+.hero.negativo {
+  background: #92400e;
+  color: #ffffff;
+}
+.hero-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.hero-etiqueta {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.hero-chip {
+  font-size: 0.85rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.hero-cifra {
+  margin: 0.35rem 0 0.4rem;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.hero-cifra.media {
+  font-size: 2rem;
+}
+.hero-cifra.larga {
+  font-size: 1.5rem;
+}
+.hero-aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+}
+.hero-nota {
+  margin: 0;
+  font-size: 0.95rem;
+  opacity: 0.95;
+}
+@media (prefers-color-scheme: dark) {
+  .hero {
+    color: #052e2a;
+  }
+  .hero.negativo {
+    background: #fbbf24;
+    color: #3b2400;
+  }
+}
+.mini-tarjetas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+/* Con importes muy largos las dos tarjetas se apilan: así el número cabe entero en una línea. */
+.mini-tarjetas.apiladas {
+  grid-template-columns: 1fr;
+}
+.mini {
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 0.8rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.mini-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+  color: var(--suave);
+  font-size: 0.95rem;
+}
+.mini-titulo .icono {
+  width: 20px;
+  height: 20px;
+}
+.mini-cifra {
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.mini-cifra.media {
+  font-size: 1.1rem;
+}
+.mini-cifra.larga {
+  font-size: 0.95rem;
+}
+.mini small {
+  font-size: 0.85rem;
+}
+.vacio {
+  background: var(--superficie);
+  border-radius: 20px;
+  box-shadow: var(--sombra);
+  padding: 1.5rem 1.25rem;
+  margin: 1rem 0;
+  text-align: center;
+}
+.vacio h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+.vacio p {
+  margin: 0;
+  color: var(--suave);
+}
+.bloque {
+  margin: 1.25rem 0;
+}
+.bloque-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.bloque-cabecera h2 {
+  margin: 0 0 0.5rem;
+}
+.recientes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+.reciente {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+}
+.reciente + .reciente {
+  border-top: 1px solid var(--borde);
+}
+.reciente-icono {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.reciente-icono.ingreso {
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+.reciente-icono.salida {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+.reciente-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reciente-texto small {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reciente-importe {
+  flex: none;
+  max-width: 45%;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.detalles {
+  margin: 1rem 0;
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+.detalles summary {
+  cursor: pointer;
+  padding: 0.9rem 1rem;
+  font-weight: 600;
+  color: var(--primario);
+  min-height: 48px;
+}
+.detalle-cuerpo {
+  padding: 0 1rem 1rem;
+}
+.detalle-cuerpo h3 {
+  font-size: 1rem;
+  margin: 1.1rem 0 0.4rem;
+}
+
+/* Botón fijo «Registrar movimiento»: flota SOBRE la barra inferior, sin tapar la navegación, y deja espacio al final de la lista. */
+.boton-fijo {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom) + 0.6rem);
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+  z-index: 15;
+}
+.boton-fijo .registrar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 56px;
+  padding: 0.6rem 1.5rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  box-shadow: 0 6px 18px rgba(4, 120, 87, 0.35);
+  width: min(100%, 22rem);
+}
+@media (min-width: 720px) {
+  .boton-fijo {
+    bottom: 1rem;
+  }
+}
+
+/* Hoja de registro rápido */
+.hoja-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(8, 20, 17, 0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hoja {
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--superficie);
+  border-radius: 24px 24px 0 0;
+  padding: 0.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+.hoja-asa {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--borde);
+  margin: 0.25rem auto 0.5rem;
+}
+.hoja .tarjeta {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+}
+
+/* Pestaña «Más» */
+.opciones {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem;
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  text-decoration: none;
+  color: var(--texto);
+  min-height: 64px;
+}
+.opcion-icono {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+.opcion-texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.opcion-texto small {
+  font-size: 0.9rem;
+}
+
+/* ================================================================== asistente «Analizar mes» y mensajes concretos */
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+.paso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.4rem 0.15rem;
+  min-height: 56px;
+  background: var(--superficie);
+  color: var(--suave);
+  border: 1px solid var(--borde);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+.paso.actual {
+  background: var(--ok-fondo);
+  color: var(--ok);
+  border-color: var(--primario);
+}
+.paso-numero {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-size: 0.85rem;
+}
+.paso.actual .paso-numero {
+  background: var(--primario);
+  color: var(--primario-texto);
+  border-color: var(--primario);
+}
+.fecha-cierre {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--texto);
+  border-color: var(--primario);
+}
+.campo-opcional {
+  margin: 0.6rem 0;
+}
+.campo-opcional > .campo {
+  margin-bottom: 0.1rem;
+}
+.composicion {
+  background: var(--ok-fondo);
+  color: var(--ok);
+  border-radius: var(--radio);
+  padding: 0.6rem 0.9rem;
+}
+.pregunta {
+  font-size: 1.05rem;
+}
+.por-revisar {
+  color: var(--alerta);
+  font-style: normal;
+  font-weight: 600;
+}
+.lista-basicos .fila {
+  padding: 0.35rem 0;
+}
+.resumen-datos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.15rem 1rem;
+  margin: 0.75rem 0;
+}
+.resumen-datos dt {
+  font-weight: 700;
+  margin-top: 0.5rem;
+}
+.resumen-datos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.operaciones {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.operaciones > li {
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--borde);
+}
+.hecho::before {
+  content: '✓ ';
+  font-weight: 700;
+  color: var(--ok);
+}
+.hecho {
+  color: var(--ok);
+  margin: 0.25rem 0;
+}
+.pendientes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pendientes li + li {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid currentColor;
+}
+.pendientes p {
+  margin: 0.25rem 0 0.5rem;
+}
+.tecnicos {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+.tecnicos summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+.resultado {
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+.resultado h3,
+.resultado h4 {
+  margin: 0.5rem 0 0.25rem;
+}
+
+/* ================================================================== Mi perfil */
+.opcion.no-disponible {
+  align-items: flex-start;
+  opacity: 0.95;
+  border: 1px dashed var(--borde, #b8c2cc);
+}
+.opcion.no-disponible .opcion-icono {
+  background: var(--fondo-suave, #eef1f4);
+  color: var(--texto-suave, #5b6770);
+}
+.opcion.no-disponible .boton {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+}
+.modulos {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.modulos li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.modulos .estado-modulo {
+  font-weight: 600;
+}
+fieldset.campo {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+fieldset.campo legend {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+.campo.casilla input[type='radio'],
+.campo.casilla input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  margin: 0;
 }

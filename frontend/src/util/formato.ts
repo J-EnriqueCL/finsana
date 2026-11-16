@@ -38,6 +38,23 @@ export function mesDe(fecha: Fecha): Mes {
   return fecha.slice(0, 7)
 }
 
+/** El mes anterior a [mes] (YYYY-MM). */
+export function mesAnterior(mes: Mes): Mes {
+  const [a, m] = mes.split('-').map(Number)
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`
+}
+
+/** Nombre del mes sin el año («julio»), para listas como «julio, agosto y septiembre». */
+export function nombreDelMes(mes: Mes): string {
+  return NOMBRES_MES[Number(mes.split('-')[1]) - 1] ?? mes
+}
+
+/** «julio, agosto y septiembre». */
+export function listaDeMeses(meses: Mes[]): string {
+  const n = meses.map(nombreDelMes)
+  return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}`
+}
+
 export function ultimoDiaDelMes(mes: Mes): Fecha {
   const [a, m] = mes.split('-').map(Number)
   const dia = new Date(Date.UTC(a, m, 0)).getUTCDate()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytesUtf8, mesDe, normalizarImporte, normalizarTasa, ultimoDiaDelMes } from './formato'
+import { bytesUtf8, mesDe, normalizarImporte, normalizarTasa, ultimoDiaDelMes, listaDeMeses, mesAnterior } from './formato'
 
 // NO EJECUTADAS todavía: en la máquina de desarrollo no hay Node (ver docs/ESTADO.md, sección 5d).
 
@@ -28,5 +28,12 @@ describe('formato', () => {
   it('cuenta bytes UTF-8, no caracteres (límite de 72 de bcrypt)', () => {
     expect(bytesUtf8('ñ'.repeat(36))).toBe(72)
     expect(bytesUtf8('ñ'.repeat(37))).toBe(74)
+  })
+
+  it('mesAnterior cruza el año y las listas de meses se leen en español', () => {
+    expect(mesAnterior('2026-11')).toBe('2026-10')
+    expect(mesAnterior('2026-01')).toBe('2025-12')
+    expect(listaDeMeses(['2026-07', '2026-08', '2026-09'])).toBe('julio, agosto y septiembre')
+    expect(listaDeMeses(['2026-07'])).toBe('julio')
   })
 })

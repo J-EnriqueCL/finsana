@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
-import type { Movimiento, MovimientoSolicitud, TipoMovimiento } from '../api/tipos'
-import { Cargando, CajaError, Campo, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
+import type { Movimiento, TipoMovimiento } from '../api/tipos'
+import { Cargando, CajaError, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
+import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { useCatalogo, useMesSeleccionado } from '../hooks'
-import { etiqueta, mostrarFecha, mostrarImporte, normalizarImporte } from '../util/formato'
+import { etiqueta, mostrarFecha, mostrarImporte } from '../util/formato'
 
 const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
 
@@ -168,125 +169,5 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
         </>
       )}
     </section>
-  )
-}
-
-function FormularioMovimiento(props: {
-  inicial: Movimiento | null
-  fechaNegocio: string
-  categorias: Array<{ codigo: string; tipo: TipoMovimiento }>
-  alCancelar: () => void
-  alGuardar: () => void
-}) {
-  const { inicial, fechaNegocio, categorias } = props
-  const [tipo, setTipo] = useState<TipoMovimiento>(inicial?.tipo ?? 'GASTO')
-  const [monto, setMonto] = useState(inicial?.monto ?? '')
-  const [fecha, setFecha] = useState(inicial?.fecha ?? fechaNegocio)
-  const [categoria, setCategoria] = useState(inicial?.categoria ?? '')
-  const [deudaId, setDeudaId] = useState(inicial?.deudaId ? String(inicial.deudaId) : '')
-  const [concepto, setConcepto] = useState(inicial?.concepto ?? '')
-  const [error, setError] = useState<ApiError | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  const deudas = useCarga(() => svc.deudas(), [])
-  const categoriasDelTipo = categorias.filter((c) => c.tipo === tipo)
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setAviso(null)
-    const importe = normalizarImporte(monto)
-    if (!importe || Number(importe) <= 0) return setAviso('Escribe un monto mayor que cero, con hasta 2 decimales.')
-    const solicitud: MovimientoSolicitud = { tipo, monto: importe, fecha }
-    if (tipo === 'PAGO_DEUDA') {
-      if (!deudaId) return setAviso('Elige la deuda a la que corresponde el pago.')
-      solicitud.deudaId = Number(deudaId)
-    } else {
-      if (!categoria) return setAviso('Elige una categoría.')
-      solicitud.categoria = categoria
-    }
-    if (concepto.trim()) solicitud.concepto = concepto.trim()
-
-    setEnviando(true)
-    try {
-      if (inicial) await svc.reemplazarMovimiento(inicial.id, solicitud)
-      else await svc.crearMovimiento(solicitud)
-      props.alGuardar()
-    } catch (err) {
-      setError(aApiError(err))
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <form className="tarjeta" onSubmit={enviar}>
-      <h2>{inicial ? 'Editar movimiento' : 'Nuevo movimiento'}</h2>
-      <div className="rejilla-form">
-        <Campo etiqueta="Tipo">
-          <select
-            value={tipo}
-            onChange={(e) => {
-              setTipo(e.target.value as TipoMovimiento)
-              setCategoria('')
-            }}
-          >
-            {TIPOS.map((t) => (
-              <option key={t} value={t}>
-                {etiqueta(t)}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo etiqueta="Monto" ayuda="Hasta 2 decimales.">
-          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" required placeholder="0.00" />
-        </Campo>
-        <Campo etiqueta="Fecha" ayuda="No puede ser futura.">
-          <input type="date" value={fecha} max={fechaNegocio} onChange={(e) => setFecha(e.target.value)} required />
-        </Campo>
-        {tipo === 'PAGO_DEUDA' ? (
-          <Campo etiqueta="Deuda" ayuda="El pago no reduce por sí solo el saldo: actualízalo en Patrimonio.">
-            <select value={deudaId} onChange={(e) => setDeudaId(e.target.value)} required>
-              <option value="">Elige…</option>
-              {(deudas.datos ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nombre}
-                  {d.activa ? '' : ' (inactiva)'}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        ) : (
-          <Campo etiqueta="Categoría">
-            <select value={categoria} onChange={(e) => setCategoria(e.target.value)} required>
-              <option value="">Elige…</option>
-              {categoriasDelTipo.map((c) => (
-                <option key={c.codigo} value={c.codigo}>
-                  {etiqueta(c.codigo)}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        )}
-        <Campo etiqueta="Concepto (opcional)">
-          <input value={concepto} onChange={(e) => setConcepto(e.target.value)} maxLength={200} />
-        </Campo>
-      </div>
-      {tipo === 'PAGO_DEUDA' && deudas.datos?.length === 0 && (
-        <p className="caja info">Aún no tienes deudas registradas. Créalas primero en Patrimonio.</p>
-      )}
-      {aviso && <p className="caja alerta">{aviso}</p>}
-      <CajaError error={error} />
-      {error?.codigo === 'PERIODO_CERRADO' && <p className="caja info">Ese mes está cerrado. Reábrelo en Periodos para modificar sus movimientos.</p>}
-      <p className="acciones">
-        <button type="submit" disabled={enviando}>
-          {enviando ? 'Guardando…' : 'Guardar'}
-        </button>
-        <button type="button" className="secundario" onClick={props.alCancelar}>
-          Cancelar
-        </button>
-      </p>
-    </form>
   )
 }

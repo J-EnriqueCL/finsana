@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
+import { MotivosPendientes } from '../components/MotivosPendientes'
 import { Aviso, Cargando, CajaError, SelectorMes, aApiError, useCarga } from '../components/ui'
 import { useMesSeleccionado } from '../hooks'
-import { etiqueta, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { etiqueta, listaDeMeses, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { motivosDeError, type DestinoAccion } from '../util/mensajes'
 
 export function AnalisisLista() {
   const { mes, setMes, errorContexto } = useMesSeleccionado()
@@ -19,7 +21,10 @@ function Historial({ mes, setMes }: { mes: string; setMes: (m: string) => void }
   const [calculando, setCalculando] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const lista = useCarga(() => svc.analisisDelPeriodo(mes, pagina, 10), [mes, pagina])
-  const periodo = useCarga(() => svc.periodo(mes), [mes])
+  const requisitos = useCarga(() => svc.requisitosAnalisis(mes), [mes])
+  const req = requisitos.datos
+  const contexto = { mes, fuente: req?.referencia.fuente, mesesHistorial: req ? listaDeMeses(req.historial.meses.map((m) => m.mes)) : undefined }
+  const alAccion = (d: DestinoAccion) => navegar(d === 'MOVIMIENTOS' ? '/movimientos' : d === 'PERIODOS' ? '/periodos' : `/analizar?mes=${mes}`)
 
   async function calcular() {
     setError(null)
@@ -55,33 +60,23 @@ function Historial({ mes, setMes }: { mes: string; setMes: (m: string) => void }
 
       <div className="tarjeta">
         <h2>Calcular el análisis de {mostrarMes(mes)}</h2>
-        {periodo.datos && !periodo.datos.suficiencia.suficiente && (
-          <>
-            <p>Para este mes aún falta:</p>
-            <ul>
-              {periodo.datos.suficiencia.motivos.map((m) => (
-                <li key={m.codigo}>{m.mensaje}</li>
-              ))}
-            </ul>
-            <p>
-              <Link to="/periodos">Ir a Periodos</Link> para cerrarlo y declarar sus saldos.
-            </p>
-          </>
-        )}
+        {req && !req.puedeAnalizar && <MotivosPendientes codigos={req.motivos.map((m) => m.codigo)} contexto={contexto} alAccion={alAccion} />}
+        <p>
+          <Link to={`/analizar?mes=${mes}`}>Analizar con ayuda, paso a paso</Link>
+        </p>
         <p className="acciones">
           <button type="button" onClick={calcular} disabled={calculando}>
             {calculando ? 'Calculando…' : 'Calcular análisis'}
           </button>
         </p>
-        <CajaError error={error} />
+        {error?.codigo === 'DATOS_INSUFICIENTES' ? (
+          <MotivosPendientes codigos={motivosDeError(error)} contexto={contexto} alAccion={alAccion} />
+        ) : (
+          <CajaError error={error} />
+        )}
         {error?.codigo === 'ANALISIS_PERIODO_ABIERTO' && (
           <p className="caja info">
             El mes debe estar cerrado. <Link to="/periodos">Cierra el mes en Periodos</Link>.
-          </p>
-        )}
-        {error?.codigo === 'DATOS_INSUFICIENTES' && (
-          <p className="caja info">
-            Faltan datos (se listan arriba). Complétalos en <Link to="/periodos">Periodos</Link>; ningún dato faltante se toma como cero.
           </p>
         )}
       </div>

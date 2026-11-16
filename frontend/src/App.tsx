@@ -3,8 +3,11 @@ import { ProveedorSesion, useSesion } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Cargando } from './components/ui'
 import { Acceso } from './pages/Acceso'
+import { Analizar } from './pages/Analizar'
 import { AnalisisDetalle } from './pages/AnalisisDetalle'
 import { AnalisisLista } from './pages/AnalisisLista'
+import { Mas } from './pages/Mas'
+import { MiPerfil } from './pages/MiPerfil'
 import { Movimientos } from './pages/Movimientos'
 import { Patrimonio } from './pages/Patrimonio'
 import { Periodos } from './pages/Periodos'
@@ -22,6 +25,9 @@ function Rutas() {
       <Route element={<Layout />}>
         <Route index element={<Resumen />} />
         <Route path="movimientos" element={<Movimientos />} />
+        <Route path="mas" element={<Mas />} />
+        <Route path="mi-perfil" element={<MiPerfil />} />
+        <Route path="analizar" element={<Analizar />} />
         <Route path="patrimonio" element={<Patrimonio />} />
         <Route path="periodos" element={<Periodos />} />
         <Route path="analisis" element={<AnalisisLista />} />

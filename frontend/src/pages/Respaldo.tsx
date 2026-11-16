@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/http'
 import * as rb from '../api/respaldo'
 import type { EstadoRespaldo, ResumenDatos } from '../api/respaldo'
-import { Aviso, CajaError, aApiError } from '../components/ui'
+import * as svc from '../api/servicios'
+import { Aviso, CajaError, aApiError, useCarga } from '../components/ui'
+import { textoAvisoPerfil } from '../util/avisoRespaldo'
 import { mostrarInstante } from '../util/formato'
 
 const FILAS: Array<[keyof ResumenDatos, string]> = [
@@ -24,6 +26,9 @@ export function Respaldo() {
   const [error, setError] = useState<ApiError | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const activo = useRef(true)
+  // Solo para el aviso de la restauración: si no se puede leer el perfil, se avisa con la versión más cautelosa (que se quitará).
+  const perfil = useCarga(svc.perfil, [estado?.fase === 'VALIDADO'])
+  const perfilGuardado: boolean | null = perfil.cargando ? null : perfil.error ? true : (perfil.datos?.configurado ?? true)
 
   const consultar = useCallback(async () => {
     try {
@@ -92,7 +97,7 @@ export function Respaldo() {
     <section>
       <h1>Respaldo y restauración</h1>
       <Aviso tono="alerta">
-        El archivo de respaldo <strong>NO está cifrado</strong>: contiene todos tus datos financieros en claro. Guárdalo solo en un lugar que
+        El archivo de respaldo <strong>NO está cifrado</strong>: contiene tu información financiera y tus preferencias (tu perfil) en claro. Guárdalo solo en un lugar que
         controles y no lo compartas.
       </Aviso>
       <CajaError error={error} />
@@ -100,7 +105,7 @@ export function Respaldo() {
       <div className="tarjeta">
         <h2>Exportar</h2>
         <p>
-          Guarda una copia completa de tus datos (patrimonio, movimientos, periodos, saldos, análisis y recomendaciones) en un archivo que tú
+          Guarda una copia completa de tus datos (patrimonio, movimientos, periodos, saldos, análisis, recomendaciones) y de tus preferencias (perfil) en un archivo que tú
           eliges. La app comprueba que el archivo quedó bien guardado. Se recomienda respaldar con frecuencia y guardar una copia fuera del
           teléfono.
         </p>
@@ -147,6 +152,9 @@ export function Respaldo() {
               <p className="caja ok">{estado.mensaje}</p>
               <p className="nota">
                 Respaldo creado el {d.creadoEn ? mostrarInstante(d.creadoEn) : '—'} (datos v{d.esquema}).
+              </p>
+              <p className="nota" data-aviso-perfil>
+                {textoAvisoPerfil(d.esquema, perfilGuardado)}
               </p>
               <table className="tabla">
                 <thead>

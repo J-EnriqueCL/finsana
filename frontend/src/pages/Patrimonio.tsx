@@ -13,7 +13,8 @@ export function Patrimonio() {
   const [pestana, setPestana] = useState<Pestana>('deudas')
   return (
     <section>
-      <h1>Patrimonio</h1>
+      <h1>Mis cuentas</h1>
+      <p>Tus activos, deudas y otros pasivos. Los registras tú a mano: FinSana no se conecta con bancos ni con ninguna otra cuenta.</p>
       <Aviso>
         Aquí registras tus saldos <strong>actuales</strong>. Para que un mes cuente en el análisis, declara sus saldos al cierre en{' '}
         <em>Periodos</em>: los saldos actuales nunca se guardan solos como históricos.
