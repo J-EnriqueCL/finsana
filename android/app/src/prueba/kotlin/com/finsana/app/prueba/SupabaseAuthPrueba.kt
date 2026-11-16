@@ -166,7 +166,8 @@ class SesionEnMemoria internal constructor(token: String) {
  * `GET /auth/v1/user` que el servidor respondió; si no, es una lista de RESPALDO armada con lo que traía la respuesta del inicio de
  * sesión y NO está confirmada por el servidor (esa respuesta puede traer las identidades sin actualizar tras una vinculación).
  */
-class IdentidadesUsuario(val proveedores: List<String>, val confirmadas: Boolean) {
+class IdentidadesUsuario(val proveedores: List<String>, val confirmadas: Boolean, val uidConfirmado: String? = null) {
+    // [uidConfirmado] = el id que devolvió GET /auth/v1/user (null si esa consulta falló): se contrasta con el UID del inicio de sesión. No se imprime.
     override fun toString() = "IdentidadesUsuario(${proveedores.size}, confirmadas=$confirmadas)"
 }
 
@@ -318,7 +319,9 @@ class SupabaseAuthPrueba(private val config: ConfigSupabase, private val http: T
             null
         }
         val deServidor = proveedoresDeIdentidades(usuario)
-        return if (deServidor.isNotEmpty()) IdentidadesUsuario(deServidor, confirmadas = true) else sinConfirmar
+        val uidServidor = (usuario?.get("id") as? String)?.takeIf { UID.matches(it) }
+        return if (deServidor.isNotEmpty()) IdentidadesUsuario(deServidor, confirmadas = true, uidConfirmado = uidServidor)
+        else IdentidadesUsuario(respaldo, confirmadas = false, uidConfirmado = uidServidor)
     }
 
     /** De la respuesta del INICIO DE SESIÓN: unión de `identities` y `app_metadata.providers` (puede estar desactualizada). Solo nombres cortos. */

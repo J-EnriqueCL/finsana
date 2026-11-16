@@ -2,30 +2,30 @@ package com.finsana.app
 
 import com.finsana.app.api.ControlAbierto
 import com.finsana.app.api.Solicitud
-import org.junit.Assert.assertEquals
+import com.finsana.app.cuentas.ControlDenegarTodo
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * La variante prueba declara su control APARTE del de la app personal. En la etapa 1 es transitorio y permisivo (la sesión real aún no
- * está integrada); lo importante es que NO sea `ControlAbierto` por herencia u olvido. En la etapa 2 estas pruebas se reemplazan por las
- * del control restrictivo basado en sesión.
+ * ETAPA 3: la variante prueba declara su control APARTE del de la app personal y es RESTRICTIVO: el singleton de la `finsana.db` heredada deniega
+ * todo (esa base no se sirve nunca en esta variante). Los servicios de cada cuenta usan el control por lista (ver `ControlRestrictivoTest`).
  */
 class ConfiguracionAccesoPruebaTest {
 
     @Test
-    fun `prueba declara su propio control transitorio y no reutiliza el de la app personal`() {
+    fun `prueba deniega todo en el singleton heredado y no reutiliza el control permisivo de la app personal`() {
         val control = ConfiguracionAcceso.control()
-        assertSame(ControlTransitorioPrueba, control)
+        assertSame(ControlDenegarTodo, control)
         assertNotSame("prueba no comparte el control permisivo de la app personal", ControlAbierto, control)
-        assertEquals("ControlTransitorioPrueba", control.javaClass.simpleName)
     }
 
     @Test
-    fun `el control transitorio de prueba es permisivo solo mientras no exista la sesion real`() {
-        // Documenta el estado de la etapa 1: deja pasar todo. Cuando se integre la sesión, este test debe sustituirse por uno restrictivo.
-        assertTrue(ControlTransitorioPrueba.permite(Solicitud("n1", "GET", "/patrimonio", emptyMap(), null)))
+    fun `el control del singleton heredado deniega cualquier solicitud`() {
+        val control = ConfiguracionAcceso.control()
+        for ((metodo, ruta) in listOf("GET" to "/activos", "POST" to "/deudas", "GET" to "/contexto", "GET" to "/auth/csrf", "GET" to "/respaldo/estado", "GET" to "/no-existe")) {
+            assertFalse("$metodo $ruta", control.permite(Solicitud("n1", metodo, ruta, emptyMap(), null)))
+        }
     }
 }

@@ -429,4 +429,40 @@ class SupabaseAuthPruebaTest {
             assertFalse(v, v.contains(clave))
         }
     }
+
+    // ------------------------------------------------------------------------------------------------ UID confirmado (etapa 3)
+
+    @Test
+    fun `la consulta de usuario devuelve el UID confirmado para contrastarlo con el del login`() {
+        val t = PorRuta({ RespuestaHttp(200, loginDesactualizado) }, { RespuestaHttp(200, usuarioReal) })
+        val r = cliente(t).iniciarSesion("ana@ejemplo.test", "x") as ResultadoAcceso.Exito
+        assertEquals("3f2a9c1e-1111-4222-8333-444455556666", r.uid)
+        assertEquals(r.uid, r.identidades.uidConfirmado)
+        assertFalse("el UID no se imprime", r.identidades.toString().contains("3f2a9c1e"))
+    }
+
+    @Test
+    fun `si la consulta de usuario falla por red no hay UID confirmado y el inicio de sesion sigue siendo valido`() {
+        val t = PorRuta({ RespuestaHttp(200, loginDesactualizado) }, { throw UnknownHostException("sin red") })
+        val r = cliente(t).iniciarSesion("ana@ejemplo.test", "x") as ResultadoAcceso.Exito
+        assertNull(r.identidades.uidConfirmado)
+        assertFalse(r.identidades.confirmadas)
+        assertEquals("3f2a9c1e-1111-4222-8333-444455556666", r.uid)
+    }
+
+    @Test
+    fun `una consulta sin identidades pero con id confirma el UID sin confirmar los metodos`() {
+        val t = PorRuta({ RespuestaHttp(200, loginDesactualizado) }, { RespuestaHttp(200, """{"id":"3f2a9c1e-1111-4222-8333-444455556666","email":"ana@ejemplo.test"}""") })
+        val r = cliente(t).iniciarSesion("ana@ejemplo.test", "x") as ResultadoAcceso.Exito
+        assertEquals("3f2a9c1e-1111-4222-8333-444455556666", r.identidades.uidConfirmado)
+        assertFalse(r.identidades.confirmadas)
+    }
+
+    @Test
+    fun `un id que no parece un UID, o un estado distinto de 200, no confirma ningun UID`() {
+        val malo = PorRuta({ RespuestaHttp(200, loginDesactualizado) }, { RespuestaHttp(200, """{"id":"no es un uid!","identities":[{"provider":"email"}]}""") })
+        assertNull((cliente(malo).iniciarSesion("a@b.c", "x") as ResultadoAcceso.Exito).identidades.uidConfirmado)
+        val error = PorRuta({ RespuestaHttp(200, loginDesactualizado) }, { RespuestaHttp(401, """{"id":"3f2a9c1e-1111-4222-8333-444455556666"}""") })
+        assertNull((cliente(error).iniciarSesion("a@b.c", "x") as ResultadoAcceso.Exito).identidades.uidConfirmado)
+    }
 }

@@ -1,6 +1,7 @@
 package com.finsana.app.prueba
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
@@ -14,6 +15,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.finsana.app.BuildConfig
+import com.finsana.app.sesion.EstadoSesion
+import com.finsana.app.sesion.FinanzasPruebaActivity
+import com.finsana.app.sesion.SesionPrueba
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -35,8 +39,13 @@ class AccesoPruebaActivity : Activity() {
 
     @Volatile
     private var destruida = false
-    private var sesion: SesionEnMemoria? = null
     private var senalGoogle: CancellationSignal? = null
+
+    /** Mensaje del resultado de abrir o cerrar la cuenta (p. ej. «no se pudieron abrir tus datos»), que se antepone al resultado del cierre remoto. */
+    private var prefijoCierre = ""
+
+    /** Último mensaje del controlador de sesión; se conserva para que el resultado del cierre remoto (que llega después) no lo sobrescriba. */
+    private var ultimoMensaje = ""
 
     /** Número del intento de acceso en curso: una respuesta que llega con otro número es de un intento anterior y se ignora. */
     private var intentoAcceso = 0
@@ -46,14 +55,13 @@ class AccesoPruebaActivity : Activity() {
     private lateinit var texto: TextView
     private lateinit var botonEntrar: Button
     private lateinit var botonGoogle: Button
-    private lateinit var botonSalir: Button
 
     /** Hay un acceso (contraseña o Google) en curso. */
     private var ocupado = false
 
     private val configSupabase by lazy { ConfigSupabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) }
     private val configGoogle by lazy { ConfigGoogle(BuildConfig.SUPABASE_GOOGLE_WEB_CLIENT_ID) }
-    private val cliente by lazy { SupabaseAuthPrueba(configSupabase, TransporteUrlConnection()) }
+    private val cliente by lazy { SupabaseAuthPrueba(configSupabase, SesionPrueba.transporte()) }
     private val google by lazy { GoogleIdPrueba(this, configGoogle.webClientId) }
 
     private val coordinador = CoordinadorCierre(
@@ -65,8 +73,9 @@ class AccesoPruebaActivity : Activity() {
             }
         },
         alCambiar = { vista ->
-            if (!destruida && sesion == null && !ocupado) {
-                texto.text = MensajesPrueba.cierreCompleto(vista)
+            if (!destruida && SesionPrueba.controlador.estado == EstadoSesion.SIN_SESION && !ocupado) {
+                val cierre = MensajesPrueba.cierreCompleto(vista)
+                texto.text = if (prefijoCierre.isEmpty()) cierre else prefijoCierre + "\n\n" + cierre
                 actualizarBotones()
             }
         },
@@ -75,10 +84,26 @@ class AccesoPruebaActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(null) // nunca se restaura nada guardado
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        SesionPrueba.iniciar(applicationContext)
+        SesionPrueba.registrarAcceso(this)
         setContentView(construirPantalla())
         val problema = configSupabase.problema()
         texto.text = if (problema != null) MensajesPrueba.configuracion(problema) else "Sin sesión."
         actualizarBotones()
+        alCambiarLaSesion()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        alCambiarLaSesion()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Si hay una sesión activa y su pantalla de datos ya no existe (el sistema la destruyó), se vuelve a abrir con un WebView nuevo.
+        if (SesionPrueba.controlador.estado == EstadoSesion.ACTIVA && !SesionPrueba.hayPantallaDeDatos()) {
+            startActivity(Intent(this, FinanzasPruebaActivity::class.java))
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -96,14 +121,28 @@ class AccesoPruebaActivity : Activity() {
         coordinador.invalidar()
         senalGoogle?.cancel()
         senalGoogle = null
-        // Mejor esfuerzo: si queda una sesión, se pide su cierre local al servidor para no dejarla huérfana. Si no hay red, se pierde la
-        // referencia en memoria igualmente y el servidor la conserva hasta que caduque.
-        val token = sesion?.token()
-        sesion?.olvidar()
-        sesion = null
-        if (token != null) red.execute { runCatching { cliente.cerrarSesion(token) } }
+        // La sesión ya NO vive en esta pantalla (la tiene el controlador del proceso): destruirla no cierra ninguna sesión.
+        SesionPrueba.registrarAcceso(null)
         red.shutdown()
         super.onDestroy()
+    }
+
+    /**
+     * El controlador cambió algo que esta pantalla debe mostrar: un mensaje (p. ej. «no se pudieron abrir tus datos») y/o una sesión remota cuyo
+     * cierre hay que pedir. Se recoge UNA vez. El cierre local de la cuenta ya terminó antes: esto no espera a la red.
+     */
+    fun alCambiarLaSesion() {
+        if (destruida) return
+        val mensaje = SesionPrueba.tomarMensajePendiente()
+        val remota = SesionPrueba.tomarCierreRemotoPendiente()
+        if (mensaje != null) ultimoMensaje = mensaje
+        if (remota != null) {
+            iniciarCierreRemoto(remota, ultimoMensaje)
+        } else if (mensaje != null) {
+            prefijoCierre = ""
+            texto.text = mensaje
+        }
+        actualizarBotones()
     }
 
     // ------------------------------------------------------------------------------------------------ acciones
@@ -167,11 +206,13 @@ class AccesoPruebaActivity : Activity() {
         }
     }
 
-    private fun puedeIniciarAcceso() = !ocupado && sesion == null && !coordinador.remotoEnCurso
+    private fun puedeIniciarAcceso() = !ocupado && SesionPrueba.controlador.estado == EstadoSesion.SIN_SESION && !coordinador.remotoEnCurso
 
     /** Marca un intento nuevo: invalida cualquier cierre anterior y bloquea los botones mientras dura. */
     private fun comenzarAcceso(mensaje: String): Int {
         coordinador.invalidar() // lo que llegue de un cierre anterior ya no puede alterar este intento
+        prefijoCierre = ""
+        ultimoMensaje = ""
         intentoAcceso++
         ocupado = true
         texto.text = mensaje
@@ -190,26 +231,29 @@ class AccesoPruebaActivity : Activity() {
         }
         ocupado = false
         if (resultado is ResultadoAcceso.Exito) {
-            sesion = resultado.sesion
             campoContrasena.setText("") // tras un inicio correcto no queda la contraseña escrita
+            texto.text = "Sesión iniciada. Abriendo tus datos…"
+            // La sesión pasa al controlador del proceso, que valida la identidad y abre SOLO la base de esa cuenta. Si no puede, lo dirá aquí.
+            SesionPrueba.controlador.alAutenticar(resultado.uid, resultado.identidades.uidConfirmado, resultado.correo, resultado.sesion)
+            actualizarBotones()
+            return
         }
         texto.text = MensajesPrueba.acceso(resultado, viaGoogle)
         actualizarBotones()
     }
 
-    private fun salir() {
-        if (ocupado || coordinador.remotoEnCurso) return
-        val actual = sesion ?: return
-        val token = actual.token()
-        actual.olvidar() // la sesión en memoria se borra SIEMPRE, aunque falle la red
-        sesion = null
+    /**
+     * Pide el cierre REMOTO de una sesión (el local de la cuenta ya terminó): borra el token de memoria SIEMPRE, aunque falle la red, y limpia el
+     * estado de Credential Manager para poder elegir otra cuenta de Google. No espera a la red para nada más.
+     */
+    private fun iniciarCierreRemoto(remota: SesionEnMemoria, prefijo: String) {
+        val token = remota.token()
+        remota.olvidar()
+        prefijoCierre = prefijo
         intentoAcceso++ // cualquier respuesta de un acceso anterior queda obsoleta
         val ticket = coordinador.iniciar(conCierreRemoto = token != null)
-        // Para poder elegir otra cuenta de Google: se limpia el estado de Credential Manager de esta app (no cierra la cuenta del teléfono ni
-        // revoca permisos). Tiene un límite de espera dentro del coordinador.
         try {
-            // Credential Manager responde en un hilo de binder: se lleva al principal antes de tocar el coordinador o las vistas. El ticket y
-            // el límite se validan dentro del coordinador, y `destruida` aquí, ya en el momento de ejecutarse.
+            // Credential Manager responde en un hilo de binder: se lleva al principal antes de tocar el coordinador o las vistas.
             google.limpiarEstado(principal, enHiloPrincipal(principal) { limpio: Boolean ->
                 if (!destruida) coordinador.alLimpieza(ticket, limpio)
             })
@@ -229,11 +273,10 @@ class AccesoPruebaActivity : Activity() {
     }
 
     private fun actualizarBotones() {
-        val libre = !ocupado && sesion == null && !coordinador.remotoEnCurso
+        val libre = !ocupado && SesionPrueba.controlador.estado == EstadoSesion.SIN_SESION && !coordinador.remotoEnCurso
         botonEntrar.isEnabled = libre
         // Mientras Credential Manager limpia (con su límite de espera) no se abre otro selector de cuentas.
         botonGoogle.isEnabled = libre && !coordinador.limpiando
-        botonSalir.isEnabled = !ocupado && sesion != null
         campoCorreo.isEnabled = libre
         campoContrasena.isEnabled = libre
     }
@@ -253,8 +296,8 @@ class AccesoPruebaActivity : Activity() {
         columna.addView(etiqueta("Acceso (prueba técnica)", 22f, true))
         columna.addView(
             etiqueta(
-                "Prueba aislada de inicio de sesión con Supabase. No es el acceso definitivo de FinSana, no protege tus datos y no se " +
-                    "conecta con tu app normal. La sesión solo vive en la memoria de esta pantalla.",
+                "Inicia sesión para abrir tus datos de esta cuenta en este dispositivo. Es la variante de prueba: la sesión solo vive en memoria, " +
+                    "no se conecta con tu app normal y cada cuenta usa su propia base en este teléfono.",
             ),
         )
 
@@ -281,10 +324,6 @@ class AccesoPruebaActivity : Activity() {
             text = "Continuar con Google"
             setOnClickListener { iniciarConGoogle() }
         }
-        botonSalir = Button(this).apply {
-            text = "Cerrar sesión"
-            setOnClickListener { salir() }
-        }
         texto = TextView(this).apply {
             textSize = 15f
             isSaveEnabled = false
@@ -294,7 +333,6 @@ class AccesoPruebaActivity : Activity() {
         columna.addView(campoContrasena)
         columna.addView(botonEntrar)
         columna.addView(botonGoogle)
-        columna.addView(botonSalir)
         columna.addView(texto)
 
         return ScrollView(this).apply {

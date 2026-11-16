@@ -31,7 +31,8 @@ import java.security.MessageDigest
  * simulados) que borra al terminar. `finsana.db` no se abre, ni se copia, ni se borra, ni se migra: el ejecutor comprueba su huella antes y
  * después de CADA caso.
  */
-class CasoCuentas(val nombre: String, val cuerpo: (Context) -> Unit)
+/** [fueraDelHilo]: el caso orquesta varios hilos y por eso NO se ejecuta dentro del hilo de datos (los suyos se lo piden al hilo de datos). */
+class CasoCuentas(val nombre: String, val fueraDelHilo: Boolean = false, val cuerpo: (Context) -> Unit)
 
 class FalloCuentas(mensaje: String) : AssertionError(mensaje)
 

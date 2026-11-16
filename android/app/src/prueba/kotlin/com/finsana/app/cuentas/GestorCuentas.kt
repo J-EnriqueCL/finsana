@@ -14,9 +14,25 @@ class GuardiaDeCuenta {
     @Volatile
     private var abierta = true
 
+    @Volatile
+    private var bloqueada = false
+
     val estaAbierta: Boolean get() = abierta
 
+    /** Bloqueada = ya no se ADMITEN peticiones nuevas (el control las deniega), aunque una petición ya iniciada puede terminar. */
+    val estaBloqueada: Boolean get() = bloqueada
+
+    /**
+     * Primera fase del cierre, inmediata y desde CUALQUIER hilo: el control de acceso de la cuenta deniega todo lo que aún no haya empezado.
+     * No afecta a la petición que ya corre (los accesos a la base solo comprueban [estaAbierta]): termina de forma atómica.
+     */
+    fun bloquear() {
+        bloqueada = true
+    }
+
+    /** Segunda fase (en el hilo de datos): la cuenta queda cerrada para siempre; también queda bloqueada. */
     fun cerrar() {
+        bloqueada = true
         abierta = false
     }
 
@@ -31,7 +47,7 @@ class GuardiaDeCuenta {
  * del control base es denegación (el `ApiLocal` ya lo garantiza; aquí también).
  */
 class ControlDeCuenta(private val base: ControlAcceso, private val guardia: GuardiaDeCuenta) : ControlAcceso {
-    override fun permite(solicitud: Solicitud): Boolean = guardia.estaAbierta && base.permite(solicitud)
+    override fun permite(solicitud: Solicitud): Boolean = guardia.estaAbierta && !guardia.estaBloqueada && base.permite(solicitud)
 }
 
 /** Lo que mantiene abierta una cuenta (en Android: su base de datos y sus servicios). Se cierra una sola vez desde el gestor. */
@@ -57,6 +73,9 @@ class CuentaAbierta<R : RecursosDeCuenta> internal constructor(
         return recursos
     }
 
+    /** Primera fase del cierre: se dejan de admitir peticiones nuevas. Cualquier hilo. */
+    internal fun bloquear() = guardia.bloquear()
+
     /** Primero se cierra la guardia (nada puede operar ya) y después los recursos. */
     internal fun cerrar() {
         guardia.cerrar()
@@ -79,6 +98,7 @@ class GestorCuentas<R : RecursosDeCuenta>(
     private val verificarHilo: () -> Unit,
     private val alFallarCierre: (Throwable) -> Unit = {},
 ) {
+    @Volatile
     private var actual: CuentaAbierta<R>? = null
 
     /** La cuenta abierta ahora, o `null`. */
@@ -103,6 +123,14 @@ class GestorCuentas<R : RecursosDeCuenta>(
             throw t
         }
         return CuentaAbierta(id, recursos, guardia).also { actual = it }
+    }
+
+    /**
+     * Primera fase del cierre de la cuenta activa: BLOQUEA las peticiones nuevas de inmediato y desde cualquier hilo (no cierra nada). Sin cuenta
+     * activa no hace nada. La segunda fase es [cerrarActual], en el hilo de datos.
+     */
+    fun bloquearActual() {
+        actual?.bloquear()
     }
 
     fun cerrarActual() {
