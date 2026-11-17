@@ -3,13 +3,41 @@
 // Solo OBSERVA: no cambia código de producto. Las cuentas son nuevas en cada ejecución (correos con sufijo numérico; no se borra nada).
 // Uso: node e2e/capacidades-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, entrarComo, estado, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import {
+  S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado,
+} from './ayudas-prueba.mjs'
 
 const g = new Guion('Capacidad de personalización y ruta «pospuesto» (WebView real de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
 const ANA = { correo: `ana${n}@ejemplo.test`, clave: 'clave-ficticia-A', uid: uidDeSimulado('ana', n) }
 const BETO = { correo: `beto${n}@ejemplo.test`, clave: 'clave-ficticia-B', uid: uidDeSimulado('beto', n) }
 const p = () => S.p
+
+/**
+ * Entrada PROPIA: no pulsa ningún botón del cuestionario. Una cuenta sin perfil recibe la bienvenida (B3) en lugar de Inicio, y este guion observa la
+ * capacidad y el estado «pospuesto», que «Configurar después» cambiaría. Espera, pues, cualquiera de las dos pantallas de la aplicación.
+ */
+async function entrarComo(correo, clave, uid) {
+  await iniciarSesionPorLaPantalla(correo, clave)
+  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
+  afirmar(texto.includes(correo), 'la barra nativa debe mostrar el correo')
+  afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), 'la barra debe mostrar el ID técnico de esa cuenta')
+  afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
+  S.p = await conectarPrueba()
+  await esperarPantallaDeLaApp()
+}
+
+/** Inicio o la bienvenida del cuestionario: sin pulsar nada en ninguna de las dos. */
+async function esperarPantallaDeLaApp(ms = 20000) {
+  const limite = Date.now() + ms
+  let t = ''
+  while (Date.now() < limite) {
+    try { t = await S.p.e2e('texto') } catch { /* cargando */ }
+    if (t.includes('Registrar movimiento') || t.includes('Vamos a ajustar FinSana a tu manera')) return
+    await dormir(150)
+  }
+  throw new Error('No apareció ninguna pantalla de la aplicación: ' + t.slice(0, 300))
+}
 
 /** Una petición por el puente nativo REAL (el mismo canal que usa la interfaz), sin pasar por el cliente de la app. Devuelve {estado, cuerpo}. */
 const pedir = (metodo, url, cuerpo = null) =>
@@ -41,7 +69,7 @@ async function recrearWebView() {
   for (let i = 0; i < 10; i++) {
     try {
       S.p = await conectarPrueba(15000)
-      await S.p.esperarTexto('Registrar movimiento', 15000)
+      await esperarPantallaDeLaApp(15000) // sin posponer, la WebView nueva muestra la bienvenida; pospuesta, Inicio
       const marca = await p().evaluar('window.__marcaDeDocumento === undefined')
       afirmar(marca, 'debía ser un documento nuevo (la marca del anterior no debe existir)')
       return

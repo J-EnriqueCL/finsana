@@ -160,6 +160,23 @@ const g = new Guion('Sesión y cuentas de la variante prueba (interfaz real, Sup
 let p
 const cerrarPagina = () => { try { p?.cerrar() } catch { /* ya cerrada */ } p = undefined }
 
+/** B3: si la cuenta recibe la oferta del cuestionario (perfil sin configurar), se pulsa «Configurar después» y se espera Inicio como siempre. */
+async function esperarInicio(pagina, ms = 15000) {
+  const limite = Date.now() + ms
+  while (Date.now() < limite) {
+    let t = ''
+    try { t = await pagina.e2e('texto') } catch { /* la página puede estar cargando */ }
+    if (t.includes('Registrar movimiento')) return
+    if (t.includes('Vamos a ajustar FinSana a tu manera')) {
+      await pagina.e2e('click', 'Configurar después')
+      await pagina.esperarTexto('Registrar movimiento', ms)
+      return
+    }
+    await dormir(150)
+  }
+  await pagina.esperarTexto('Registrar movimiento', 1000)
+}
+
 async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)
   const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
@@ -167,7 +184,7 @@ async function entrarComo(correo, clave, uid) {
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), `la barra debe mostrar el ID técnico ${huellaCorta(uid)} de la base de esa cuenta; vista: ${texto.slice(0, 200)}`)
   afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
   p = await conectarPrueba()
-  await p.esperarTexto('Registrar movimiento')
+  await esperarInicio(p)
 }
 
 async function cerrarSesionNativo() {

@@ -1105,3 +1105,59 @@ fieldset.campo legend {
   flex: none;
   margin: 0;
 }
+
+/* Cuestionario de personalización (solo existe con la capacidad del entorno) */
+.progreso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+.progreso-texto {
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+.progreso-barra {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--borde);
+  overflow: hidden;
+}
+.progreso-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--primario);
+}
+.cuestionario fieldset.campo legend h1 {
+  font-size: 1.2rem;
+  margin: 0 0 0.35rem;
+}
+.origen {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--info-fondo);
+  color: var(--info);
+  font-weight: 600;
+}
+.cuestionario .motivo {
+  display: block;
+  color: var(--suave);
+}
+.revision {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.revision li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--borde);
+}

@@ -3,6 +3,7 @@ import { IconoAnalisis, IconoCierre, IconoRespaldo, IconoSiguiente } from '../co
 import { esNativo } from '../api/transporte'
 import * as svc from '../api/servicios'
 import { useCarga } from '../components/ui'
+import { leerCapacidades } from '../api/capacidades'
 import { accesoAnalisis } from '../util/perfil'
 import type { ReactNode } from 'react'
 
@@ -23,6 +24,14 @@ export function Mas() {
           titulo="Mi perfil"
           texto="Elige qué quieres usar y cómo quieres verlo. Solo cambia lo que se muestra, nunca tus resultados."
         />
+        {leerCapacidades().personalizacion && (
+          <Opcion
+            a="/personalizar"
+            icono={<IconoAnalisis />}
+            titulo="Personalizar mi app"
+            texto="Responde unas preguntas cortas y revisa la configuración que te proponemos antes de guardarla."
+          />
+        )}
         <Opcion
           a="/periodos"
           icono={<IconoCierre />}

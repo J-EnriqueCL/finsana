@@ -14,19 +14,26 @@ import { Periodos } from './pages/Periodos'
 import { Respaldo } from './pages/Respaldo'
 import { Resumen } from './pages/Resumen'
 import { esNativo } from './api/transporte'
+import { leerCapacidades } from './api/capacidades'
+import { Cuestionario } from './pages/Cuestionario'
+import { PrimerUso } from './pages/PrimerUso'
 
 function Rutas() {
   const { iniciando, usuario } = useSesion()
   if (iniciando) return <Cargando texto="Iniciando…" />
   // Sin sesión solo existe la pantalla de acceso. Si la sesión expira a mitad de uso, `usuario` pasa a null y se llega aquí.
   if (!usuario) return <Acceso />
+  // El cuestionario de personalización solo existe donde el entorno declara la capacidad; en el resto la ruta lleva a Inicio.
+  const conPersonalizacion = leerCapacidades().personalizacion
   return (
+    <PrimerUso>
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Resumen />} />
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="mas" element={<Mas />} />
         <Route path="mi-perfil" element={<MiPerfil />} />
+        <Route path="personalizar" element={conPersonalizacion ? <Cuestionario /> : <Navigate to="/" replace />} />
         <Route path="analizar" element={<Analizar />} />
         <Route path="patrimonio" element={<Patrimonio />} />
         <Route path="periodos" element={<Periodos />} />
@@ -37,6 +44,7 @@ function Rutas() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </PrimerUso>
   )
 }
 
