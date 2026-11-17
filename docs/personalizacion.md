@@ -333,7 +333,7 @@ ni contenido cambia (D4). Todo está bajo la capacidad (§8).
 |---|---|
 | `vista` Sencilla / Detallada | En Inicio, la tabla por categoría queda tras «Ver tabla» en Sencilla y abierta en Detallada. En el detalle de un análisis, «Datos usados», «Indicadores» y «Reglas activadas» quedan plegados en Sencilla y abiertos en Detallada. No se quita ningún dato |
 | `explicacion` | Ver «Alertas» abajo |
-| `enfoque` | Una tarjeta de acceso en Inicio hacia lo elegido. Solo es un atajo adicional |
+| `enfoque` | Una tarjeta de acceso en Inicio hacia lo elegido. Solo es un atajo adicional. Destinos en «Atajo del enfoque» (abajo) |
 | Módulos Deudas, Reserva, Inversiones apagados | Se retiran accesos de **creación**; ver la auditoría |
 
 ### Alertas: tres zonas
@@ -382,12 +382,27 @@ recomendaciones vacía simulada, no con un escenario real.
 | Botón fijo «Registrar movimiento» | Fijo | Ninguno |
 | Atajo del `enfoque` | No existe | Una tarjeta de acceso |
 
+**Atajo del enfoque (destinos).** Una sola tarjeta en Inicio, solo con la capacidad y con perfil configurado. Es un acceso adicional:
+no cambia ningún contenido ni cálculo.
+
+| Enfoque | Destino de la tarjeta |
+|---|---|
+| Controlar mis gastos | Movimientos |
+| Salir de deudas | Mis cuentas, pestaña «Deudas» |
+| Formar mi reserva | Mis cuentas, pestaña «Activos y reserva» |
+| Ahorrar más | Mis cuentas, pestaña «Activos y reserva» |
+| Ver todo | Sin tarjeta |
+
+Si el módulo al que apunta el enfoque está apagado («Salir de deudas» con Deudas apagado, «Formar mi reserva» con Reserva apagada), la
+tarjeta lleva a «Funciones desactivadas» para reactivarlo, en lugar de a una función retirada. La pestaña pedida solo se selecciona si
+está habilitada: una pestaña oculta nunca se selecciona (criterio 31).
+
 **Mis cuentas** (`Patrimonio.tsx`)
 
 | Sección o acceso | Hoy | Cambio propuesto |
 |---|---|---|
 | Pestaña inicial | Fija en «Deudas» | La primera pestaña habilitada; nunca una oculta |
-| Pestaña «Deudas», «Nueva deuda» | Siempre | Con Deudas apagado sale solo «Nueva deuda». **La lista, «Editar», «Actualizar saldo» y «Mostrar inactivas» permanecen** si hay deudas. Sin datos, la pestaña se pliega en «Funciones desactivadas» |
+| Pestaña «Deudas», «Nueva deuda» | Siempre | Con Deudas apagado se retira solo «Nueva deuda». **La lista, «Editar», «Actualizar saldo» y «Mostrar inactivas» permanecen** si hay deudas. Sin datos, la pestaña se pliega en «Funciones desactivadas» |
 | «Marcar como reserva» | En activos líquidos | Con Reserva apagada se retira solo **marcar**. El distintivo y «Quitar de la reserva» permanecen en los ya marcados |
 | «Nuevo activo» tipo Inversión | Siempre | Con Inversiones apagado se retira la opción al **crear**. Un activo de inversión existente conserva tipo, edición y visibilidad |
 | Pestaña «Otros pasivos» | Siempre | Sin cambios; ningún módulo la controla |

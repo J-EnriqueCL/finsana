@@ -1,16 +1,50 @@
 import { useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
-import type { Activo, Deuda, Pasivo, TipoActivo, TipoDeuda } from '../api/tipos'
+import type { Activo, Deuda, Pasivo, Perfil, TipoActivo, TipoDeuda } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Campo, aApiError, useCarga } from '../components/ui'
-import { useCatalogo } from '../hooks'
+import { useCatalogo, usePerfilPersonalizado } from '../hooks'
 import { etiqueta, mostrarImporte, normalizarImporte, normalizarTasa } from '../util/formato'
+import {
+  RUTA_FUNCIONES,
+  accionesDeActivo,
+  necesitaExistenciaDeDeudas,
+  pestanaInicial,
+  pestanasVisibles,
+  puedeCrearDeuda,
+  tiposDeActivoCreables,
+  type PestanaCuentas,
+} from '../util/modulos'
 
-type Pestana = 'deudas' | 'activos' | 'pasivos'
+type Pestana = PestanaCuentas
 
-/** Deudas, activos (con la marca de reserva de emergencia) y otros pasivos. Son saldos ACTUALES, sin historial. */
+/**
+ * Deudas, activos (con la marca de reserva de emergencia) y otros pasivos. Son saldos ACTUALES, sin historial.
+ *
+ * Con la capacidad de personalización (B4a) el perfil decide qué accesos de CREACIÓN se ofrecen y cuál es la pestaña inicial (la primera habilitada);
+ * sin ella, o con el perfil sin configurar, es la pantalla de siempre. El perfil se consulta solo con la capacidad y las deudas, solo con Deudas apagado.
+ */
 export function Patrimonio() {
-  const [pestana, setPestana] = useState<Pestana>('deudas')
+  const { conCapacidad, cargando, perfil } = usePerfilPersonalizado()
+  if (cargando) return <Cargando />
+  // Solo con Deudas apagado hace falta saber si HAY deudas (para decidir si la pestaña sigue); si no, no se consulta nada de más.
+  if (necesitaExistenciaDeDeudas(perfil, conCapacidad)) return <CuentasConExistencia perfil={perfil} />
+  return <Cuentas perfil={perfil} hayDeudas={false} conCapacidad={conCapacidad} />
+}
+
+function CuentasConExistencia({ perfil }: { perfil: Perfil | null }) {
+  const existencia = useCarga(() => svc.deudas(), [])
+  if (existencia.cargando) return <Cargando />
+  return <Cuentas perfil={perfil} hayDeudas={(existencia.datos?.length ?? 0) > 0} conCapacidad />
+}
+
+/** Las pestañas de Mis cuentas con el perfil ya conocido. La pestaña pedida por el atajo del enfoque solo cuenta con la capacidad y si está habilitada. */
+export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | null; hayDeudas: boolean; conCapacidad: boolean }) {
+  const [params] = useSearchParams()
+  const visibles = pestanasVisibles(perfil, hayDeudas)
+  const pedida = conCapacidad ? (params.get('pestana') as Pestana | null) : null
+  const [pestana, setPestana] = useState<Pestana>(() => (pedida && visibles.includes(pedida) ? pedida : pestanaInicial(perfil, hayDeudas)))
   return (
     <section>
       <h1>Mis cuentas</h1>
@@ -20,14 +54,14 @@ export function Patrimonio() {
         <em>Periodos</em>: los saldos actuales nunca se guardan solos como históricos.
       </Aviso>
       <div className="pestanas" role="tablist">
-        {(['deudas', 'activos', 'pasivos'] as Pestana[]).map((p) => (
+        {visibles.map((p) => (
           <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? 'activo' : ''} onClick={() => setPestana(p)}>
             {p === 'deudas' ? 'Deudas' : p === 'activos' ? 'Activos y reserva' : 'Otros pasivos'}
           </button>
         ))}
       </div>
-      {pestana === 'deudas' && <PanelDeudas />}
-      {pestana === 'activos' && <PanelActivos />}
+      {pestana === 'deudas' && <PanelDeudas perfil={perfil} />}
+      {pestana === 'activos' && <PanelActivos perfil={perfil} />}
       {pestana === 'pasivos' && <PanelPasivos />}
     </section>
   )
@@ -35,7 +69,7 @@ export function Patrimonio() {
 
 // ------------------------------------------------------------------------------------------------ deudas
 
-function PanelDeudas() {
+export function PanelDeudas({ perfil }: { perfil: Perfil | null }) {
   const [verInactivas, setVerInactivas] = useState(false)
   const [editando, setEditando] = useState<Deuda | 'nueva' | null>(null)
   const [saldoDe, setSaldoDe] = useState<Deuda | null>(null)
@@ -49,10 +83,17 @@ function PanelDeudas() {
           <input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} />
           <span>Mostrar deudas inactivas</span>
         </label>
-        <button type="button" onClick={() => setEditando('nueva')}>
-          Nueva deuda
-        </button>
+        {puedeCrearDeuda(perfil) && (
+          <button type="button" onClick={() => setEditando('nueva')}>
+            Nueva deuda
+          </button>
+        )}
       </div>
+      {!puedeCrearDeuda(perfil) && (
+        <p className="caja info" data-sin-alta="deudas">
+          Deudas está desactivado en tu perfil: aquí sigues viendo, editando y actualizando las deudas que ya tienes. <Link to={RUTA_FUNCIONES}>Reactivar Deudas</Link>
+        </p>
+      )}
       <p className="nota">
         La cuota mensual es la <strong>prevista</strong> (entra en la carga de deuda del análisis). Registrar un pago no cambia el saldo:
         actualízalo aquí de forma explícita. Las deudas no se borran, se desactivan.
@@ -243,7 +284,7 @@ function FormularioSaldo({ deuda, alCerrar }: { deuda: Deuda; alCerrar: (recarga
 
 // ------------------------------------------------------------------------------------------------ activos
 
-function PanelActivos() {
+export function PanelActivos({ perfil }: { perfil: Perfil | null }) {
   const [editando, setEditando] = useState<Activo | 'nuevo' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const catalogo = useCatalogo()
@@ -285,7 +326,7 @@ function PanelActivos() {
       {editando && catalogo.datos && (
         <FormularioActivo
           activo={editando === 'nuevo' ? null : editando}
-          tipos={catalogo.datos.tiposActivo}
+          tipos={editando === 'nuevo' ? tiposDeActivoCreables(perfil, catalogo.datos.tiposActivo) : catalogo.datos.tiposActivo}
           alCerrar={(recargar) => {
             setEditando(null)
             if (recargar) lista.recargar()
@@ -308,11 +349,7 @@ function PanelActivos() {
             <div className="fila-secundaria">
               <span>{a.esReservaEmergencia ? <span className="chip ok">Reserva de emergencia</span> : ' '}</span>
               <span className="acciones">
-                {a.tipo === 'LIQUIDO' && (
-                  <button type="button" className="enlace" onClick={() => alternarReserva(a)}>
-                    {a.esReservaEmergencia ? 'Quitar de la reserva' : 'Marcar como reserva'}
-                  </button>
-                )}
+                <AccionReserva activo={a} perfil={perfil} alAlternar={() => void alternarReserva(a)} />
                 <button type="button" className="enlace" onClick={() => setEditando(a)}>
                   Editar
                 </button>
@@ -328,7 +365,18 @@ function PanelActivos() {
   )
 }
 
-function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo | null; tipos: TipoActivo[]; alCerrar: (recargar: boolean) => void }) {
+/** «Marcar como reserva» (creación de la marca) solo con Reserva activa; «Quitar de la reserva» permanece en un activo ya marcado. Sin perfil, como siempre. */
+export function AccionReserva({ activo, perfil, alAlternar }: { activo: Activo; perfil: Perfil | null; alAlternar: () => void }) {
+  const { marcarReserva, quitarReserva } = accionesDeActivo(perfil, activo)
+  if (!marcarReserva && !quitarReserva) return null
+  return (
+    <button type="button" className="enlace" onClick={alAlternar}>
+      {quitarReserva ? 'Quitar de la reserva' : 'Marcar como reserva'}
+    </button>
+  )
+}
+
+export function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo | null; tipos: TipoActivo[]; alCerrar: (recargar: boolean) => void }) {
   const [nombre, setNombre] = useState(activo?.nombre ?? '')
   const [tipo, setTipo] = useState<TipoActivo>(activo?.tipo ?? 'LIQUIDO')
   const [valor, setValor] = useState(activo?.valor ?? '')

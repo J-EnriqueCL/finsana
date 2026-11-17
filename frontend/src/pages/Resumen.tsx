@@ -6,9 +6,12 @@ import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { Hoja } from '../components/Hoja'
 import { IconoAviso, IconoIngreso, IconoMasMovimiento, IconoSalida, IconoSiguiente } from '../components/Iconos'
 import { Cargando, CajaError, Dato, MostrarIndicador, SelectorMes, useCarga } from '../components/ui'
-import { useCatalogo, useMesSeleccionado } from '../hooks'
+import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
 import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { AVISO_RESULTADO_NEGATIVO, EXPLICACION_RESULTADO, claseCifra, esHastaAhora, esNegativo } from '../util/inicio'
+import { atajoDeEnfoque } from '../util/modulos'
+import { accesoAnalisis } from '../util/perfil'
+import type { Perfil } from '../api/tipos'
 
 const GraficaCategorias = lazy(() => import('../components/GraficaCategorias'))
 
@@ -29,6 +32,7 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
   const recientes = useCarga(() => svc.movimientos({ mes, pagina: 0, tamano: 5 }), [mes])
   const [registrando, setRegistrando] = useState(false)
   const catalogo = useCatalogo()
+  const { conCapacidad, perfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null y todo como siempre
 
   const r = resumen.datos
   const sinMovimientos = r !== null && r.cantidadMovimientos === 0
@@ -82,6 +86,8 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         </>
       )}
 
+      {conCapacidad && <AtajoEnfoque perfil={perfil} />}
+
       {recientes.datos && recientes.datos.elementos.length > 0 && (
         <div className="bloque">
           <div className="bloque-cabecera">
@@ -97,15 +103,9 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
       )}
       <CajaError error={recientes.error} alReintentar={recientes.recargar} />
 
-      {r && !sinMovimientos && <DetalleDelMes mes={mes} r={r} />}
+      {r && !sinMovimientos && <DetalleDelMes mes={mes} r={r} perfil={perfil} />}
 
-      {r && (
-        <p className="acciones">
-          <Link className="boton secundario" to={`/analizar?mes=${mes}`}>
-            Analizar {mostrarMes(mes)}
-          </Link>
-        </p>
-      )}
+      {r && <AccesoAnalizar mes={mes} perfil={perfil} />}
 
       <div className="boton-fijo">
         <button type="button" className="registrar" onClick={() => setRegistrando(true)}>
@@ -132,6 +132,58 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         </Hoja>
       )}
     </section>
+  )
+}
+
+/**
+ * El atajo del `enfoque` (solo con la capacidad y con perfil configurado): una tarjeta de acceso adicional hacia lo elegido. No cambia ningún
+ * contenido ni cálculo. Con el módulo al que apunta apagado, lleva a reactivarlo.
+ */
+export function AtajoEnfoque({ perfil }: { perfil: Perfil | null }) {
+  const atajo = atajoDeEnfoque(perfil)
+  if (!atajo) return null
+  return (
+    <div className="bloque atajo-enfoque" data-atajo={perfil?.enfoque}>
+      <Link className="opcion" to={atajo.ruta}>
+        <span className="opcion-texto">
+          <strong>{atajo.titulo}</strong>
+          <small>{atajo.texto}</small>
+        </span>
+        <IconoSiguiente />
+      </Link>
+    </div>
+  )
+}
+
+/**
+ * «Analizar {mes}». Sin perfil (sin capacidad, o perfil sin configurar) es el botón de siempre. Con perfil, depende de `accesoAnalisis`: si no está
+ * disponible se explica por qué y se ofrece activar lo que falta, igual que en Más; los análisis guardados siguen a un toque.
+ */
+export function AccesoAnalizar({ mes, perfil }: { mes: string; perfil: Perfil | null }) {
+  const acceso = accesoAnalisis(perfil)
+  if (acceso.disponible) {
+    return (
+      <p className="acciones">
+        <Link className="boton secundario" to={`/analizar?mes=${mes}`}>
+          Analizar {mostrarMes(mes)}
+        </Link>
+      </p>
+    )
+  }
+  return (
+    <div className="caja info" data-no-disponible="analizar">
+      <p>
+        <strong>Análisis de mi situación · No disponible.</strong> {acceso.explicacion}
+      </p>
+      <p className="acciones">
+        <Link className="boton secundario" to="/mi-perfil?activar=analisis">
+          Activar lo que falta
+        </Link>
+        <Link className="boton secundario" to="/analisis">
+          Ver análisis guardados
+        </Link>
+      </p>
+    </div>
   )
 }
 
@@ -177,17 +229,17 @@ function FilaReciente({ m }: { m: Movimiento }) {
 }
 
 /** Desglose y cierre/análisis del mes, plegados: se piden y se dibujan solo si la persona los abre. */
-function DetalleDelMes({ mes, r }: { mes: string; r: ResumenPeriodo }) {
+function DetalleDelMes({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null }) {
   const [abierto, setAbierto] = useState(false)
   return (
     <details className="detalles" onToggle={(e) => setAbierto((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>Ver detalle del mes</summary>
-      {abierto && <ContenidoDetalle mes={mes} r={r} />}
+      {abierto && <ContenidoDetalle mes={mes} r={r} perfil={perfil} />}
     </details>
   )
 }
 
-function ContenidoDetalle({ mes, r }: { mes: string; r: ResumenPeriodo }) {
+function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null }) {
   const periodo = useCarga(() => svc.periodo(mes), [mes])
   const ultimo = useCarga(() => svc.analisisDelPeriodo(mes, 0, 1), [mes])
   const a = ultimo.datos?.elementos[0]
@@ -260,7 +312,11 @@ function ContenidoDetalle({ mes, r }: { mes: string; r: ResumenPeriodo }) {
         </>
       )}
       <CajaError error={periodo.error} />
-      {a ? (
+      {perfil !== null && !perfil.moduloAnalisis ? (
+        <p data-analisis-apagado>
+          Análisis de mi situación está desactivado en tu perfil. <Link to="/analisis">Ver análisis guardados</Link> · <Link to="/mi-perfil">Mi perfil</Link>
+        </p>
+      ) : a ? (
         <p>
           Último análisis: salud <strong>{mostrarImporte(a.resultado.salud.puntaje)}</strong> ({etiqueta(a.resultado.salud.nivel)}), riesgo{' '}
           <strong>{mostrarImporte(a.resultado.riesgo.puntaje)}</strong> ({etiqueta(a.resultado.riesgo.nivel)}), calculado el{' '}

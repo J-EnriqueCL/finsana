@@ -4,7 +4,7 @@ import type { ApiError } from '../api/http'
 import type { Movimiento, TipoMovimiento } from '../api/tipos'
 import { Cargando, CajaError, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
 import { FormularioMovimiento } from '../components/FormularioMovimiento'
-import { useCatalogo, useMesSeleccionado } from '../hooks'
+import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
 import { etiqueta, mostrarFecha, mostrarImporte } from '../util/formato'
 
 const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
@@ -24,6 +24,7 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
   const [errorBorrado, setErrorBorrado] = useState<ApiError | null>(null)
 
   const catalogo = useCatalogo()
+  const { perfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null
   const lista = useCarga(() => svc.movimientos({ mes, tipo, categoria: categoria || undefined, pagina }), [mes, tipo, categoria, pagina])
 
   const categoriasFiltro = (catalogo.datos?.categorias ?? []).filter((c) => !tipo || c.tipo === tipo)
@@ -98,6 +99,7 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
       {formulario.abierto && catalogo.datos && (
         <FormularioMovimiento
           inicial={formulario.movimiento}
+          perfil={perfil}
           fechaNegocio={fechaNegocio}
           categorias={catalogo.datos.categorias}
           alCancelar={() => setFormulario({ abierto: false, movimiento: null })}

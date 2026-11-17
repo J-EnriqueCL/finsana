@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
-import type { Movimiento, MovimientoSolicitud, TipoMovimiento } from '../api/tipos'
+import type { Movimiento, MovimientoSolicitud, Perfil, TipoMovimiento } from '../api/tipos'
 import { CajaError, Campo, aApiError, useCarga } from './ui'
 import { etiqueta, normalizarImporte } from '../util/formato'
-
-const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
+import { tiposDeMovimiento } from '../util/modulos'
 
 /** Alta y edición de un movimiento. Las validaciones y la API son las de siempre; se comparte entre Movimientos e Inicio. */
 export function FormularioMovimiento(props: {
@@ -14,8 +13,11 @@ export function FormularioMovimiento(props: {
   categorias: Array<{ codigo: string; tipo: TipoMovimiento }>
   alCancelar: () => void
   alGuardar: () => void
+  /** Solo con la capacidad de personalización (B4a): con Deudas apagado se retira «Pago de deuda» al crear. Sin perfil, los tres tipos de siempre. */
+  perfil?: Perfil | null
 }) {
   const { inicial, fechaNegocio, categorias } = props
+  const TIPOS = tiposDeMovimiento(props.perfil ?? null, inicial)
   const [tipo, setTipo] = useState<TipoMovimiento>(inicial?.tipo ?? 'GASTO')
   const [monto, setMonto] = useState(inicial?.monto ?? '')
   const [fecha, setFecha] = useState(inicial?.fecha ?? fechaNegocio)

@@ -4,14 +4,25 @@ import { esNativo } from '../api/transporte'
 import * as svc from '../api/servicios'
 import { useCarga } from '../components/ui'
 import { leerCapacidades } from '../api/capacidades'
+import type { Perfil } from '../api/tipos'
 import { accesoAnalisis } from '../util/perfil'
+import { RUTA_FUNCIONES, funcionesDesactivadas } from '../util/modulos'
 import type { ReactNode } from 'react'
 
 /** Funciones de uso ocasional, agrupadas con una línea que explica para qué sirve cada una. Las rutas de siempre siguen vigentes. */
 export function Mas() {
   // Si no se puede leer el perfil, se asume que no hay: la app se comporta como siempre (el análisis sigue accesible).
   const consulta = useCarga(svc.perfil, [])
-  const acceso = accesoAnalisis(consulta.datos?.perfil ?? null)
+  return <MasVista perfil={consulta.datos?.perfil ?? null} conCapacidad={leerCapacidades().personalizacion} />
+}
+
+/**
+ * El contenido de «Más». Sin la capacidad es el de siempre. Con ella (B4a): «Personalizar mi app», «Funciones desactivadas (n)» cuando hay alguna
+ * apagada, y, con el análisis «No disponible», un acceso a los análisis ya guardados (que siguen siendo consultables).
+ */
+export function MasVista({ perfil, conCapacidad }: { perfil: Perfil | null; conCapacidad: boolean }) {
+  const acceso = accesoAnalisis(perfil)
+  const apagadas = conCapacidad ? funcionesDesactivadas(perfil) : []
 
   return (
     <section>
@@ -24,12 +35,20 @@ export function Mas() {
           titulo="Mi perfil"
           texto="Elige qué quieres usar y cómo quieres verlo. Solo cambia lo que se muestra, nunca tus resultados."
         />
-        {leerCapacidades().personalizacion && (
+        {conCapacidad && (
           <Opcion
             a="/personalizar"
             icono={<IconoAnalisis />}
             titulo="Personalizar mi app"
             texto="Responde unas preguntas cortas y revisa la configuración que te proponemos antes de guardarla."
+          />
+        )}
+        {apagadas.length > 0 && (
+          <Opcion
+            a={RUTA_FUNCIONES}
+            icono={<IconoAnalisis />}
+            titulo={`Funciones desactivadas (${apagadas.length})`}
+            texto="Lo que apagaste no se borra: tus datos siguen guardados. Aquí puedes reactivarlo."
           />
         )}
         <Opcion
@@ -57,6 +76,11 @@ export function Mas() {
                 <Link className="boton secundario" to="/mi-perfil?activar=analisis">
                   Activar lo que falta
                 </Link>
+                {conCapacidad && (
+                  <Link className="boton secundario" to="/analisis" data-acceso="analisis-guardados">
+                    Ver análisis guardados
+                  </Link>
+                )}
               </span>
             </div>
           </li>
