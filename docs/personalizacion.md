@@ -123,6 +123,10 @@ y no tiene pregunta.
 
 - **Valores neutros** si las respuestas son «No sé» o «Prefiero no decir»: vista Sencilla, estilo «Varias opciones»; los módulos
   quedan como se elijan en la pregunta 4.
+- **Módulos neutros apagados.** Un módulo que nadie sugirió ni eligió queda **desactivado**: sin ninguna indicación solo Gastos
+  queda activo (enfoque «Ver todo», vista Sencilla, estilo «Varias opciones»). Es la propuesta mínima del cuestionario y difiere
+  del borrador inicial del formulario de Mi perfil, que parte de «ver todo». Las sugerencias solo **activan** módulos, nunca
+  desactivan. Un campo sin sugerencia se muestra como «valor neutro» y, una vez mostrado, queda congelado.
 - **Nada se aplica sin confirmación.** Las sugerencias aparecen preseleccionadas con la etiqueta «Sugerido» (D8).
 
 ### Contradicciones
@@ -181,6 +185,19 @@ Avanzado con vista Sencilla, o Principiante con vista Detallada, **no son contra
 - Si se responden, sus sugerencias aparecen solo como **notas con «Aplicar»**; nunca se preseleccionan sobre el valor vigente.
 - Si el resultado es idéntico al perfil vigente, **no se escribe**.
 - Los conflictos C1 a C6 se aplican también al quitar Deudas o Reserva con Análisis activo: se muestran y exigen elegir.
+- **Contradicciones heredadas (excepción precisa).** Si el perfil vigente ya contiene C3 (enfoque «Salir de deudas» con Deudas
+  desactivadas) o C4 (enfoque «Formar mi reserva» con Reserva desactivada), que Mi perfil hoy permite, esa contradicción **no**
+  bloquea ni cuenta como cambio **mientras los dos campos implicados conserven el origen `ACTUAL`**. Que el valor final
+  coincida con el original no basta: si la persona elige de nuevo el enfoque o el módulo, aunque sea el mismo valor, o aplica una
+  sugerencia sobre alguno, el campo deja de ser `ACTUAL` y rige la detección normal. C1, C2, C5 y C6 nunca son heredadas.
+- **Preparar la revisión.** Antes de mostrar la revisión, una operación pura (`prepararRevision`) muestra todos los campos aún
+  no visitados (toman la sugerencia vigente o quedan neutros) y devuelve el borrador actualizado. Desde ahí todo lo revisado
+  queda congelado: cambiar después una respuesta anterior solo genera una sugerencia pendiente. `revisar()` no tiene efectos.
+- **`prepararRevision` es requisito previo de `confirmar` en el primer uso.** `confirmar` comprueba que los siete campos del
+  cuestionario estén mostrados. Si falta alguno, no devuelve «escribir» ni «sin cambios»: devuelve «bloqueado» con el motivo
+  `REVISION_SIN_PREPARAR`, un mensaje y la lista de campos no vistos, sin lanzar error. Así nunca se escribe un valor neutro que la
+  persona no haya visto. En una repetición todos los campos nacen vistos, por lo que el requisito no cambia ese caso. Un bloqueo
+  por contradicciones lleva el motivo `CONFLICTOS`.
 
 **Cancelar**, en cualquier pantalla incluida la revisión: no hay escritura, el perfil vigente queda intacto (también
 `actualizado_en`) y el borrador se descarta.
