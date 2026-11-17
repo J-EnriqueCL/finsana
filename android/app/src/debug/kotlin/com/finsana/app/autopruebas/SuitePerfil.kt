@@ -63,6 +63,19 @@ object SuitePerfil {
 
     fun suite(): Suite = Suite("Perfil financiero").apply {
 
+        // B2: «Configurar después» solo existe en las cuentas de la variante `prueba`. La app personal (estos servicios, sin rutas adicionales) no la registra.
+        caso("la ruta PUT /personalizacion/pospuesto no existe en la app personal: 404, con y sin cuerpo, y no toca el perfil") { e ->
+            val s = e.nueva("p00.db")
+            for (metodo in listOf("PUT", "GET", "POST", "DELETE")) {
+                val r = llamar(s, metodo, "/api/v1/personalizacion/pospuesto")
+                igual(404, r.estado, "$metodo sin cuerpo")
+                igual("RUTA_NO_ENCONTRADA", r.codigo, "$metodo: código")
+            }
+            igual(404, llamar(s, "PUT", "/api/v1/personalizacion/pospuesto", emptyMap()).estado, "PUT con cuerpo vacío")
+            igual(404, llamar(s, "PUT", "/api/v1/personalizacion/pospuesto?uid=x").estado, "PUT con parámetro")
+            noConfigurado(s, "tras intentar la ruta")
+        }
+
         caso("la migración 3 -> 4 conserva todos los datos, agrega la tabla del perfil y no crea ninguna fila") { e ->
             e.contexto.deleteDatabase("p0.db")
             val v3 = e.abrir("p0.db", 3)

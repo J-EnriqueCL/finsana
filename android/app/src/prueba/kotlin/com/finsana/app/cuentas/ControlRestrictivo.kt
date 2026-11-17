@@ -45,6 +45,7 @@ object ControlRestrictivoPrueba {
         "PUT" to "/activos/{id}/reserva-emergencia",
         "GET" to "/pasivos", "POST" to "/pasivos", "GET" to "/pasivos/{id}", "PUT" to "/pasivos/{id}", "DELETE" to "/pasivos/{id}",
         "GET" to "/perfil", "PUT" to "/perfil",
+        "PUT" to RUTA_POSPUESTO, // B2: «Configurar después» (ruta 38); solo existe en el router de las cuentas de esta variante
         "GET" to "/movimientos", "POST" to "/movimientos", "GET" to "/movimientos/{id}", "PUT" to "/movimientos/{id}", "DELETE" to "/movimientos/{id}",
         "GET" to "/periodos/{mes}", "GET" to "/periodos/{mes}/resumen", "POST" to "/periodos/{mes}/cerrar", "POST" to "/periodos/{mes}/reabrir",
         "GET" to "/periodos/{mes}/saldos/sugeridos", "PUT" to "/periodos/{mes}/saldos",

@@ -2,6 +2,7 @@ package com.finsana.app
 
 import com.finsana.app.api.ApiLocal
 import com.finsana.app.api.ControlAcceso
+import com.finsana.app.api.Ruta
 import com.finsana.app.api.rutasBasicas
 import com.finsana.app.api.rutasAnalisis
 import com.finsana.app.api.rutasMovimientos
@@ -55,6 +56,8 @@ class Servicios(
     verificarHilo: () -> Unit,
     /** Sin valor por omisión: quien construye `Servicios` elige EXPLÍCITAMENTE el control de acceso (ver `ControlAcceso`). */
     control: ControlAcceso,
+    /** Rutas que solo ciertas variantes registran (hoy, la de `prueba`). Por omisión no hay ninguna: la app personal no cambia. */
+    rutasAdicionales: List<Ruta> = emptyList(),
 ) {
     val transacciones = TransaccionesLocales(ConexionSqlite(almacen), verificarHilo)
 
@@ -96,7 +99,8 @@ class Servicios(
             rutasAnalisis(analisisService) +
             rutasRequisitos(requisitosService) +
             rutasPerfil(perfilService) +
-            rutasRespaldo(respaldo),
+            rutasRespaldo(respaldo) +
+            rutasAdicionales,
         control,
     )
 

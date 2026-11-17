@@ -33,11 +33,17 @@ class ServiciosDeCuenta internal constructor(
     val servicios: Servicios,
     private val almacen: Almacen,
     private val guardia: GuardiaDeCuenta,
+    /** Estado en memoria de ESTA apertura (B2): se cierra junto con la cuenta y no se comparte con ninguna otra. */
+    val estado: EstadoDeApertura,
 ) : RecursosDeCuenta {
-    /** Primero la guardia (nada puede operar ya), después la base. Debe llamarse desde el hilo de datos (lo comprueba el gestor). */
+    /** Primero la guardia (nada puede operar ya), después el estado y la base. Debe llamarse desde el hilo de datos (lo comprueba el gestor). */
     override fun cerrar() {
         guardia.cerrar()
-        almacen.close()
+        try {
+            estado.cerrar()
+        } finally {
+            almacen.close()
+        }
     }
 }
 
@@ -74,6 +80,7 @@ class FabricaServiciosDeCuenta(
         AperturaSegura(directorio, id, archivos, baseDeCuenta()).asegurar()
         // 2) Abrir con el manejador que no borra: las migraciones corren solo ahora.
         val almacen = Almacen(contexto, nombre, verificarHilo = comprobar, manejadorErrores = ManejadorSinBorrado())
+        val estado = EstadoDeApertura.nueva() // uno por apertura: nunca se reutiliza ni se comparte entre cuentas
         try {
             check(almacen.bd.isOpen) { "La base de la cuenta no se abrió" }
             // 3) La marca, de nuevo, por la conexión ya abierta.
@@ -81,9 +88,11 @@ class FabricaServiciosDeCuenta(
             val servicios = Servicios(
                 almacen, reloj, UUID.randomUUID().toString(), bytesFcl, contexto, ArchivosRechazados, comprobar,
                 ControlDeCuenta(control, guardia),
+                rutasAdicionales = listOf(rutaPospuesto(estado)),
             )
-            return ServiciosDeCuenta(servicios, almacen, guardia)
+            return ServiciosDeCuenta(servicios, almacen, guardia, estado)
         } catch (t: Throwable) {
+            estado.cerrar()
             guardia.cerrar()
             runCatching { almacen.close() }
             throw if (t is SQLiteDatabaseCorruptException) AperturaRechazada(MotivoRechazo.CORRUPTA, t) else t

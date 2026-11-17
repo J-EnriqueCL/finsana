@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * ETAPA 4: autopruebas del emulador (SQLite real, hilo de datos real) del RECORRIDO MÍNIMO del sistema experto por cuenta: registrar un activo y los
  * movimientos de un mes, declarar los saldos al cierre, cerrar el mes, consultar los requisitos y generar el análisis. NO crea código de producto: usa
- * las rutas y los servicios que ya existen, a través del procesador de la cuenta (con el control restrictivo de 37 rutas). Identidades simuladas;
+ * las rutas y los servicios que ya existen, a través del procesador de la cuenta (con el control restrictivo de 38 rutas). Identidades simuladas;
  * nunca se abre `finsana.db`. Cada caso limpia SOLO los archivos de las identidades que creó y falla (sin limpiar) si encuentra restos previos de ellas.
  */
 object SuiteRecorrido {

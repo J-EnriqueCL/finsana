@@ -11,6 +11,7 @@ import com.finsana.app.cuentas.AperturaRechazada
 import com.finsana.app.cuentas.ControlDenegarTodo
 import com.finsana.app.cuentas.ControlRestrictivoPrueba
 import com.finsana.app.cuentas.CuentaId
+import com.finsana.app.cuentas.EstadoDeApertura
 import com.finsana.app.cuentas.FabricaServiciosDeCuenta
 import com.finsana.app.cuentas.GestorCuentas
 import com.finsana.app.cuentas.ServiciosDeCuenta
@@ -102,6 +103,7 @@ object SesionPrueba {
             EjecutorDatos.hilo.execute {
                 val resultado: ResultadoApertura = try {
                     gestor.abrir(cuenta.uid)
+                    estadoDeApertura = gestor.actual()?.recursos()?.estado // visible para el hilo principal antes de que `alTerminar` llegue a él
                     ResultadoApertura.Abierta
                 } catch (e: AperturaDeCuentaFallida) {
                     (e.cause as? AperturaRechazada)?.let { ResultadoApertura.Rechazada(it.motivo) } ?: ResultadoApertura.Fallida
@@ -113,6 +115,7 @@ object SesionPrueba {
         }
 
         override fun bloquearCuenta() {
+            estadoDeApertura = null // ninguna pantalla nueva debe recibir capacidades de una apertura que se está cerrando
             gestorCreado?.bloquearActual()
         }
 
@@ -122,6 +125,8 @@ object SesionPrueba {
                     gestor.cerrarActual()
                 } catch (e: Exception) {
                     // el gestor ya deja la cuenta inutilizable aunque el cierre de un recurso falle
+                } finally {
+                    estadoDeApertura = null
                 }
                 manejador.post(alTerminar)
             }
@@ -178,6 +183,17 @@ object SesionPrueba {
 
     /** Servicios de la cuenta abierta, SOLO para el hilo de datos (los pide el despachador). */
     fun procesadorDeLaCuenta(): ProcesadorPuente? = gestor.actual()?.recursos()?.servicios?.procesador
+
+    /** Estado en memoria de la apertura actual (B2). Lo publica el hilo de datos al abrir y se retira al bloquear o cerrar; se lee desde el principal. */
+    @Volatile
+    private var estadoDeApertura: EstadoDeApertura? = null
+
+    /**
+     * Para la inyección de capacidades (hilo principal): si la pantalla de esa generación sigue siendo vigente y su apertura sigue abierta, si la
+     * personalización está pospuesta; si no, `null` y NO se inyecta nada (rige el comportamiento por defecto).
+     */
+    fun pospuestaDe(generacion: Long): Boolean? =
+        if (vigente(generacion)) estadoDeApertura?.takeIf { !it.estaCerrado }?.estaPospuesto else null
 
     /** El puente de una pantalla de datos solo es vigente mientras la sesión que la creó siga ACTIVA. */
     fun vigente(generacion: Long): Boolean = controlador.estado == EstadoSesion.ACTIVA && controlador.generacion == generacion

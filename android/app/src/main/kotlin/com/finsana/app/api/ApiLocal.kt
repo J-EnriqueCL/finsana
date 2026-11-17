@@ -27,7 +27,7 @@ class Peticion(val solicitud: Solicitud, val parametros: Map<String, String>) {
  * Una ruta bajo `/api/v1`. La plantilla admite segmentos `{nombre}` (cualquier cosa salvo `/`); ejemplo
  * `/periodos/{mes}/cerrar`.
  */
-class Ruta(val metodo: String, plantilla: String, val manejador: (Peticion) -> Respuesta) {
+class Ruta(val metodo: String, val plantilla: String, val manejador: (Peticion) -> Respuesta) {
     // Llaves siempre escapadas: el motor de expresiones de Android (ICU) rechaza una `}` suelta que la JVM acepta.
     private val nombres = Regex("\\{(\\w+)\\}").findAll(plantilla).map { it.groupValues[1] }.toList()
     private val patron = Regex("^" + plantilla.replace(Regex("\\{\\w+\\}"), "([^/]+)") + "$")
@@ -41,6 +41,12 @@ class Ruta(val metodo: String, plantilla: String, val manejador: (Peticion) -> R
  * las reglas son las de los servicios del núcleo (que cada ruta invoca).
  */
 class ApiLocal(private val rutas: List<Ruta>, private val control: ControlAcceso) {
+
+    init {
+        // Dos rutas con el mismo método y la misma plantilla serían ambiguas (el router tomaría en silencio la primera): se rechaza al construirse.
+        val vistas = HashSet<Pair<String, String>>()
+        for (r in rutas) require(vistas.add(r.metodo to r.plantilla)) { "Ruta duplicada: ${r.metodo} ${r.plantilla}" }
+    }
 
     fun manejar(s: Solicitud): Respuesta {
         // El control va PRIMERO, antes de buscar la ruta: una ruta desconocida o con otro método tampoco lo elude (ni revela si existe).

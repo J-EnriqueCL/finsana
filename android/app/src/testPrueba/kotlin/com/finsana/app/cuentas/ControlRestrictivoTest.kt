@@ -25,7 +25,7 @@ class ControlRestrictivoTest {
             ejemplos.forEach { (k, v) -> ruta = ruta.replace(k, v) }
             assertTrue("$metodo $ruta", control.permite(s(metodo, ruta)))
         }
-        assertEquals("37 rutas permitidas (las 43 del router menos 6 denegadas a propósito)", 37, ControlRestrictivoPrueba.RUTAS_PERMITIDAS.size)
+        assertEquals("38 rutas permitidas (las 44 del router de una cuenta menos 6 denegadas a propósito)", 38, ControlRestrictivoPrueba.RUTAS_PERMITIDAS.size)
         assertEquals(6, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.size)
     }
 

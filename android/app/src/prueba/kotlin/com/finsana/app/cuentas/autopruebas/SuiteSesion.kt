@@ -23,6 +23,7 @@ import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.cuentas.FabricaServiciosDeCuenta
 import com.finsana.app.cuentas.GestorCuentas
 import com.finsana.app.cuentas.ServiciosDeCuenta
+import com.finsana.app.cuentas.rutaPospuesto
 import com.finsana.app.json.Json
 import com.finsana.app.sesion.DespachadorDePuente
 import com.finsana.app.sesion.SesionPrueba
@@ -88,19 +89,57 @@ object SuiteSesion {
 
     fun casos(): List<CasoCuentas> = listOf(
 
+        CasoCuentas("[Personalización] «pospuesto» es por apertura: no se hereda a otra cuenta ni a una reapertura, y cuerpo o parámetros se rechazan") { ctx ->
+            val ana = CuentaId.de(uid(91))
+            val beto = CuentaId.de(uid(92))
+            conLimpieza(ctx, listOf(ana, beto)) {
+                val gestor = gestorReal(ctx)
+                val url = "/api/v1/personalizacion/pospuesto"
+                val a = gestor.abrir(ana.uid).recursos()
+                afirmar(!a.estado.estaPospuesto, { "una apertura nueva empieza sin posponer" })
+                igual(400, estado(a.servicios.procesador.procesar(peticion("PUT", url, emptyMap()))), "cuerpo vacío {}")
+                igual(400, estado(a.servicios.procesador.procesar(peticion("PUT", url, mapOf("uid" to "x", "generacion" to 1)))), "cuerpo con UID y generación")
+                igual(400, estado(a.servicios.procesador.procesar(peticion("PUT", "$url?uid=x"))), "parámetro de consulta")
+                afirmar(!a.estado.estaPospuesto, { "un 400 no debe cambiar el estado" })
+                igual(204, estado(a.servicios.procesador.procesar(peticion("PUT", url))), "primera vez")
+                igual(204, estado(a.servicios.procesador.procesar(peticion("PUT", url))), "repetida (idempotente)")
+                afirmar(a.estado.estaPospuesto, { "Ana debía quedar pospuesta" })
+                gestor.cerrarActual()
+                afirmar(a.estado.estaCerrado && !a.estado.estaPospuesto, { "al cerrar, el estado de Ana se cierra y se vacía" })
+                // otra cuenta: estado propio y limpio
+                val b = gestor.abrir(beto.uid).recursos()
+                afirmar(b.estado !== a.estado && b.estado.generacion != a.estado.generacion, { "cada apertura tiene su propio estado y generación" })
+                afirmar(!b.estado.estaPospuesto, { "Beto no hereda lo pospuesto por Ana" })
+                igual(204, estado(b.servicios.procesador.procesar(peticion("PUT", url))), "Beto pospone")
+                afirmar(b.estado.estaPospuesto && !a.estado.estaPospuesto, { "lo de Beto no toca el estado de Ana" })
+                gestor.cerrarActual()
+                // la misma cuenta, reabierta: apertura nueva
+                val a2 = gestor.abrir(ana.uid).recursos()
+                afirmar(a2.estado !== a.estado && !a2.estado.estaPospuesto, { "reabrir la misma cuenta empieza sin posponer" })
+                // una referencia vieja ya no puede operar: la cuenta anterior responde 401 (control cerrado) y no marca nada
+                igual(401, estado(a.servicios.procesador.procesar(peticion("PUT", url))), "servicios de una apertura cerrada")
+                afirmar(!a2.estado.estaPospuesto && !a.estado.estaPospuesto, { "una referencia vieja no marca el estado de la apertura nueva" })
+                gestor.cerrarActual()
+            }
+        },
+
         CasoCuentas("[Sesión] cada ruta del router está en la lista permitida o en la denegada a propósito, y el control real de la cuenta la respeta") { ctx ->
             val id = CuentaId.de(uid(81))
             conLimpieza(ctx, listOf(id)) {
                 val gestor = gestorReal(ctx)
-                val s = gestor.abrir(id.uid).recursos().servicios
+                val cuenta = gestor.abrir(id.uid).recursos()
+                val s = cuenta.servicios
                 val rutas = rutasBasicas(s.reloj, "x") + rutasPatrimonio(s.deudaService, s.activoService, s.pasivoService) + rutasMovimientos(s.movimientoService) +
                     rutasPeriodos(s.periodoService, s.resumenService, s.indicadorService, s.reloj) + rutasAnalisis(s.analisisService) +
-                    rutasRequisitos(s.requisitosService) + rutasPerfil(s.perfilService) + rutasRespaldo(s.respaldo)
+                    rutasRequisitos(s.requisitosService) + rutasPerfil(s.perfilService) + rutasRespaldo(s.respaldo) +
+                    listOf(rutaPospuesto(cuenta.estado)) // B2: la ruta adicional que solo registran las cuentas de esta variante
                 val campo = Ruta::class.java.getDeclaredField("patron").also { it.isAccessible = true }
                 val delRouter = rutas.map { it.metodo to (campo.get(it) as Regex).pattern }
                 val permitidas = ControlRestrictivoPrueba.RUTAS_PERMITIDAS.map { (m, t) -> m to ControlPorLista.patronDe(t).pattern }
                 val denegadas = ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.map { (m, t) -> m to ControlPorLista.patronDe(t).pattern }
-                igual(43, delRouter.size, "rutas del router")
+                igual(44, delRouter.size, "rutas del router (las 43 de siempre más «Configurar después»)")
+                igual(38, permitidas.size, "rutas permitidas")
+                igual(6, denegadas.size, "rutas denegadas a propósito")
                 igual(delRouter.toSet().size, delRouter.size, "el router no repite método y ruta")
                 igual(delRouter.toSet(), (permitidas + denegadas).toSet(), "el router y la lista (permitidas + denegadas) deben coincidir exactamente")
                 afirmar(permitidas.toSet().intersect(denegadas.toSet()).isEmpty(), { "una ruta no puede estar en las dos listas" })
@@ -111,7 +150,14 @@ object SuiteSesion {
                 igual(401, estado(s.procesador.procesar(peticion("POST", "/api/v1/auth/logout"))), "POST /auth/logout")
                 igual(401, estado(s.procesador.procesar(peticion("GET", "/api/v1/no-existe"))), "ruta desconocida")
                 igual(401, estado(s.procesador.procesar(peticion("DELETE", "/api/v1/deudas/1"))), "método que el router no tiene")
+                // B2: el router REAL de la cuenta (el que arma la fábrica) ya trae la ruta nueva; solo PUT, y el resto de métodos los deniega el control.
+                igual(204, estado(s.procesador.procesar(peticion("PUT", "/api/v1/personalizacion/pospuesto"))), "PUT /personalizacion/pospuesto")
+                afirmar(cuenta.estado.estaPospuesto, { "la ruta debía marcar el estado de ESTA cuenta" })
+                igual(401, estado(s.procesador.procesar(peticion("GET", "/api/v1/personalizacion/pospuesto"))), "GET de la ruta nueva")
+                igual(401, estado(s.procesador.procesar(peticion("POST", "/api/v1/personalizacion/pospuesto"))), "POST de la ruta nueva")
+                igual(401, estado(s.procesador.procesar(peticion("DELETE", "/api/v1/personalizacion/pospuesto"))), "DELETE de la ruta nueva")
                 gestor.cerrarActual()
+                afirmar(cuenta.estado.estaCerrado && !cuenta.estado.estaPospuesto, { "cerrar la cuenta debía cerrar y vaciar su estado" })
             }
         },
 

@@ -140,10 +140,27 @@ class FinanzasPruebaActivity : Activity() {
         // El listener se registra ANTES de cargar la página, solo para el origen local.
         WebViewCompat.addWebMessageListener(webView, "finsanaNativo", setOf(MainActivity.ORIGEN), PuenteDeCuenta(despachador, SesionPrueba.sinCuenta, MainActivity.ORIGEN))
 
+        inyectarCapacidades(webView, generacionDeEstaPantalla)
+
         contenido.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         vista = webView
         registrarRetroceso()
         webView.loadUrl("${MainActivity.ORIGEN}/index.html")
+    }
+
+    /**
+     * B2: declara `window.finsanaCapacidades` al inicio de cada documento, solo para el origen local, y SIEMPRE antes de `loadUrl`. Solo si el WebView
+     * lo soporta (`DOCUMENT_START_SCRIPT`; sin comprobarlo lanzaría `UnsupportedOperationException`) y la apertura de esta pantalla sigue vigente. Si no,
+     * no se inyecta nada: la capacidad queda ausente y rige el comportamiento por defecto (no es un error).
+     */
+    private fun inyectarCapacidades(webView: WebView, generacionDePantalla: Long) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val pospuesta = SesionPrueba.pospuestaDe(generacionDePantalla) ?: return
+        try {
+            WebViewCompat.addDocumentStartJavaScript(webView, CapacidadesWeb.script(pospuesta), setOf(MainActivity.ORIGEN))
+        } catch (e: UnsupportedOperationException) {
+            // soporte retirado en tiempo de ejecución: sin capacidad
+        }
     }
 
     /** Misma configuración de seguridad que `MainActivity`. */
