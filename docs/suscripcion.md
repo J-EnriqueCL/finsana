@@ -250,6 +250,24 @@ Todo está **pendiente**: lo escribí de memoria y hay que contrastarlo con la d
 
 ---
 
+### Confirmaciones realizadas al implementar S6 y S7 (2026-11-18)
+
+Contrastadas con la documentación vigente de Google Play y Supabase en esa fecha. Lo que **no** figura aquí sigue **pendiente**.
+
+| # | Resultado |
+|---|---|
+| G5 | **Confirmado.** `purchases.subscriptionsv2.get` y `purchases.products.get` de androidpublisher v3, alcance `https://www.googleapis.com/auth/androidpublisher`. Las páginas de referencia no listan los valores de `subscriptionState` ni de `purchaseState`; el servicio los traduce con una tabla y trata todo valor desconocido como **sin derecho**. Queda por probar contra la API real. |
+| G6 | **Confirmado en parte.** El mensaje de Pub/Sub trae `message.data` (base64) y `messageId`; la documentación recomienda deduplicar por `messageId` y volver a consultar la API tras cada notificación. La autenticación push usa un token OIDC (`Authorization: Bearer`): se comprueban firma, `aud`, `iss`, `email` y `email_verified`. **Pendiente:** el comportamiento exacto de reintentos y el orden de entrega (la página consultada no lo detalla). |
+| G7 | **Confirmado.** Tipos de notificación de suscripción (renovada, cancelada, en gracia, en retención, pausada, revocada, vencida…) y estados traducidos en `servicio-derechos/supabase/functions/_compartido/google.ts`. La duración de la gracia y la retención las configura y las informa Google: el servicio usa la fecha que devuelve. |
+| G8 | **Confirmado en parte.** Existe `voidedPurchaseNotification` (suscripción o compra única, reembolso total o parcial) y `oneTimeProductNotification` de cancelación. **Pendiente:** contracargos (`pendingRefundReviewNotification`, que el servicio hoy ignora). |
+| SB1 | **Pendiente.** No se confirmó si la plataforma registra cabeceras de las funciones; el servicio no escribe nunca una cabecera ni el correo, y solo registra códigos fijos. |
+| SB2 | **Confirmado.** Cada token de renovación sirve una vez; ventana de reutilización de 10 s por omisión; reutilizar fuera de ella revoca toda la sesión. La app guarda el token nuevo **antes** de usarlo. El caso «la respuesta se perdió y el proceso murió» queda dentro de la ventana de 10 s o exige iniciar sesión de nuevo. |
+| SB3 | **Confirmado en parte.** Secretos con `supabase secrets set` (no pueden empezar por `SUPABASE_`); variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `SUPABASE_DB_URL` predefinidas. **Pendiente:** límites de invocaciones. |
+| SB4 | **Confirmado.** Borrar un usuario exige la clave de servidor (`auth.admin.deleteUser`, con `shouldSoftDelete` opcional); por eso es una función del servicio. |
+| AN1, AN5 | **Probado en emulador** (no es documentación): la clave del Keystore sin exigir desbloqueo funciona y, si se pierde, la sesión y el derecho se tratan como ilegibles sin tocar datos; `allowBackup=false` y las reglas de extracción excluyen el dominio de archivos. Falta probar en teléfonos físicos y tras cambios del sistema. |
+
+---
+
 ## 7. Requisitos previos de Play Console y del proyecto de producción
 
 Todo a confirmar y casi todo con trámites, costo o espera, por lo que conviene empezar pronto:
