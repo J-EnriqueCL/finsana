@@ -213,6 +213,14 @@ Avanzado con vista Sencilla, o Principiante con vista Detallada, **no son contra
 6. **Confirmar:** un único `PUT /perfil`. Si falla, se permanece en la revisión sin perder el borrador.
 7. **Inicio personalizado:** una nota indica qué se muestra y qué se ocultó, y cómo cambiarlo en Más → Mi perfil.
 
+**Botón «Atrás» del sistema.** Cada paso del cuestionario es una entrada del historial, de modo que «Atrás» del sistema se comporta igual
+que el botón «Atrás» de la pantalla:
+- **Dentro del cuestionario**, retrocede un paso (de la revisión a la pregunta 6; de una pregunta a la anterior; de la pregunta 1 a la
+  bienvenida), conservando el borrador mientras la pantalla siga montada.
+- **Desde la bienvenida**, no hay paso anterior: deja la app en segundo plano, sin cancelar, escribir ni cerrar la sesión.
+- **Tras cancelar, confirmar o posponer**, no vuelve a un paso cuyo borrador ya no existe: el historial del recorrido se limpia al salir.
+- **Si se llegó desde Más**, «Atrás» desde la bienvenida regresa a Más.
+
 ## 8. Capacidad de personalización
 
 `FinanzasPruebaActivity` inyecta, al inicio de cada documento y solo para el origen local, un objeto de solo lectura
@@ -413,7 +421,7 @@ está habilitada: una pestaña oculta nunca se selecciona (criterio 31).
 |---|---|---|
 | Formulario de movimiento | «Pago de deuda» siempre disponible | Con Deudas apagado se retira solo al **crear**. Al editar un pago existente se conserva |
 | Lista y filtros de Movimientos | Tres tipos | Ninguno |
-| Más | Con Análisis apagado: «No disponible», sin enlace a análisis guardados | Añadir «Ver análisis guardados»; «Personalizar mi app»; «Funciones desactivadas (n)» con reactivar |
+| Más | Con Análisis apagado: «No disponible», sin enlace a análisis guardados | Añadir «Ver análisis guardados»; «Personalizar mi app»; «Funciones desactivadas (n)» con reactivar. «Funciones desactivadas» **solo retira accesos de creación**: los registros existentes siguen **visibles, editables, consultables y contando en los cálculos**. Reactivar cambia solo la configuración del perfil, tras confirmar el conjunto completo de lo que se activará |
 | Barra de navegación | Cuatro enlaces | Ninguno |
 | Periodos y asistente de Analizar | No auditados línea por línea | Sin cambios en A |
 

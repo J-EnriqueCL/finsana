@@ -3,6 +3,15 @@ package com.finsana.app.autopruebas
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import com.finsana.app.Servicios
+import com.finsana.app.api.UsuarioLocal
+import com.finsana.finanzas.domain.DatosPerfil
+import com.finsana.finanzas.domain.EnfoqueFinanciero
+import com.finsana.finanzas.domain.NivelExplicacion
+import com.finsana.finanzas.domain.PerfilFinanciero
+import com.finsana.finanzas.domain.PerfilRepositorio
+import com.finsana.finanzas.domain.PerfilService
+import com.finsana.finanzas.domain.VistaPreferida
+import java.time.Instant
 import com.finsana.app.datos.Migraciones
 import com.finsana.app.datos.Respaldo
 import com.finsana.app.respaldo.Fase
@@ -62,6 +71,41 @@ object SuitePerfil {
     }
 
     fun suite(): Suite = Suite("Perfil financiero").apply {
+
+        // Criterio 5 de docs/personalizacion.md: `PUT /perfil` atómico, con un fallo simulado EN EL MEDIO del guardado (la fila ya se escribió dentro de la
+        // transacción y el servicio falla antes de confirmar): con un perfil nuevo queda AUSENTE; con uno existente, la versión ANTERIOR completa.
+        caso("un fallo en el medio del guardado deja el perfil nuevo AUSENTE y el existente en su versión anterior completa; el siguiente guardado normal funciona") { e ->
+            val s = e.nueva("p01.db")
+            val conFallo = PerfilService(
+                object : PerfilRepositorio {
+                    override fun buscar(usuarioId: Long): PerfilFinanciero? = s.perfiles.buscar(usuarioId)
+                    override fun guardar(usuarioId: Long, datos: DatosPerfil, ahora: Instant): PerfilFinanciero {
+                        s.perfiles.guardar(usuarioId, datos, ahora) // la escritura ocurre de verdad dentro de la transacción…
+                        throw IllegalStateException("fallo simulado en el medio del guardado") // …y el guardado falla antes de confirmarse
+                    }
+                },
+                s.reloj,
+                s.transacciones,
+            )
+            fun datos(enfoque: EnfoqueFinanciero, vista: VistaPreferida) = DatosPerfil(enfoque, vista, NivelExplicacion.VARIAS_OPCIONES, true, true, true, false, true)
+            // perfil NUEVO: el guardado falla a medias -> sigue sin perfil (ausente, no parcial)
+            noConfigurado(s, "antes")
+            val error = runCatching { conFallo.reemplazar(UsuarioLocal.ID, datos(EnfoqueFinanciero.DEUDAS, VistaPreferida.SENCILLA)) }.exceptionOrNull()
+            afirmar(error is IllegalStateException) { "el fallo simulado debía propagarse: $error" }
+            noConfigurado(s, "tras el fallo con un perfil nuevo")
+            igual(0L, s.almacen.bd.rawQuery("SELECT COUNT(*) FROM perfil_financiero", null).use { it.moveToFirst(); it.getLong(0) }, "ninguna fila parcial en la tabla")
+            // perfil EXISTENTE: el reemplazo falla a medias -> queda la versión anterior COMPLETA
+            guardar(s, perfil(enfoque = "AHORRO", vista = "DETALLADA", explicacion = "VARIAS_OPCIONES"))
+            val anterior = perfilActual(s)
+            val error2 = runCatching { conFallo.reemplazar(UsuarioLocal.ID, datos(EnfoqueFinanciero.RESERVA, VistaPreferida.SENCILLA)) }.exceptionOrNull()
+            afirmar(error2 is IllegalStateException) { "el fallo simulado debía propagarse: $error2" }
+            igual(anterior, perfilActual(s), "la versión anterior completa (incluidas las fechas) tras el fallo con un perfil existente")
+            // y la base sigue sirviendo: un guardado normal funciona y reemplaza entero
+            guardar(s, perfil(enfoque = "RESERVA", vista = "SENCILLA", explicacion = "SOLO_ALERTAS"))
+            val nuevo = perfilActual(s)
+            igual("RESERVA", nuevo["enfoque"], "el guardado normal posterior")
+            igual("SENCILLA", nuevo["vista"], "el guardado normal posterior")
+        }
 
         // B2: «Configurar después» solo existe en las cuentas de la variante `prueba`. La app personal (estos servicios, sin rutas adicionales) no la registra.
         caso("la ruta PUT /personalizacion/pospuesto no existe en la app personal: 404, con y sin cuerpo, y no toca el perfil") { e ->

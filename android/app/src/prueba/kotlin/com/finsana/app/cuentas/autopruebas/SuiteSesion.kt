@@ -28,6 +28,10 @@ import com.finsana.app.json.Json
 import com.finsana.app.sesion.DespachadorDePuente
 import com.finsana.app.sesion.SesionPrueba
 import com.finsana.app.transporte.EjecutorDatos
+import com.finsana.finanzas.domain.DatosPerfil
+import com.finsana.finanzas.domain.EnfoqueFinanciero
+import com.finsana.finanzas.domain.NivelExplicacion
+import com.finsana.finanzas.domain.VistaPreferida
 import com.finsana.app.transporte.ProcesadorPuente
 import com.finsana.finanzas.domain.DatosActivo
 import com.finsana.finanzas.domain.TipoActivo
@@ -76,6 +80,21 @@ object SuiteSesion {
         }
     }
 
+    /** La fila del perfil de una cuenta como texto (leída en SOLO LECTURA de su archivo), o `null` si no hay. Incluye las fechas: sirve para comparar «igual». */
+    private fun perfilDe(ctx: Context, id: CuentaId): String? {
+        val bd = SQLiteDatabase.openDatabase(directorioBases(ctx).resolve(id.nombreDeBase()).path, null, SQLiteDatabase.OPEN_READONLY)
+        try {
+            return bd.rawQuery("SELECT enfoque, vista, explicacion, mod_gastos, mod_deudas, mod_reserva, mod_inversiones, mod_analisis, creado_en, actualizado_en FROM perfil_financiero", null).use { c ->
+                if (c.moveToFirst()) (0 until c.columnCount).joinToString("|") { c.getString(it) } else null
+            }
+        } finally {
+            bd.close()
+        }
+    }
+
+    private fun cuerpoPerfil(enfoque: String, vista: String) =
+        mapOf("enfoque" to enfoque, "vista" to vista, "explicacion" to "VARIAS_OPCIONES", "moduloGastos" to true, "moduloDeudas" to true, "moduloReserva" to true, "moduloInversiones" to false, "moduloAnalisis" to true)
+
     private fun conLimpieza(ctx: Context, ids: List<CuentaId>, cuerpo: () -> Unit) {
         val prefijos = ids.map { it.nombreDeBase() }
         val restos = archivosConPrefijo(ctx, prefijos)
@@ -88,6 +107,64 @@ object SuiteSesion {
     }
 
     fun casos(): List<CasoCuentas> = listOf(
+
+        // Criterio 16 de docs/personalizacion.md: con Ana abierta, un `PUT /perfil` EN CURSO al cerrar termina ENTERO en la base de Ana; el que estaba en cola no se ejecuta;
+        // y la base de Beto (su perfil y sus datos) queda sin cambios.
+        CasoCuentas("[Personalización] cerrar con un PUT /perfil en curso: termina entero en la base de Ana, el encolado no se ejecuta y la base de Beto no cambia", fueraDelHilo = true) { ctx ->
+            val ana = CuentaId.de(uid(93))
+            val beto = CuentaId.de(uid(94))
+            conLimpieza(ctx, listOf(ana, beto)) {
+                val gestor = gestorReal(ctx)
+                // Beto, con su propio perfil y un activo, y se cierra
+                enDatos {
+                    val b = gestor.abrir(beto.uid).recursos()
+                    igual(200, estado(b.servicios.procesador.procesar(peticion("PUT", "/api/v1/perfil", cuerpoPerfil("AHORRO", "DETALLADA")))), "perfil de Beto")
+                    igual(201, estado(b.servicios.procesador.procesar(peticion("POST", "/api/v1/activos", activo("Activo de Beto")))), "activo de Beto")
+                    gestor.cerrarActual()
+                }
+                val perfilBeto = perfilDe(ctx, beto)
+                val activosBeto = nombresDeActivos(ctx, beto)
+                afirmar(perfilBeto != null && activosBeto == listOf("Activo de Beto"), { "Beto debía quedar con su perfil y su activo" })
+
+                val servicios: ServiciosDeCuenta = enDatos { gestor.abrir(ana.uid).recursos() }
+                afirmar(perfilDe(ctx, ana) == null, { "Ana empieza sin perfil" })
+                val iniciada = CountDownLatch(1)
+                val seguir = CountDownLatch(1)
+                val enCurso = ProcesadorPuente(
+                    ApiLocal(
+                        listOf(
+                            Ruta("PUT", "/perfil-en-curso") {
+                                iniciada.countDown()
+                                seguir.await(30, TimeUnit.SECONDS)
+                                servicios.servicios.perfilService.reemplazar(UsuarioLocal.ID, DatosPerfil(EnfoqueFinanciero.DEUDAS, VistaPreferida.SENCILLA, NivelExplicacion.UNA_ACCION, true, true, true, false, true))
+                                Respuesta.ok(mapOf("ok" to true))
+                            },
+                        ),
+                        ControlAbierto, // la petición ya pasó el control: ya está en marcha
+                    ),
+                )
+                val entregadas = ConcurrentLinkedQueue<String>()
+                val enLinea = Executor { it.run() }
+                val dEnCurso = DespachadorDePuente({ enCurso }, SesionPrueba.sinCuenta, EjecutorDatos.hilo, enLinea) { true }
+                val dReal = DespachadorDePuente({ gestor.actual()?.recursos()?.servicios?.procesador }, SesionPrueba.sinCuenta, EjecutorDatos.hilo, enLinea) { true }
+
+                dEnCurso.despachar(peticion("PUT", "/api/v1/perfil-en-curso")) { entregadas += "curso:${estado(it)}" }
+                afirmar(iniciada.await(10, TimeUnit.SECONDS), { "el PUT /perfil en curso no llegó a empezar" })
+                // otro PUT /perfil que llega mientras tanto y queda EN COLA detrás del que corre
+                dReal.despachar(peticion("PUT", "/api/v1/perfil", cuerpoPerfil("RESERVA", "DETALLADA"))) { entregadas += "cola:${estado(it)}" }
+                gestor.bloquearActual()
+                val cierre = EjecutorDatos.hilo.submit { gestor.cerrarActual() }
+                seguir.countDown()
+                cierre.get(30, TimeUnit.SECONDS)
+                enDatos { }
+                igual(listOf("curso:200", "cola:401"), entregadas.toList(), "el que corría terminó bien y el encolado lo negó la guardia bloqueada")
+                val perfilAna = perfilDe(ctx, ana)
+                afirmar(perfilAna != null && perfilAna.startsWith("DEUDAS|SENCILLA|UNA_ACCION|1|1|1|0|1|"), { "el perfil de Ana debía quedar ENTERO con lo del PUT en curso, y no lo del encolado: $perfilAna" })
+                igual(perfilBeto, perfilDe(ctx, beto), "el perfil de Beto no cambió (ni sus fechas)")
+                igual(activosBeto, nombresDeActivos(ctx, beto), "los datos financieros de Beto no cambiaron")
+                igual(null, enDatos { gestor.actual() }, "sin cuenta activa tras el cierre")
+            }
+        },
 
         CasoCuentas("[Personalización] «pospuesto» es por apertura: no se hereda a otra cuenta ni a una reapertura, y cuerpo o parámetros se rechazan") { ctx ->
             val ana = CuentaId.de(uid(91))
