@@ -91,6 +91,9 @@ class ControladorDeSesion(
 
     private var correo: String? = null
     private var remota: SesionEnMemoria? = null
+
+    /** La sesión remota de la cuenta en curso (para guardar o renovar su token de renovación). Solo el hilo principal. */
+    val sesionRemota: SesionEnMemoria? get() = remota
     private var ticket = 0
     private var cerrarAlTerminarApertura = false
     private var limite: TareaProgramada? = null

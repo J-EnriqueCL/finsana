@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import com.finsana.app.BuildConfig
 import com.finsana.app.Composicion
 import com.finsana.app.ConfiguracionAcceso
 import com.finsana.app.api.ApiLocal
@@ -17,6 +18,8 @@ import com.finsana.app.cuentas.FabricaServiciosDeCuenta
 import com.finsana.app.cuentas.GestorCuentas
 import com.finsana.app.cuentas.ServiciosDeCuenta
 import com.finsana.app.prueba.AccesoPruebaActivity
+import com.finsana.app.prueba.ConfigSupabase
+import com.finsana.app.prueba.SupabaseAuthPrueba
 import com.finsana.app.prueba.Programador
 import com.finsana.app.prueba.SesionEnMemoria
 import com.finsana.app.prueba.TareaProgramada
@@ -39,6 +42,62 @@ object SesionPrueba {
 
     /** El transporte lo decide la variante (`prueba` admite el gancho de las autopruebas; la comercial siempre usa el real). */
     fun transporte(): TransporteHttp = ConfiguracionAcceso.variante().transporte()
+
+    // ------------------------------------------------------------------------------------------------ sesión entre arranques (S7)
+    /** Qué se hace con la sesión entre arranques: la decide la variante (`prueba`: solo memoria; la comercial: token de renovación cifrado). */
+    private val estrategia: EstrategiaDeSesion by lazy { ConfiguracionAcceso.variante().estrategiaDeSesion(contexto) }
+
+    private var restauracionIntentada = false
+
+    /** Aviso que se muestra en la pantalla de acceso tras un cierre provocado por el servidor (sesión revocada). */
+    @Volatile
+    private var avisoTrasCierre: String? = null
+
+    private val hiloSesion by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "finsana-sesion").also { h -> h.isDaemon = true } } }
+
+    /**
+     * Una vez por proceso: si la variante guarda la sesión y quedó una, reabre la cuenta SIN RED con el UID ya validado (la renovación del token ocurre
+     * después, en segundo plano). Solo la última cuenta activa se recuerda. Si no hay nada o no se puede leer, no hace nada: se inicia sesión como siempre.
+     */
+    fun intentarRestaurar() {
+        if (restauracionIntentada) return
+        restauracionIntentada = true
+        if (!estrategia.persistente || controlador.estado != EstadoSesion.SIN_SESION) return
+        val guardada = estrategia.leer() ?: return
+        controlador.alAutenticar(guardada.uid, guardada.uid, null, SesionEnMemoria(null, guardada.refresco))
+        // Si el controlador rechazó la cuenta guardada (no es un UID válido), no se vuelve a intentar en cada arranque.
+        if (controlador.estado == EstadoSesion.SIN_SESION) estrategia.borrar()
+    }
+
+    /** Tras abrir la cuenta: guarda el token de renovación (reemplaza al de otra cuenta) y lo renueva en segundo plano si hay red. */
+    private fun conservarYRenovar(cuenta: CuentaId) {
+        if (!estrategia.persistente) return
+        val remota = controlador.sesionRemota ?: return
+        // Solo se escribe si cambia (otra cuenta o un token nuevo): una sesión restaurada no se reescribe al abrirse.
+        remota.refresco()?.let { nuevo ->
+            val guardada = runCatching { estrategia.leer() }.getOrNull()
+            if (guardada == null || guardada.uid != cuenta.uid || guardada.refresco != nuevo) runCatching { estrategia.guardar(cuenta.uid, nuevo) }
+        }
+        val generacion = controlador.generacion
+        hiloSesion.execute {
+            val cliente = SupabaseAuthPrueba(ConfigSupabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY), transporte())
+            val r = try {
+                RenovadorDeSesion(estrategia).renovar(remota, cuenta.uid, cliente::renovar)
+            } catch (e: Exception) {
+                RenovadorDeSesion.Resultado.Temporal(null)
+            }
+            manejador.post { alRenovar(generacion, r) }
+        }
+    }
+
+    private fun alRenovar(generacion: Long, r: RenovadorDeSesion.Resultado) {
+        if (!vigente(generacion)) return
+        if (r === RenovadorDeSesion.Resultado.Revocada || r === RenovadorDeSesion.Resultado.OtraCuenta) {
+            // El servidor ya no reconoce la sesión: se cierra (los datos de la cuenta siguen en el teléfono) y se pide iniciar sesión de nuevo.
+            avisoTrasCierre = "La sesión ya no es válida. Inicia sesión de nuevo: tus datos siguen guardados en este teléfono."
+            controlador.cerrarSesion()
+        }
+    }
 
     fun iniciar(contextoAplicacion: Context) {
         contexto = contextoAplicacion.applicationContext
@@ -117,6 +176,8 @@ object SesionPrueba {
         override fun bloquearCuenta() {
             estadoDeApertura = null // ninguna pantalla nueva debe recibir capacidades de una apertura que se está cerrando
             complementosActuales = null
+            // La sesión guardada se borra AL EMPEZAR el cierre (antes y sin esperar a la red): si el proceso muere a medias, no queda un token vivo.
+            if (estrategia.persistente) estrategia.borrar()
             gestorCreado?.bloquearActual()
         }
 
@@ -136,6 +197,7 @@ object SesionPrueba {
 
         override fun mostrarDatos(cuenta: CuentaId, correo: String?) {
             correoActual = correo
+            conservarYRenovar(cuenta)
             val intento = Intent(contexto, FinanzasPruebaActivity::class.java)
             val a = pantallaDeAcceso()
             if (a != null) a.startActivity(intento) else contexto.startActivity(intento.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -156,7 +218,7 @@ object SesionPrueba {
         }
 
         override fun mostrarEntrada(mensaje: String?) {
-            mensajePendiente = mensaje
+            mensajePendiente = mensaje ?: avisoTrasCierre.also { avisoTrasCierre = null }
             asegurarEntrada()
         }
 

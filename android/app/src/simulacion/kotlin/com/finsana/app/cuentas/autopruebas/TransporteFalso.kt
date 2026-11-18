@@ -48,6 +48,15 @@ object TransporteFalso : TransporteHttp {
     }
 
     private val sesiones = HashMap<String, Usuario>() // token simulado -> usuario
+    private val refrescosUsados = HashSet<String>()
+
+    /** Simula que no hay red SOLO para la renovación (la usan las pruebas de la sesión persistente). */
+    @Volatile
+    var sinRed = false
+
+    /** Simula que el servidor revoca todos los tokens de renovación. */
+    @Volatile
+    var revocarRefrescos = false
     private var contador = 0
 
     /** Solo método y ruta (sin consulta), uno por solicitud. */
@@ -58,6 +67,7 @@ object TransporteFalso : TransporteHttp {
         val ruta = solicitud.url.substringAfter("//").substringAfter('/', "").substringBefore('?')
         registro += "${solicitud.metodo} /$ruta"
         return when {
+            solicitud.metodo == "POST" && ruta == "auth/v1/token" && solicitud.url.contains("grant_type=refresh_token") -> renovar(solicitud)
             solicitud.metodo == "POST" && ruta == "auth/v1/token" -> token(solicitud)
             solicitud.metodo == "GET" && ruta == "auth/v1/user" -> usuario(solicitud)
             solicitud.metodo == "POST" && ruta == "auth/v1/logout" -> RespuestaHttp(204, "")
@@ -73,7 +83,23 @@ object TransporteFalso : TransporteHttp {
         sesiones[token] = u
         return RespuestaHttp(
             200,
-            """{"access_token":"$token","token_type":"bearer","expires_in":3600,"user":{"id":"${u.uidLogin}","email":"${u.correo}","identities":[{"provider":"email"}],"app_metadata":{"providers":["email"]}}}""",
+            """{"access_token":"$token","refresh_token":"refresco-${u.uidLogin}-${++contador}","token_type":"bearer","expires_in":3600,"user":{"id":"${u.uidLogin}","email":"${u.correo}","identities":[{"provider":"email"}],"app_metadata":{"providers":["email"]}}}""",
+        )
+    }
+
+    /** Renovación con ROTACIÓN: el token de renovación lleva el UID (así vale aunque el proceso haya muerto) y cada uno sirve una sola vez. */
+    private fun renovar(s: SolicitudHttp): RespuestaHttp {
+        if (sinRed) throw IOException("sin red (simulada)")
+        val refresco = (Json.leer(s.cuerpo ?: "{}") as? Map<*, *>)?.get("refresh_token") as? String
+        val uid = refresco?.removePrefix("refresco-")?.substringBeforeLast("-")?.takeIf { refresco.startsWith("refresco-") && it.isNotEmpty() }
+        if (revocarRefrescos || uid == null || refresco in refrescosUsados) return RespuestaHttp(400, """{"error_code":"refresh_token_not_found"}""")
+        refrescosUsados += refresco!!
+        val u = Usuario("renovado@ejemplo.test", "-", uid, uid)
+        val acceso = "tok-simulado-${++contador}"
+        sesiones[acceso] = u
+        return RespuestaHttp(
+            200,
+            """{"access_token":"$acceso","refresh_token":"refresco-$uid-${++contador}","token_type":"bearer","expires_in":3600,"user":{"id":"$uid","email":"renovado@ejemplo.test"}}""",
         )
     }
 

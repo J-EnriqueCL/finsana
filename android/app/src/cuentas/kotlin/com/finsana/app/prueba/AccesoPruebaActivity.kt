@@ -87,6 +87,8 @@ class AccesoPruebaActivity : Activity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         SesionPrueba.iniciar(applicationContext)
         SesionPrueba.registrarAcceso(this)
+        // Variante comercial: si quedó una sesión guardada, se reabre la cuenta sin red (con el UID ya validado). En `prueba` no hay nada guardado.
+        SesionPrueba.intentarRestaurar()
         setContentView(construirPantalla())
         val problema = configSupabase.problema()
         texto.text = if (problema != null) MensajesPrueba.configuracion(problema) else "Sin sesión."
@@ -226,8 +228,9 @@ class AccesoPruebaActivity : Activity() {
             // Respuesta tardía o de un intento anterior: no toca la pantalla. Si trae una sesión, se descarta y se pide su cierre local.
             val s = (resultado as? ResultadoAcceso.Exito)?.sesion
             val token = s?.token()
+            val refresco = s?.refresco()
             s?.olvidar()
-            if (token != null && !red.isShutdown) red.execute { runCatching { cliente.cerrarSesion(token) } }
+            if ((token != null || refresco != null) && !red.isShutdown) red.execute { runCatching { cliente.cerrarSesionRemota(token, refresco) } }
             return
         }
         ocupado = false
@@ -249,10 +252,11 @@ class AccesoPruebaActivity : Activity() {
      */
     private fun iniciarCierreRemoto(remota: SesionEnMemoria, prefijo: String) {
         val token = remota.token()
+        val refresco = remota.refresco()
         remota.olvidar()
         prefijoCierre = prefijo
         intentoAcceso++ // cualquier respuesta de un acceso anterior queda obsoleta
-        val ticket = coordinador.iniciar(conCierreRemoto = token != null)
+        val ticket = coordinador.iniciar(conCierreRemoto = token != null || refresco != null)
         try {
             // Credential Manager responde en un hilo de binder: se lleva al principal antes de tocar el coordinador o las vistas.
             google.limpiarEstado(principal, enHiloPrincipal(principal) { limpio: Boolean ->
@@ -261,10 +265,10 @@ class AccesoPruebaActivity : Activity() {
         } catch (e: Exception) {
             coordinador.alLimpieza(ticket, false)
         }
-        if (token != null) {
+        if (token != null || refresco != null) {
             red.execute {
                 val resultado = try {
-                    cliente.cerrarSesion(token)
+                    cliente.cerrarSesionRemota(token, refresco)
                 } catch (e: Exception) {
                     ResultadoCierre.NoConfirmado(null, null)
                 }

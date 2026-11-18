@@ -26,6 +26,9 @@ interface VarianteDeCuentas {
     /** Capacidades que esta variante declara al frontend además de las de personalización (por ejemplo `exportacion`). Por omisión, ninguna. */
     val capacidades: List<String> get() = emptyList()
 
+    /** Qué se hace con la sesión entre arranques. Por omisión, nada: solo en memoria (el comportamiento de `prueba`). */
+    fun estrategiaDeSesion(contexto: Context): EstrategiaDeSesion = SoloEnMemoria
+
     /** Lo propio de la variante para UNA cuenta abierta (archivos, rutas, puerta del análisis). Por omisión nada: el comportamiento de `prueba`. */
     fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
         ComplementosDeCuenta.NINGUNO

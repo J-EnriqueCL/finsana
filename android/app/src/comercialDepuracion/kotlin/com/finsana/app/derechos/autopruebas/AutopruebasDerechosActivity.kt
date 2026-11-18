@@ -16,7 +16,10 @@ import com.finsana.app.derechos.LecturaDeDerecho
 import com.finsana.app.derechos.MotivoDeDerecho
 import com.finsana.app.derechos.PuertaDeDerecho
 import com.finsana.app.derechos.TiempoAndroid
+import com.finsana.app.sesion.AlmacenDeSesion
+import com.finsana.app.sesion.CifradorKeystore
 import com.finsana.app.sesion.GanchosDeDepuracion
+import com.finsana.app.sesion.SesionPersistente
 import com.finsana.app.sesion.SesionPrueba
 import java.io.File
 import java.time.Clock
@@ -52,6 +55,8 @@ class AutopruebasDerechosActivity : Activity() {
                 SesionPrueba.iniciar(applicationContext)
                 GanchosDeDepuracion.transporteSimulado = TransporteFalso
                 TransporteFalso.registro.clear()
+                TransporteFalso.sinRed = intent.getStringExtra("red") == "off" // simula que no hay red para la renovación de la sesión
+                TransporteFalso.revocarRefrescos = intent.getStringExtra("revocar") == "on" // simula que el servidor revoca los tokens de renovación
                 Log.i(ETIQUETA, "Transporte de Supabase simulado instalado")
                 finish()
                 return
@@ -62,6 +67,18 @@ class AutopruebasDerechosActivity : Activity() {
                 val ahora = Instant.now()
                 almacenReal(uid).guardar(DatosDeDerecho(compra = CompraInicial(ahora.minus(Duration.ofDays(1))), ultimaConfirmacion = ahora.minus(Duration.ofDays(hace))))
                 Log.i(ETIQUETA, "Derecho concedido (compra de hace 1 día, confirmada hace $hace días)")
+                finish()
+                return
+            }
+            "registro-transporte" -> {
+                File(filesDir, "registro-transporte.txt").writeText(TransporteFalso.registro.joinToString("\n"), Charsets.UTF_8)
+                finish()
+                return
+            }
+            "estado-sesion" -> {
+                // Sin tokens ni UID completo: solo si hay sesión guardada y los 8 primeros caracteres de la huella de su cuenta.
+                val g = SesionPersistente(applicationContext).leer()
+                File(filesDir, "estado-sesion-guardada.txt").writeText("guardada=${g != null}\nhuella8=${g?.let { CuentaId.de(it.uid).huella.take(8) } ?: "-"}", Charsets.UTF_8)
                 finish()
                 return
             }
@@ -221,6 +238,45 @@ class AutopruebasDerechosActivity : Activity() {
                 exigir(puerta.verificar() != null && puerta.estado().motivo == MotivoDeDerecho.SIN_CONFIRMAR, "clave perdida debe ser SIN_CONFIRMAR")
                 almacen.guardar(DatosDeDerecho(compra = CompraInicial(ahora.minus(Duration.ofDays(10))), ultimaConfirmacion = ahora))
                 exigir(puerta.verificar() == null, "tras volver a guardar con clave nueva debe pasar")
+            } finally {
+                k.olvidarClave()
+                carpeta.deleteRecursively()
+            }
+        },
+        Caso("S7 Keystore real: el cifrado de la sesión funciona, no es descifrable con otra clave ni alterado, y una clave perdida no se confunde con una sesión") {
+            val k = CifradorKeystore("finsana-sesion-aes-autoprueba")
+            try {
+                val claro = "sesion-secreta".toByteArray()
+                val c = k.cifrar(claro)
+                exigir(!String(c, Charsets.ISO_8859_1).contains("sesion-secreta"), "el cifrado no debe dejar ver el contenido")
+                exigir(k.descifrar(c)?.contentEquals(claro) == true, "debe descifrar lo cifrado")
+                exigir(!c.contentEquals(k.cifrar(claro)), "cada cifrado usa un IV nuevo")
+                exigir(k.descifrar(c.copyOf().also { it[20] = (it[20] + 1).toByte() }) == null, "alterado no debe descifrar")
+                exigir(k.descifrar(ByteArray(5)) == null, "demasiado corto no debe descifrar")
+                k.olvidarClave()
+                exigir(k.descifrar(c) == null, "sin la clave no se puede descifrar")
+                exigir(k.descifrar(k.cifrar(claro))?.contentEquals(claro) == true, "tras crear una clave nueva vuelve a funcionar")
+            } finally {
+                k.olvidarClave()
+            }
+        },
+        Caso("S7 archivo de la sesión con el Keystore real: guardar, leer, reemplazar, borrar; fuera de la base y sin el token en claro; clave perdida = leer null y se borra") {
+            val carpeta = carpetaTemporal()
+            val k = CifradorKeystore("finsana-sesion-aes-autoprueba")
+            try {
+                val a = AlmacenDeSesion(carpeta, k)
+                a.guardar(uidA, "token-de-renovacion-A-123456")
+                exigir(a.leer()?.let { it.uid == uidA && it.refresco == "token-de-renovacion-A-123456" } == true, "debe leer lo guardado")
+                val crudo = String(File(carpeta, "sesion.dat").readBytes(), Charsets.ISO_8859_1)
+                exigir(!crudo.contains("token-de-renovacion") && !crudo.contains(uidA), "ni el token ni el UID deben verse en el archivo")
+                a.guardar(uidB, "token-de-renovacion-B-654321")
+                exigir(a.leer()?.uid == uidB, "solo la última cuenta")
+                val bd = getDatabasePath("x").parentFile!!.canonicalPath
+                exigir(!carpeta.canonicalPath.startsWith(bd) && !File(filesDir, "sesion").canonicalPath.startsWith(bd), "la sesión no vive en la carpeta de las bases de datos")
+                exigir(Respaldo.TABLAS.none { it.contains("sesion") || it.contains("token") }, "ninguna tabla del respaldo guarda sesión")
+                k.olvidarClave()
+                exigir(a.leer() == null, "con la clave perdida no se lee")
+                exigir(!File(carpeta, "sesion.dat").exists(), "y el archivo ilegible se borra")
             } finally {
                 k.olvidarClave()
                 carpeta.deleteRecursively()

@@ -139,6 +139,9 @@ open class VarianteComercialBase(
 
     override val capacidades: List<String> = listOf("exportacion", "derechos")
 
+    /** S7: la sesión sobrevive al cierre del proceso con el token de renovación cifrado por el Keystore (la de `prueba` es solo memoria). */
+    override fun estrategiaDeSesion(contexto: Context): EstrategiaDeSesion = SesionPersistente(contexto)
+
     override fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
         crearComplementos(contexto, cuenta, almacen, reloj, verificar)
 }

@@ -56,6 +56,7 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
         super.onCreate(null) // nunca se restaura nada guardado
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         SesionPrueba.iniciar(applicationContext)
+        SesionPrueba.intentarRestaurar() // si el sistema recrea esta pantalla tras matar el proceso, la sesión guardada (solo comercial) se reabre
         val controlador = SesionPrueba.controlador
         if (controlador.estado != EstadoSesion.ACTIVA) {
             // Sin una sesión activa no hay nada que mostrar: no se crea ningún WebView.

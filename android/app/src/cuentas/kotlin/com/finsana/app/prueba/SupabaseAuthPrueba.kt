@@ -151,11 +151,26 @@ enum class DetalleConexion(val texto: String) {
  * Sesión SOLO en memoria. El token no se escribe en preferencias, archivos, estado guardado ni registros. [olvidar] suelta la referencia;
  * eso NO garantiza el borrado físico de la memoria (la cadena puede seguir en el montón hasta que se recolecte).
  */
-class SesionEnMemoria internal constructor(token: String) {
+class SesionEnMemoria internal constructor(token: String?, refresco: String? = null) {
+    @Volatile
     private var token: String? = token
+
+    @Volatile
+    private var refresco: String? = refresco
     internal fun token(): String? = token
+
+    /** El token de renovación (solo la variante comercial lo guarda, cifrado; `prueba` lo conserva únicamente en memoria). */
+    internal fun refresco(): String? = refresco
+
+    /** Tras una renovación con rotación: los dos tokens cambian. */
+    internal fun actualizar(nuevoToken: String, nuevoRefresco: String) {
+        token = nuevoToken
+        refresco = nuevoRefresco
+    }
+
     fun olvidar() {
         token = null
+        refresco = null
     }
 
     override fun toString() = "SesionEnMemoria"
@@ -186,6 +201,19 @@ sealed interface ResultadoAcceso {
     object LimiteDeIntentos : ResultadoAcceso
     class ErrorServicio(val estado: Int) : ResultadoAcceso
     class Inesperado(val estado: Int) : ResultadoAcceso
+}
+
+/** Resultado de renovar la sesión con el token de renovación. */
+sealed interface ResultadoRenovacion {
+    class Renovada(val acceso: String, val refresco: String, val uid: String?) : ResultadoRenovacion {
+        override fun toString() = "Renovada"
+    }
+
+    /** El servidor rechazó el token (revocado, ya usado o desconocido). */
+    object Rechazada : ResultadoRenovacion
+
+    class SinConexion(val detalle: DetalleConexion) : ResultadoRenovacion
+    class Temporal(val estado: Int?) : ResultadoRenovacion
 }
 
 sealed interface ResultadoCierre {
@@ -234,6 +262,45 @@ class SupabaseAuthPrueba(private val config: ConfigSupabase, private val http: T
             "${config.url}/auth/v1/token?grant_type=id_token",
             Json.escribir(mapOf("provider" to "google", "id_token" to idToken, "nonce" to nonceOriginal)),
         )
+    }
+
+    /**
+     * Renueva la sesión con el token de renovación (`grant_type=refresh_token`). Supabase ROTA el token: la respuesta trae uno nuevo y el anterior deja de
+     * valer. Solo un rechazo explícito (400/401/403/422) es [ResultadoRenovacion.Rechazada]; la red caída o un 429/5xx no invalidan la sesión.
+     */
+    fun renovar(refresco: String): ResultadoRenovacion {
+        config.problema()?.let { return ResultadoRenovacion.Temporal(null) }
+        val solicitud = SolicitudHttp(
+            "POST", "${config.url}/auth/v1/token?grant_type=refresh_token",
+            mapOf("apikey" to config.clave, "Content-Type" to "application/json", "Accept" to "application/json"),
+            Json.escribir(mapOf("refresh_token" to refresco)),
+        )
+        val r = try {
+            http.enviar(solicitud)
+        } catch (e: IOException) {
+            return ResultadoRenovacion.SinConexion(detalle(e))
+        }
+        return when (r.estado) {
+            200 -> {
+                val m = try { Json.leer(r.cuerpo) as? Map<*, *> } catch (e: Exception) { null }
+                val acceso = (m?.get("access_token") as? String)?.takeIf { it.isNotEmpty() }
+                val nuevo = (m?.get("refresh_token") as? String)?.takeIf { it.isNotEmpty() }
+                if (acceso == null || nuevo == null) ResultadoRenovacion.Temporal(r.estado)
+                else ResultadoRenovacion.Renovada(acceso, nuevo, ((m["user"] as? Map<*, *>)?.get("id") as? String)?.takeIf { UID.matches(it) })
+            }
+            400, 401, 403, 422 -> ResultadoRenovacion.Rechazada
+            else -> ResultadoRenovacion.Temporal(r.estado)
+        }
+    }
+
+    /**
+     * Cierre remoto de MEJOR ESFUERZO de una sesión: con el token de acceso si lo hay; si solo hay token de renovación (sesión restaurada sin red), primero
+     * lo renueva para obtener uno. Nunca lanza. El borrado local lo hace quien llama, antes y sin esperar a la red.
+     */
+    fun cerrarSesionRemota(acceso: String?, refresco: String?): ResultadoCierre {
+        var a = acceso?.takeIf { it.isNotEmpty() }
+        if (a == null && refresco != null) a = (renovar(refresco) as? ResultadoRenovacion.Renovada)?.acceso
+        return if (a == null) ResultadoCierre.NoConfirmado(null, null) else cerrarSesion(a)
     }
 
     private fun pedirSesion(url: String, cuerpo: String): ResultadoAcceso {
@@ -292,7 +359,8 @@ class SupabaseAuthPrueba(private val config: ConfigSupabase, private val http: T
         val correo = usuario?.get("email") as? String
         val uid = (usuario?.get("id") as? String)?.takeIf { UID.matches(it) }
         // La sesión ya está obtenida: si la consulta de identidades falla, se conserva y se muestra la lista de respaldo SIN confirmar.
-        return ResultadoAcceso.Exito(SesionEnMemoria(token), correo, uid, confirmarIdentidades(token, respaldo = proveedoresDeRespuesta(usuario)))
+        val refresco = (mapa["refresh_token"] as? String)?.takeIf { it.isNotEmpty() }
+        return ResultadoAcceso.Exito(SesionEnMemoria(token, refresco), correo, uid, confirmarIdentidades(token, respaldo = proveedoresDeRespuesta(usuario)))
     }
 
     /**

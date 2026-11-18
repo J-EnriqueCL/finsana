@@ -34,6 +34,7 @@ try {
 
   await g.paso('crea una deuda ficticia en «Mis cuentas»', async () => {
     await p.e2e('click', 'Mis cuentas')
+    await p.esperarTexto('Aquí registras tus saldos') // sin esperar, «Deudas» a veces aún no existe
     await p.e2e('click', 'Deudas')
     await p.e2e('click', 'Nueva deuda')
     await p.esperarTexto('Nueva deuda')
