@@ -11,7 +11,7 @@ import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } f
 import { AVISO_RESULTADO_NEGATIVO, EXPLICACION_RESULTADO, claseCifra, esHastaAhora, esNegativo } from '../util/inicio'
 import { atajoDeEnfoque } from '../util/modulos'
 import { accesoAnalisis } from '../util/perfil'
-import type { Perfil } from '../api/tipos'
+import type { CategoriaTotal, Perfil, VistaPreferida } from '../api/tipos'
 
 const GraficaCategorias = lazy(() => import('../components/GraficaCategorias'))
 
@@ -239,6 +239,42 @@ function DetalleDelMes({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; per
   )
 }
 
+/**
+ * La tabla por categoría. Sin vista (sin capacidad o sin perfil) es la tabla de siempre. Con vista (B4b): tras «Ver tabla» en «Sencilla» y abierta en
+ * «Detallada». Son cifras reales: no se quita ninguna.
+ */
+export function TablaPorCategoria({ categorias, vista }: { categorias: CategoriaTotal[]; vista: VistaPreferida | null }) {
+  const tabla = (
+    <table className="tabla">
+      <thead>
+        <tr>
+          <th>Categoría</th>
+          <th>Tipo</th>
+          <th className="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {categorias.map((c) => (
+          <tr key={c.categoria}>
+            <td>
+              {etiqueta(c.categoria)} {c.esencial && <small>(esencial)</small>}
+            </td>
+            <td>{etiqueta(c.tipo)}</td>
+            <td className="num">{mostrarImporte(c.total)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+  if (vista === null) return tabla
+  return (
+    <details className="tabla-plegable" open={vista === 'DETALLADA'} data-tabla="categorias">
+      <summary>Ver tabla</summary>
+      {tabla}
+    </details>
+  )
+}
+
 function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null }) {
   const periodo = useCarga(() => svc.periodo(mes), [mes])
   const ultimo = useCarga(() => svc.analisisDelPeriodo(mes, 0, 1), [mes])
@@ -263,26 +299,7 @@ function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; 
               <Suspense fallback={<Cargando />}>
                 <GraficaCategorias categorias={r.porCategoria} />
               </Suspense>
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>Categoría</th>
-                    <th>Tipo</th>
-                    <th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.porCategoria.map((c) => (
-                    <tr key={c.categoria}>
-                      <td>
-                        {etiqueta(c.categoria)} {c.esencial && <small>(esencial)</small>}
-                      </td>
-                      <td>{etiqueta(c.tipo)}</td>
-                      <td className="num">{mostrarImporte(c.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <TablaPorCategoria categorias={r.porCategoria} vista={perfil?.vista ?? null} />
             </>
           )}
         </>

@@ -1161,3 +1161,20 @@ fieldset.campo legend {
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--borde);
 }
+
+/* B4b: vista Sencilla/Detallada y estilo de orientación (solo con la capacidad) */
+.seccion-analisis {
+  margin: 1rem 0;
+}
+.seccion-analisis > summary {
+  cursor: pointer;
+  font-size: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+.tabla-plegable > summary {
+  cursor: pointer;
+  margin: 0.5rem 0;
+}
+[data-recomendaciones] > [data-zona] {
+  margin-bottom: 0.75rem;
+}

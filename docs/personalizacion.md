@@ -348,7 +348,7 @@ ni contenido cambia (D4). Todo está bajo la capacidad (§8).
 |---|---|---|---|
 | Destacar una acción | Abiertas | Sí | Plegado |
 | Varias opciones | Lista actual, sin cambios | No | Lista actual |
-| Destacar solo lo importante | Abiertas | No | Plegado |
+| Destacar solo lo importante | Abiertas | No | Plegado solo cuando hay alertas. Sin alertas, las acciones e informativas se muestran abiertas |
 
 Cada tarjeta conserva su número de prioridad original en cualquier agrupación.
 
@@ -358,7 +358,7 @@ Cada tarjeta conserva su número de prioridad original en cualquier agrupación.
 | Alertas, sin acciones | Alertas, y «Resto» solo si hay informativas. Sin acción destacada ni encabezados vacíos |
 | Sin alertas, con acciones | Sin zona de alertas ni aviso de alertas. Acción destacada y resto |
 | Sin alertas ni acciones, solo informativas | Se muestran abiertas, porque serían todo el contenido |
-| Sin ninguna recomendación | «Este análisis no generó recomendaciones», con la nota de que su ausencia no garantiza seguridad financiera |
+| Sin ninguna recomendación | «Este análisis no generó recomendaciones», con la nota de que su ausencia no garantiza seguridad financiera. El aviso aparece en **los tres estilos**, incluido «Varias opciones». Sin capacidad o sin perfil, la lista vacía sigue como hoy |
 
 **El caso «sin ninguna recomendación» no se alcanzó con el motor real.** En una comprobación con el `finsana.fcl` actual y el
 generador real, sin modificar ninguno de los dos (28 044 puntos de la región sin alertas ni acciones posibles y 7 098 puntos del
