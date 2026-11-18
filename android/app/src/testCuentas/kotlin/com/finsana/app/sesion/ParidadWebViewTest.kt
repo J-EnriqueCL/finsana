@@ -29,7 +29,7 @@ class ParidadWebViewTest {
     }
 
     private val principal = leer("src/main/kotlin/com/finsana/app/MainActivity.kt")
-    private val datos = leer("src/prueba/kotlin/com/finsana/app/sesion/FinanzasPruebaActivity.kt")
+    private val datos = leer("src/cuentas/kotlin/com/finsana/app/sesion/FinanzasPruebaActivity.kt")
 
     @Test
     fun `los ajustes del WebView son identicos a los de la app personal`() {

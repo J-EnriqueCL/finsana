@@ -2,6 +2,8 @@ package com.finsana.app
 
 import com.finsana.app.api.ControlAcceso
 import com.finsana.app.cuentas.ControlDenegarTodo
+import com.finsana.app.sesion.VarianteDeCuentas
+import com.finsana.app.sesion.VariantePrueba
 
 /**
  * Control de acceso de la variante PRUEBA: configuración PROPIA y separada de la de la app personal (que usa `ControlAbierto`).
@@ -12,4 +14,7 @@ import com.finsana.app.cuentas.ControlDenegarTodo
  */
 object ConfiguracionAcceso {
     fun control(): ControlAcceso = ControlDenegarTodo
+
+    /** Lo que distingue a esta variante en el código común de acceso y sesión (lista de rutas, transporte y textos). */
+    fun variante(): VarianteDeCuentas = VariantePrueba
 }

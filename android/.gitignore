@@ -20,3 +20,6 @@
 
 # Datos de la clave de firma propia (rutas y contraseñas): nunca en Git. Ver FIRMA.md.
 /firma.properties
+
+# Datos de la clave de firma de la variante comercial (clave propia, distinta de la personal): nunca en Git.
+/firma-comercial.properties

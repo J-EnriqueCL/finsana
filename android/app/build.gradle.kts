@@ -53,6 +53,25 @@ android {
         logger.warn("AVISO: la versión release se firma con la clave de DEPURACIÓN (provisional). Ver android/FIRMA.md para usar una clave propia.")
     }
 
+    // Firma de la variante COMERCIAL: clave PROPIA, distinta de la de la app personal. Sus datos viven en android/firma-comercial.properties
+    // (FUERA de Git; nunca en local.properties ni en el repositorio). Sin ese archivo la comercial se firma con la clave de depuración local
+    // y avisa: SOLO para desarrollo. Antes de publicar debe existir la clave propia (S8).
+    val firmaComercial = Properties().apply {
+        val f = rootProject.file("firma-comercial.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val usaClaveComercial = firmaComercial.getProperty("storeFile") != null
+    if (usaClaveComercial) {
+        signingConfigs {
+            create("comercial") {
+                storeFile = file(firmaComercial.getProperty("storeFile"))
+                storePassword = firmaComercial.getProperty("storePassword")
+                keyAlias = firmaComercial.getProperty("keyAlias")
+                keyPassword = firmaComercial.getProperty("keyPassword")
+            }
+        }
+    }
+
     // BuildConfig: solo la variante `prueba` define campos (URL y clave PÚBLICA de Supabase). En debug y release la clase se genera
     // vacía de esos campos y ningún código de esas variantes los usa.
     buildFeatures {
@@ -77,9 +96,32 @@ android {
         val carga = Base64.getUrlDecoder().decode(clave.split('.')[1])
         String(carga, Charsets.UTF_8).contains("\"service_role\"")
     }.getOrDefault(false)
-    if (gradle.startParameter.taskNames.any { it.contains("prueba", ignoreCase = true) }) {
+    if (gradle.startParameter.taskNames.any { it.contains("prueba", ignoreCase = true) || it.contains("comercial", ignoreCase = true) }) {
         check(!supabaseClave.startsWith("sb_secret_") && !claveEsServiceRole(supabaseClave)) {
             "supabase.publishableKey en local.properties parece una clave SECRETA (secret o service_role). Usa solo la clave publishable (o anon). No se muestra su valor."
+        }
+    }
+
+    // ------------------------------------------------------------ variante COMERCIAL (alcance B, docs/suscripcion.md)
+    // Proyecto Supabase de PRODUCCIÓN propio: claves `supabase.comercial.*` (local.properties, FUERA de Git, o -P). Solo la comercial de release las
+    // usa; `comercialDepuracion` apunta al proyecto técnico de arriba (`supabase.*`) y no se publica nunca. Igual que arriba: aquí NO va ninguna
+    // clave secret ni service_role, y ningún valor se escribe en los registros.
+    val comercialUrl = (findProperty("supabase.comercial.url") as String? ?: localProps.getProperty("supabase.comercial.url", "")).trim()
+    val comercialClave = (findProperty("supabase.comercial.publishableKey") as String? ?: localProps.getProperty("supabase.comercial.publishableKey", "")).trim()
+    val comercialGoogleWebClientId = (findProperty("supabase.comercial.googleWebClientId") as String? ?: localProps.getProperty("supabase.comercial.googleWebClientId", "")).trim()
+    val pideComercialDeRelease = gradle.startParameter.taskNames.any {
+        it.contains("comercial", ignoreCase = true) && !it.contains("depuracion", ignoreCase = true) && !it.contains("test", ignoreCase = true)
+    }
+    if (pideComercialDeRelease) {
+        check(!comercialClave.startsWith("sb_secret_") && !claveEsServiceRole(comercialClave)) {
+            "supabase.comercial.publishableKey parece una clave SECRETA (secret o service_role). Usa solo la clave publishable (o anon). No se muestra su valor."
+        }
+        // S1: la falta de configuración de producción es un AVISO. Antes de publicar (S8) pasará a ser un error.
+        if (comercialUrl.isEmpty() || comercialClave.isEmpty()) {
+            logger.warn("AVISO: falta la configuración de PRODUCCIÓN de la variante comercial (supabase.comercial.url / supabase.comercial.publishableKey). Compila igual y pedirá configurarla; antes de publicar esto será un ERROR.")
+        }
+        if (!usaClaveComercial) {
+            logger.warn("AVISO: la variante comercial se firma con la clave de DEPURACIÓN (provisional). Para firmarla con su clave propia crea android/firma-comercial.properties (fuera de Git).")
         }
     }
     fun literal(valor: String) = "\"" + valor.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -99,6 +141,49 @@ android {
             buildConfigField("String", "SUPABASE_URL", literal(supabaseUrl))
             buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(supabaseClave))
             buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(googleWebClientId))
+        }
+        // COMERCIAL (alcance B): release sin depuración, identificador propio y clave de firma propia. NO hereda la firma de `release` (la de la app
+        // personal): se fija explícitamente. Se instala junto a la app personal y a `prueba`. Identificador PROVISIONAL (D29).
+        create("comercial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".comercial"
+            versionNameSuffix = "-comercial"
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName(if (usaClaveComercial) "comercial" else "debug")
+            matchingFallbacks += "release"
+            buildConfigField("String", "SUPABASE_URL", literal(comercialUrl))
+            buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(comercialClave))
+            buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(comercialGoogleWebClientId))
+        }
+        // Gemelo depurable de la comercial, SOLO para pruebas: proyecto técnico, firma de depuración, NUNCA se publica. Aquí irán los clientes
+        // falsos y las autopruebas del alcance B.
+        create("comercialDepuracion") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".comercial.depuracion"
+            versionNameSuffix = "-comercial-depuracion"
+            matchingFallbacks += "debug"
+            buildConfigField("String", "SUPABASE_URL", literal(supabaseUrl))
+            buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(supabaseClave))
+            buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(googleWebClientId))
+        }
+    }
+
+    // Conjunto de fuentes COMÚN de las variantes con cuentas (`prueba`, `comercial`, `comercialDepuracion`): src/cuentas (producción) y
+    // src/testCuentas (pruebas JVM). La app personal (debug, release) NO lo incluye nunca.
+    sourceSets.configureEach {
+        when (name) {
+            "prueba", "comercial", "comercialDepuracion" -> kotlin.directories.add("src/cuentas/kotlin")
+            "testPrueba", "testComercial", "testComercialDepuracion" -> kotlin.directories.add("src/testCuentas/kotlin")
+        }
+        // El gemelo de depuración comparte las fuentes propias y el manifiesto de la comercial (no tiene carpeta `src/comercialDepuracion`
+        // todavía): son la misma variante, una depurable y con el proyecto técnico. Sus clientes falsos y autopruebas irán aparte (S8).
+        when (name) {
+            "comercialDepuracion" -> {
+                kotlin.directories.add("src/comercial/kotlin")
+                manifest.srcFile("src/comercial/AndroidManifest.xml")
+            }
+            "testComercialDepuracion" -> kotlin.directories.add("src/testComercial/kotlin")
         }
     }
 
@@ -133,6 +218,12 @@ dependencies {
     "pruebaImplementation"("androidx.credentials:credentials:1.6.0")
     "pruebaImplementation"("androidx.credentials:credentials-play-services-auth:1.6.0")
     "pruebaImplementation"("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    // Las mismas, para las variantes comerciales (comparten el código de acceso de `src/cuentas`).
+    for (comercial in listOf("comercialImplementation", "comercialDepuracionImplementation")) {
+        comercial("androidx.credentials:credentials:1.6.0")
+        comercial("androidx.credentials:credentials-play-services-auth:1.6.0")
+        comercial("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    }
 }
 
 // ---------------------------------------------------------------- FCL del motor difuso (una sola fuente)
@@ -162,6 +253,12 @@ androidComponents {
     // AGP solo crea pruebas unitarias para debug: se habilitan también para la variante `prueba` (src/testPrueba).
     beforeVariants(selector().withBuildType("prueba")) { variante ->
         variante.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    // Lo mismo para las dos variantes comerciales (src/testComercial y src/testComercialDepuracion, más src/testCuentas).
+    for (tipo in listOf("comercial", "comercialDepuracion")) {
+        beforeVariants(selector().withBuildType(tipo)) { variante ->
+            variante.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+        }
     }
     onVariants { variante -> variante.sources.assets?.addGeneratedSourceDirectory(copiarFcl, CopiarFcl::destino) }
 }

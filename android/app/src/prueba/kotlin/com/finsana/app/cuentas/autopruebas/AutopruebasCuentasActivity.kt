@@ -7,6 +7,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.finsana.app.Composicion
 import com.finsana.app.sesion.SesionPrueba
+import com.finsana.app.sesion.VariantePrueba
 import com.finsana.app.transporte.EjecutorDatos
 import java.io.File
 import java.util.concurrent.Callable
@@ -30,7 +31,7 @@ class AutopruebasCuentasActivity : Activity() {
         when (intent?.getStringExtra("modo")) {
             "transporte-falso" -> {
                 SesionPrueba.iniciar(applicationContext)
-                SesionPrueba.transporteDePrueba = TransporteFalso
+                VariantePrueba.transporteDePrueba = TransporteFalso
                 TransporteFalso.registro.clear()
                 Log.i(ETIQUETA, "Transporte de Supabase simulado instalado")
                 finish()

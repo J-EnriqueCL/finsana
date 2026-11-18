@@ -1,33 +1,11 @@
 package com.finsana.app.cuentas
 
 import com.finsana.app.api.ControlAcceso
-import com.finsana.app.api.Solicitud
 
 /*
- * ETAPA 3: controles de acceso RESTRICTIVOS de la variante `prueba`. Sustituyen al control transitorio permisivo de la etapa 1.
- * Son la única autoridad nativa sobre las rutas; lo que la interfaz muestre u oculte es comodidad, no autorización.
+ * ETAPA 3: lista de rutas RESTRICTIVA de la variante `prueba` (los controles genéricos están en `ControlPorLista.kt`). Sustituye al control
+ * transitorio permisivo de la etapa 1. Es la única autoridad nativa sobre las rutas; lo que la interfaz muestre u oculte es comodidad, no autorización.
  */
-
-/** Deniega TODO. Es el control del singleton `Composicion.servicios` (el de `finsana.db`) en esta variante: esa base no se sirve nunca. */
-object ControlDenegarTodo : ControlAcceso {
-    override fun permite(solicitud: Solicitud): Boolean = false
-}
-
-/**
- * Permite una solicitud solo si su método y su ruta coinciden EXACTAMENTE con una plantilla de la lista (los segmentos `{nombre}` admiten
- * cualquier texto sin `/`, igual que el router). Sin prefijos ni comodines: lo que no está en la lista se deniega. Cualquier excepción la trata
- * `ApiLocal` como denegación.
- */
-class ControlPorLista(permitidas: List<Pair<String, String>>) : ControlAcceso {
-    private val patrones: List<Pair<String, Regex>> = permitidas.map { (metodo, plantilla) -> metodo to patronDe(plantilla) }
-
-    override fun permite(solicitud: Solicitud): Boolean = patrones.any { (metodo, patron) -> metodo == solicitud.metodo && patron.matches(solicitud.ruta) }
-
-    companion object {
-        /** El mismo patrón que construye `Ruta` (llaves siempre escapadas por ICU). */
-        fun patronDe(plantilla: String): Regex = Regex("^" + plantilla.replace(Regex("\\{\\w+\\}"), "([^/]+)") + "$")
-    }
-}
 
 /**
  * Lista explícita de las rutas que una cuenta abierta puede usar. Quedan DENEGADAS a propósito: todo lo que cuelga de `/respaldo` (el respaldo está

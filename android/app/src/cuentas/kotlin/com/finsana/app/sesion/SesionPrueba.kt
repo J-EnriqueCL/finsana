@@ -5,11 +5,11 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import com.finsana.app.Composicion
+import com.finsana.app.ConfiguracionAcceso
 import com.finsana.app.api.ApiLocal
 import com.finsana.app.cuentas.AperturaDeCuentaFallida
 import com.finsana.app.cuentas.AperturaRechazada
 import com.finsana.app.cuentas.ControlDenegarTodo
-import com.finsana.app.cuentas.ControlRestrictivoPrueba
 import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.cuentas.EstadoDeApertura
 import com.finsana.app.cuentas.FabricaServiciosDeCuenta
@@ -20,7 +20,6 @@ import com.finsana.app.prueba.Programador
 import com.finsana.app.prueba.SesionEnMemoria
 import com.finsana.app.prueba.TareaProgramada
 import com.finsana.app.prueba.TransporteHttp
-import com.finsana.app.prueba.TransporteUrlConnection
 import com.finsana.app.transporte.EjecutorDatos
 import com.finsana.app.transporte.ProcesadorPuente
 import java.lang.ref.WeakReference
@@ -37,11 +36,8 @@ object SesionPrueba {
 
     private lateinit var contexto: Context
 
-    /** Gancho de las AUTOPRUEBAS (actividad protegida por DUMP): un transporte HTTP simulado para no usar la red real. `null` en el uso normal. */
-    @Volatile
-    var transporteDePrueba: TransporteHttp? = null
-
-    fun transporte(): TransporteHttp = transporteDePrueba ?: TransporteUrlConnection()
+    /** El transporte lo decide la variante (`prueba` admite el gancho de las autopruebas; la comercial siempre usa el real). */
+    fun transporte(): TransporteHttp = ConfiguracionAcceso.variante().transporte()
 
     fun iniciar(contextoAplicacion: Context) {
         contexto = contextoAplicacion.applicationContext
@@ -55,7 +51,7 @@ object SesionPrueba {
 
     private val gestor: GestorCuentas<ServiciosDeCuenta> by lazy {
         GestorCuentas(
-            FabricaServiciosDeCuenta(contexto, Composicion.reloj, FabricaServiciosDeCuenta.bytesFcl(contexto), ControlRestrictivoPrueba.control, EjecutorDatos::exigirHilo),
+            FabricaServiciosDeCuenta(contexto, Composicion.reloj, FabricaServiciosDeCuenta.bytesFcl(contexto), ConfiguracionAcceso.variante().control, EjecutorDatos::exigirHilo),
             EjecutorDatos::exigirHilo,
         ).also { gestorCreado = it }
     }

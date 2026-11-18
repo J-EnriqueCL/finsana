@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      SOLO en la variante `comercial` (y su gemelo de pruebas `comercialDepuracion`). Internet existe aquí para el acceso con Supabase; la app personal
+      (release) y debug siguen sin ningún permiso. Es el ÚNICO permiso: Billing y el servicio de derechos llegan en bloques posteriores (S6, S8).
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:label="FinSana" tools:replace="android:label">
+        <!--
+          La ENTRADA ÚNICA es el acceso con cuenta. `MainActivity` (la pantalla de la app personal sobre la `finsana.db` heredada) se queda sin icono y
+          sin poder lanzarse desde fuera: se le quitan los filtros de intención y se deja NO exportada. Su código no se toca.
+        -->
+        <activity
+            android:name="com.finsana.app.MainActivity"
+            android:exported="false"
+            tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <activity
+            android:name="com.finsana.app.prueba.AccesoPruebaActivity"
+            android:exported="true"
+            android:label="FinSana"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pantalla de datos de la cuenta autenticada: solo la abre la propia app. -->
+        <activity
+            android:name="com.finsana.app.sesion.FinanzasPruebaActivity"
+            android:exported="false"
+            android:label="FinSana"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <!-- Sin actividad de autopruebas: esa actividad (y el transporte simulado) solo existen en `prueba`. -->
+    </application>
+</manifest>

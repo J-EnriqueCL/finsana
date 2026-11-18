@@ -22,6 +22,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.finsana.app.ConfiguracionAcceso
 import com.finsana.app.MainActivity
 import com.finsana.app.transporte.ClienteWeb
 import com.finsana.app.transporte.DialogosWeb
@@ -67,13 +68,15 @@ class FinanzasPruebaActivity : Activity() {
         }
         val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         textos.addView(TextView(this).apply { text = SesionPrueba.correoActual ?: "Sesión activa"; textSize = 14f; maxLines = 1 })
-        textos.addView(
-            TextView(this).apply {
-                // Identificador técnico de verificación: los primeros 8 caracteres de la huella de la base. NO es el UID ni un dato financiero.
-                text = "ID técnico de la base: ${cuenta.huella.take(8)} (verificación; no es tu UID)"
-                textSize = 11f
-            },
-        )
+        // Barra técnica: solo si la variante la muestra (`prueba` sí; la comercial no). Es la huella de la base, NO el UID ni un dato financiero.
+        ConfiguracionAcceso.variante().textos.barraTecnica?.let { barraTecnica ->
+            textos.addView(
+                TextView(this).apply {
+                    text = barraTecnica(cuenta.huella.take(8))
+                    textSize = 11f
+                },
+            )
+        }
         botonSalir = Button(this).apply {
             text = "Cerrar sesión"
             setOnClickListener { SesionPrueba.controlador.cerrarSesion() }

@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.finsana.app.BuildConfig
+import com.finsana.app.ConfiguracionAcceso
 import com.finsana.app.sesion.EstadoSesion
 import com.finsana.app.sesion.FinanzasPruebaActivity
 import com.finsana.app.sesion.SesionPrueba
@@ -238,7 +239,7 @@ class AccesoPruebaActivity : Activity() {
             actualizarBotones()
             return
         }
-        texto.text = MensajesPrueba.acceso(resultado, viaGoogle)
+        texto.text = ConfiguracionAcceso.variante().textos.mensajeDeAcceso(resultado, viaGoogle)
         actualizarBotones()
     }
 
@@ -293,13 +294,9 @@ class AccesoPruebaActivity : Activity() {
             if (negrita) setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, dp(6), 0, dp(6))
         }
-        columna.addView(etiqueta("Acceso (prueba técnica)", 22f, true))
-        columna.addView(
-            etiqueta(
-                "Inicia sesión para abrir tus datos de esta cuenta en este dispositivo. Es la variante de prueba: la sesión solo vive en memoria, " +
-                    "no se conecta con tu app normal y cada cuenta usa su propia base en este teléfono.",
-            ),
-        )
+        val textos = ConfiguracionAcceso.variante().textos
+        columna.addView(etiqueta(textos.tituloAcceso, 22f, true))
+        columna.addView(etiqueta(textos.descripcionAcceso))
 
         campoCorreo = EditText(this).apply {
             hint = "Correo"
