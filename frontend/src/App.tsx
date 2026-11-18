@@ -14,7 +14,8 @@ import { Periodos } from './pages/Periodos'
 import { Respaldo } from './pages/Respaldo'
 import { Resumen } from './pages/Resumen'
 import { esNativo } from './api/transporte'
-import { leerCapacidades } from './api/capacidades'
+import { leerCapacidades, tieneCapacidad } from './api/capacidades'
+import { MiAcceso } from './pages/MiAcceso'
 import { Cuestionario } from './pages/Cuestionario'
 import { FuncionesDesactivadas } from './pages/FuncionesDesactivadas'
 import { PrimerUso } from './pages/PrimerUso'
@@ -36,6 +37,8 @@ function Rutas() {
         <Route path="mi-perfil" element={<MiPerfil />} />
         <Route path="personalizar" element={conPersonalizacion ? <Cuestionario /> : <Navigate to="/" replace />} />
         <Route path="funciones-desactivadas" element={conPersonalizacion ? <FuncionesDesactivadas /> : <Navigate to="/" replace />} />
+        {/* Mi acceso: solo con la capacidad `derechos` (variante comercial); sin ella la ruta lleva a Inicio. */}
+        <Route path="mi-acceso" element={tieneCapacidad('derechos') ? <MiAcceso /> : <Navigate to="/" replace />} />
         <Route path="analizar" element={<Analizar />} />
         <Route path="patrimonio" element={<Patrimonio />} />
         <Route path="periodos" element={<Periodos />} />

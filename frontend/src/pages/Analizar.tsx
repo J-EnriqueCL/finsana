@@ -5,6 +5,7 @@ import { ApiError } from '../api/http'
 import type { Analisis, Movimiento, RequisitosAnalisis } from '../api/tipos'
 import { MotivosPendientes } from '../components/MotivosPendientes'
 import { Aviso, Cargando, CajaError, Campo, SelectorMes, aApiError } from '../components/ui'
+import { AvisoDeDerecho } from '../components/AvisoDeDerecho'
 import { useCatalogo, useMesSeleccionado } from '../hooks'
 import {
   borradorInicial, cambiosFrente, conValores, estadoEstimado, hayQueGuardar, solicitudDe, sugerenciaDeSeleccion, totalBienes, usaPromedio,
@@ -111,6 +112,7 @@ function Asistente({ mes, mesActual, fechaNegocio, cambiarMes }: { mes: string; 
   return (
     <section className="asistente">
       {encabezado}
+      <AvisoDeDerecho />
       <nav className="pasos" aria-label="Pasos para analizar">
         {PASOS.map((nombre, i) => (
           <button

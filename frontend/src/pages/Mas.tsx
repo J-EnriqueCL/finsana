@@ -3,7 +3,7 @@ import { IconoAnalisis, IconoCierre, IconoRespaldo, IconoSiguiente } from '../co
 import { esNativo } from '../api/transporte'
 import * as svc from '../api/servicios'
 import { useCarga } from '../components/ui'
-import { leerCapacidades } from '../api/capacidades'
+import { leerCapacidades, tieneCapacidad } from '../api/capacidades'
 import type { Perfil } from '../api/tipos'
 import { accesoAnalisis } from '../util/perfil'
 import { RUTA_FUNCIONES, funcionesDesactivadas } from '../util/modulos'
@@ -14,14 +14,14 @@ import { RecordatorioExportacion } from '../components/RecordatorioExportacion'
 export function Mas() {
   // Si no se puede leer el perfil, se asume que no hay: la app se comporta como siempre (el análisis sigue accesible).
   const consulta = useCarga(svc.perfil, [])
-  return <MasVista perfil={consulta.datos?.perfil ?? null} conCapacidad={leerCapacidades().personalizacion} recordatorio={<RecordatorioExportacion enMas />} />
+  return <MasVista perfil={consulta.datos?.perfil ?? null} conCapacidad={leerCapacidades().personalizacion} conDerechos={tieneCapacidad('derechos')} recordatorio={<RecordatorioExportacion enMas />} />
 }
 
 /**
  * El contenido de «Más». Sin la capacidad es el de siempre. Con ella (B4a): «Personalizar mi app», «Funciones desactivadas (n)» cuando hay alguna
  * apagada, y, con el análisis «No disponible», un acceso a los análisis ya guardados (que siguen siendo consultables).
  */
-export function MasVista({ perfil, conCapacidad, recordatorio = null }: { perfil: Perfil | null; conCapacidad: boolean; recordatorio?: ReactNode }) {
+export function MasVista({ perfil, conCapacidad, conDerechos = false, recordatorio = null }: { perfil: Perfil | null; conCapacidad: boolean; conDerechos?: boolean; recordatorio?: ReactNode }) {
   const acceso = accesoAnalisis(perfil)
   const apagadas = conCapacidad ? funcionesDesactivadas(perfil) : []
 
@@ -51,6 +51,14 @@ export function MasVista({ perfil, conCapacidad, recordatorio = null }: { perfil
             icono={<IconoAnalisis />}
             titulo={`Funciones desactivadas (${apagadas.length})`}
             texto="Lo que apagaste no se borra: tus datos siguen guardados. Aquí puedes reactivarlo."
+          />
+        )}
+        {conDerechos && (
+          <Opcion
+            a="/mi-acceso"
+            icono={<IconoAnalisis />}
+            titulo="Mi acceso"
+            texto="Tu acceso para crear análisis nuevos: estado, compra, renovación y restauración. Ver y exportar tus datos no depende de esto."
           />
         )}
         <Opcion
