@@ -2,6 +2,7 @@ package com.finsana.app
 
 import com.finsana.app.api.ApiLocal
 import com.finsana.app.api.ControlAcceso
+import com.finsana.app.api.PuertaDeAnalisis
 import com.finsana.app.api.Ruta
 import com.finsana.app.api.rutasBasicas
 import com.finsana.app.api.rutasAnalisis
@@ -58,6 +59,8 @@ class Servicios(
     control: ControlAcceso,
     /** Rutas que solo ciertas variantes registran (hoy, la de `prueba`). Por omisión no hay ninguna: la app personal no cambia. */
     rutasAdicionales: List<Ruta> = emptyList(),
+    /** Puerta de `POST /periodos/{mes}/analisis`. Por omisión siempre abierta: la app personal no cambia. */
+    puertaAnalisis: PuertaDeAnalisis = PuertaDeAnalisis.SIEMPRE_ABIERTA,
 ) {
     val transacciones = TransaccionesLocales(ConexionSqlite(almacen), verificarHilo)
 
@@ -96,7 +99,7 @@ class Servicios(
             rutasPatrimonio(deudaService, activoService, pasivoService) +
             rutasMovimientos(movimientoService) +
             rutasPeriodos(periodoService, resumenService, indicadorService, reloj) +
-            rutasAnalisis(analisisService) +
+            rutasAnalisis(analisisService, puertaAnalisis) +
             rutasRequisitos(requisitosService) +
             rutasPerfil(perfilService) +
             rutasRespaldo(respaldo) +

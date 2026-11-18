@@ -25,20 +25,19 @@ class ControlRestrictivoComercialTest {
             ejemplos.forEach { (k, v) -> ruta = ruta.replace(k, v) }
             assertTrue("$metodo $ruta", control.permite(s(metodo, ruta)))
         }
-        assertEquals("38 rutas permitidas (las 44 del router de una cuenta menos 6 denegadas a propósito)", 38, ControlRestrictivoComercial.RUTAS_PERMITIDAS.size)
-        assertEquals(6, ControlRestrictivoComercial.RUTAS_DENEGADAS_A_PROPOSITO.size)
+        assertEquals("50 rutas permitidas: las 38 de una cuenta, 5 de respaldo, 6 de exportación y GET /derecho", 50, ControlRestrictivoComercial.RUTAS_PERMITIDAS.size)
+        assertEquals("solo el cierre de sesión del servidor", 1, ControlRestrictivoComercial.RUTAS_DENEGADAS_A_PROPOSITO.size)
     }
 
     @Test
-    fun `el respaldo y el cierre de sesion del servidor se deniegan siempre`() {
+    fun `el cierre de sesion del servidor se deniega siempre y el respaldo y la exportacion si estan permitidos`() {
         for ((metodo, plantilla) in ControlRestrictivoComercial.RUTAS_DENEGADAS_A_PROPOSITO) assertFalse("$metodo $plantilla", control.permite(s(metodo, plantilla)))
-        assertFalse(control.permite(s("GET", "/respaldo/estado")))
-        assertFalse(control.permite(s("POST", "/respaldo/exportar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/seleccionar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/confirmar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/cancelar")))
         assertFalse(control.permite(s("POST", "/auth/logout")))
-        assertFalse("variantes y prefijos del respaldo tampoco", control.permite(s("GET", "/respaldo")) || control.permite(s("GET", "/respaldo/otra")))
+        for ((m, r) in listOf("GET" to "/respaldo/estado", "POST" to "/respaldo/exportar", "POST" to "/respaldo/restaurar/seleccionar", "POST" to "/respaldo/restaurar/confirmar",
+            "POST" to "/respaldo/restaurar/cancelar", "GET" to "/exportacion/estado", "POST" to "/exportacion/legible", "POST" to "/exportacion/descifrar", "POST" to "/exportacion/cancelar",
+            "POST" to "/exportacion/respaldo-registrado", "POST" to "/exportacion/recordatorio/posponer", "GET" to "/derecho")) assertTrue("$m $r", control.permite(s(m, r)))
+        assertFalse("variantes y prefijos tampoco", control.permite(s("GET", "/respaldo")) || control.permite(s("GET", "/respaldo/otra")) || control.permite(s("GET", "/exportacion")))
+        assertFalse("el derecho solo se consulta: no hay rutas para concederlo desde la interfaz", control.permite(s("POST", "/derecho")) || control.permite(s("PUT", "/derecho")) || control.permite(s("POST", "/derecho/comprar")))
     }
 
     @Test

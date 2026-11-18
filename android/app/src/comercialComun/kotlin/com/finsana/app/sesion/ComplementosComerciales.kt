@@ -1,0 +1,144 @@
+package com.finsana.app.sesion
+
+import android.content.Context
+import android.net.Uri
+import com.finsana.app.Servicios
+import com.finsana.app.api.PuertaDeAnalisis
+import com.finsana.app.api.Ruta
+import com.finsana.app.cuentas.ComplementosDeCuenta
+import com.finsana.app.cuentas.CuentaId
+import com.finsana.app.cuentas.PantallaDeArchivos
+import com.finsana.app.datos.Almacen
+import com.finsana.app.datos.ConexionSqlite
+import com.finsana.app.datos.TransaccionesLocales
+import com.finsana.app.derechos.AlmacenDeDerecho
+import com.finsana.app.derechos.FirmadorDeDerecho
+import com.finsana.app.derechos.FuenteDeTiempo
+import com.finsana.app.derechos.KeystoreHmac
+import com.finsana.app.derechos.PuertaDeDerecho
+import com.finsana.app.derechos.TiempoAndroid
+import com.finsana.app.derechos.rutasDerecho
+import com.finsana.app.exportacion.AlmacenDeExportacion
+import com.finsana.app.exportacion.SelectorExportacion
+import com.finsana.app.exportacion.ServicioExportacion
+import com.finsana.app.exportacion.rutasExportacion
+import com.finsana.app.respaldo.ArchivosAndroid
+import com.finsana.app.respaldo.EntradaSalidaArchivos
+import com.finsana.app.respaldo.SelectorArchivos
+import java.io.File
+import java.time.Clock
+
+/**
+ * Lo propio de la variante comercial para UNA cuenta abierta (alcance B):
+ *  - archivos REALES del sistema (selectores «guardar» y «abrir»): respaldo y exportación;
+ *  - exportación legible, cifrado opcional y recordatorios (S2);
+ *  - el almacén local del derecho (S4) y la puerta del análisis (S5), con `GET /derecho`.
+ * Todo vive en carpetas de la cuenta FUERA de la base financiera. El derecho nunca interviene en la exportación ni en el respaldo.
+ */
+open class ComplementosComerciales(
+    contexto: Context,
+    cuenta: CuentaId,
+    almacen: Almacen,
+    reloj: Clock,
+    verificar: () -> Unit,
+    firmador: FirmadorDeDerecho = KeystoreHmac(),
+    tiempo: FuenteDeTiempo = TiempoAndroid(contexto.contentResolver, reloj),
+) : ComplementosDeCuenta() {
+
+    private val carpeta = File(contexto.filesDir, "cuenta")
+
+    /** Almacén local del derecho de esta cuenta (S4). Visible para el servicio de derechos y para las autopruebas de depuración. */
+    val derecho = AlmacenDeDerecho(File(carpeta, "derecho"), cuenta, firmador, tiempo)
+
+    private val puertaDeDerecho = PuertaDeDerecho(derecho, reloj)
+
+    private var respaldoDeLaCuenta: com.finsana.app.respaldo.ServicioRespaldo? = null
+
+    private val exportacion = ServicioExportacion(
+        almacen, TransaccionesLocales(ConexionSqlite(almacen), verificar), reloj, ArchivosAndroid(contexto.contentResolver),
+        AlmacenDeExportacion(File(carpeta, "exportacion"), cuenta), { respaldoDeLaCuenta },
+    )
+
+    override val archivos: EntradaSalidaArchivos = ArchivosAndroid(contexto.contentResolver)
+    override val rutas: List<Ruta> = rutasExportacion(exportacion) + rutasDerecho(puertaDeDerecho)
+    override val puerta: PuertaDeAnalisis = puertaDeDerecho
+
+    @Volatile
+    private var pantalla: PantallaDeArchivos? = null
+
+    override fun alCrearServicios(servicios: Servicios) {
+        respaldoDeLaCuenta = servicios.respaldo
+    }
+
+    override fun enlazar(pantalla: PantallaDeArchivos) {
+        this.pantalla = pantalla
+        respaldoDeLaCuenta?.selector = object : SelectorArchivos {
+            override fun guardar(nombreSugerido: String) = pantalla.solicitarGuardar(CODIGO_RESPALDO_GUARDAR, nombreSugerido)
+            override fun abrir() = pantalla.solicitarAbrir(CODIGO_RESPALDO_ABRIR)
+        }
+        exportacion.selector = object : SelectorExportacion {
+            override fun guardar(nombreSugerido: String) = pantalla.solicitarGuardar(CODIGO_EXPORTACION_GUARDAR, nombreSugerido)
+            override fun abrir() = pantalla.solicitarAbrir(CODIGO_EXPORTACION_ABRIR)
+        }
+    }
+
+    override fun desenlazar(pantalla: PantallaDeArchivos) {
+        if (this.pantalla !== pantalla) return
+        this.pantalla = null
+        respaldoDeLaCuenta?.selector = null
+        exportacion.selector = null
+    }
+
+    override fun alResultado(codigo: Int, uri: Uri?): Boolean {
+        when (codigo) {
+            CODIGO_RESPALDO_GUARDAR -> respaldoDeLaCuenta?.alGuardar(uri)
+            CODIGO_RESPALDO_ABRIR -> respaldoDeLaCuenta?.alAbrir(uri)
+            CODIGO_EXPORTACION_GUARDAR -> exportacion.alGuardar(uri)
+            CODIGO_EXPORTACION_ABRIR -> exportacion.alAbrir(uri)
+            else -> return false
+        }
+        return true
+    }
+
+    override fun cerrar() {
+        pantalla = null
+        respaldoDeLaCuenta?.selector = null
+        exportacion.selector = null
+    }
+
+    companion object {
+        const val CODIGO_RESPALDO_GUARDAR = 4101
+        const val CODIGO_RESPALDO_ABRIR = 4102
+        const val CODIGO_EXPORTACION_GUARDAR = 4103
+        const val CODIGO_EXPORTACION_ABRIR = 4104
+    }
+}
+
+/**
+ * La variante comercial. [transporteHttp] decide el cliente de red: el real en `comercial`; el de depuración puede devolver uno simulado, pero ese
+ * gancho solo existe en `comercialDepuracion` (nunca en el APK que se publica).
+ */
+open class VarianteComercialBase(
+    private val transporteHttp: () -> com.finsana.app.prueba.TransporteHttp,
+    private val crearComplementos: (Context, CuentaId, Almacen, Clock, () -> Unit) -> ComplementosDeCuenta = { c, id, a, r, v -> ComplementosComerciales(c, id, a, r, v) },
+) : VarianteDeCuentas {
+    override val control: com.finsana.app.api.ControlAcceso get() = com.finsana.app.cuentas.ControlRestrictivoComercial.control
+
+    override fun transporte(): com.finsana.app.prueba.TransporteHttp = transporteHttp()
+
+    override val textos = TextosDeVariante(
+        tituloAcceso = "Acceso",
+        descripcionAcceso = "Inicia sesión para abrir tus datos de esta cuenta en este dispositivo.",
+        barraTecnica = null,
+        // Provisional: nunca muestra UID ni correo; los errores reutilizan el texto técnico actual hasta S9.
+        mensajeDeAcceso = { resultado, viaGoogle ->
+            if (resultado is com.finsana.app.prueba.ResultadoAcceso.Exito) "Sesión iniciada."
+            else com.finsana.app.prueba.MensajesPrueba.acceso(resultado, viaGoogle)
+        },
+    )
+
+    override val capacidades: List<String> = listOf("exportacion", "derechos")
+
+    override fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
+        crearComplementos(contexto, cuenta, almacen, reloj, verificar)
+}

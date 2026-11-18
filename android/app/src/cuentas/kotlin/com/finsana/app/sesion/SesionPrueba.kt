@@ -10,6 +10,7 @@ import com.finsana.app.api.ApiLocal
 import com.finsana.app.cuentas.AperturaDeCuentaFallida
 import com.finsana.app.cuentas.AperturaRechazada
 import com.finsana.app.cuentas.ControlDenegarTodo
+import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.cuentas.EstadoDeApertura
 import com.finsana.app.cuentas.FabricaServiciosDeCuenta
@@ -51,7 +52,9 @@ object SesionPrueba {
 
     private val gestor: GestorCuentas<ServiciosDeCuenta> by lazy {
         GestorCuentas(
-            FabricaServiciosDeCuenta(contexto, Composicion.reloj, FabricaServiciosDeCuenta.bytesFcl(contexto), ConfiguracionAcceso.variante().control, EjecutorDatos::exigirHilo),
+            FabricaServiciosDeCuenta(contexto, Composicion.reloj, FabricaServiciosDeCuenta.bytesFcl(contexto), ConfiguracionAcceso.variante().control, EjecutorDatos::exigirHilo,
+                complementos = { id, almacen, comprobar -> ConfiguracionAcceso.variante().complementos(contexto, id, almacen, Composicion.reloj, comprobar) },
+            ),
             EjecutorDatos::exigirHilo,
         ).also { gestorCreado = it }
     }
@@ -100,6 +103,7 @@ object SesionPrueba {
                 val resultado: ResultadoApertura = try {
                     gestor.abrir(cuenta.uid)
                     estadoDeApertura = gestor.actual()?.recursos()?.estado // visible para el hilo principal antes de que `alTerminar` llegue a él
+                    complementosActuales = gestor.actual()?.recursos()?.complementos
                     ResultadoApertura.Abierta
                 } catch (e: AperturaDeCuentaFallida) {
                     (e.cause as? AperturaRechazada)?.let { ResultadoApertura.Rechazada(it.motivo) } ?: ResultadoApertura.Fallida
@@ -112,6 +116,7 @@ object SesionPrueba {
 
         override fun bloquearCuenta() {
             estadoDeApertura = null // ninguna pantalla nueva debe recibir capacidades de una apertura que se está cerrando
+            complementosActuales = null
             gestorCreado?.bloquearActual()
         }
 
@@ -123,6 +128,7 @@ object SesionPrueba {
                     // el gestor ya deja la cuenta inutilizable aunque el cierre de un recurso falle
                 } finally {
                     estadoDeApertura = null
+                    complementosActuales = null
                 }
                 manejador.post(alTerminar)
             }
@@ -190,6 +196,16 @@ object SesionPrueba {
      */
     fun pospuestaDe(generacion: Long): Boolean? =
         if (vigente(generacion)) estadoDeApertura?.takeIf { !it.estaCerrado }?.estaPospuesto else null
+
+    /** Complementos de la apertura actual (archivos, rutas, puerta): los publica el hilo de datos al abrir y se retiran al bloquear o cerrar. */
+    @Volatile
+    private var complementosActuales: ComplementosDeCuenta? = null
+
+    /** Para enlazar los selectores de archivo (hilo principal): solo si la pantalla de esa generación sigue siendo vigente. */
+    fun complementosDe(generacion: Long): ComplementosDeCuenta? = if (vigente(generacion)) complementosActuales else null
+
+    /** Capacidades extra de la variante que se inyectan al frontend (vacío en `prueba`). */
+    fun capacidadesExtra(): List<String> = ConfiguracionAcceso.variante().capacidades
 
     /** El puente de una pantalla de datos solo es vigente mientras la sesión que la creó siga ACTIVA. */
     fun vigente(generacion: Long): Boolean = controlador.estado == EstadoSesion.ACTIVA && controlador.generacion == generacion

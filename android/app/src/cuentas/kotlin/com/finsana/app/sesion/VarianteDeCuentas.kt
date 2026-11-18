@@ -1,8 +1,13 @@
 package com.finsana.app.sesion
 
+import android.content.Context
 import com.finsana.app.api.ControlAcceso
+import com.finsana.app.cuentas.ComplementosDeCuenta
+import com.finsana.app.cuentas.CuentaId
+import com.finsana.app.datos.Almacen
 import com.finsana.app.prueba.ResultadoAcceso
 import com.finsana.app.prueba.TransporteHttp
+import java.time.Clock
 
 /**
  * Lo que CAMBIA entre las variantes con cuentas (`prueba` y, más adelante, `comercial`). El código común de acceso y sesión no menciona a ninguna
@@ -17,6 +22,13 @@ interface VarianteDeCuentas {
     fun transporte(): TransporteHttp
 
     val textos: TextosDeVariante
+
+    /** Capacidades que esta variante declara al frontend además de las de personalización (por ejemplo `exportacion`). Por omisión, ninguna. */
+    val capacidades: List<String> get() = emptyList()
+
+    /** Lo propio de la variante para UNA cuenta abierta (archivos, rutas, puerta del análisis). Por omisión nada: el comportamiento de `prueba`. */
+    fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
+        ComplementosDeCuenta.NINGUNO
 }
 
 /**

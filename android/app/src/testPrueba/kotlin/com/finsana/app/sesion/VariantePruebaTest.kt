@@ -46,6 +46,15 @@ class VariantePruebaTest {
     }
 
     @Test
+    fun `prueba no recibe nada del alcance B (ni capacidades extra ni complementos ni puerta de derecho)`() {
+        assertTrue(VariantePrueba.capacidades.isEmpty())
+        // Los complementos de `prueba` son los de siempre (archivos rechazados, sin rutas de más, puerta siempre abierta): lo comprueban las autopruebas y el e2e de prueba.
+        assertSame(com.finsana.app.api.PuertaDeAnalisis.SIEMPRE_ABIERTA, com.finsana.app.cuentas.ComplementosDeCuenta.NINGUNO.puerta)
+        assertTrue(com.finsana.app.cuentas.ComplementosDeCuenta.NINGUNO.rutas.isEmpty())
+        assertSame(com.finsana.app.cuentas.ArchivosRechazados, com.finsana.app.cuentas.ComplementosDeCuenta.NINGUNO.archivos)
+    }
+
+    @Test
     fun `el transporte es el real salvo que las autopruebas instalen el simulado`() {
         assertNull(VariantePrueba.transporteDePrueba)
         assertTrue(VariantePrueba.transporte() is TransporteUrlConnection)

@@ -16,3 +16,7 @@ dist/
 # Entorno local
 .env
 *.log
+
+# Artefactos de compilacion del backend y del nucleo.
+backend/bin/
+nucleo/bin/

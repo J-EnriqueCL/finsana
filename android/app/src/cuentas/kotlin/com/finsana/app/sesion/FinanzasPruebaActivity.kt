@@ -22,7 +22,11 @@ import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import com.finsana.app.ConfiguracionAcceso
+import com.finsana.app.cuentas.ComplementosDeCuenta
+import com.finsana.app.cuentas.PantallaDeArchivos
 import com.finsana.app.MainActivity
 import com.finsana.app.transporte.ClienteWeb
 import com.finsana.app.transporte.DialogosWeb
@@ -38,7 +42,9 @@ import com.finsana.app.transporte.ManejadorWww
  * solo por el puente de la cuenta ([PuenteDeCuenta]). Al cerrar la cuenta se cubre de inmediato con una vista neutra, se limpia y destruye el WebView
  * y la pantalla termina.
  */
-class FinanzasPruebaActivity : Activity() {
+class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
+
+    private var complementos: ComplementosDeCuenta? = null
 
     private var vista: WebView? = null
     private lateinit var cubierta: TextView
@@ -144,6 +150,8 @@ class FinanzasPruebaActivity : Activity() {
         WebViewCompat.addWebMessageListener(webView, "finsanaNativo", setOf(MainActivity.ORIGEN), PuenteDeCuenta(despachador, SesionPrueba.sinCuenta, MainActivity.ORIGEN))
 
         inyectarCapacidades(webView, generacionDeEstaPantalla)
+        // Alcance B: si la variante tiene complementos de archivos (respaldo, exportación), esta pantalla abre sus selectores.
+        complementos = SesionPrueba.complementosDe(generacionDeEstaPantalla)?.also { it.enlazar(this) }
 
         contenido.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         vista = webView
@@ -160,7 +168,7 @@ class FinanzasPruebaActivity : Activity() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         val pospuesta = SesionPrueba.pospuestaDe(generacionDePantalla) ?: return
         try {
-            WebViewCompat.addDocumentStartJavaScript(webView, CapacidadesWeb.script(pospuesta), setOf(MainActivity.ORIGEN))
+            WebViewCompat.addDocumentStartJavaScript(webView, CapacidadesWeb.script(pospuesta, SesionPrueba.capacidadesExtra()), setOf(MainActivity.ORIGEN))
         } catch (e: UnsupportedOperationException) {
             // soporte retirado en tiempo de ejecución: sin capacidad
         }
@@ -246,7 +254,43 @@ class FinanzasPruebaActivity : Activity() {
         WebStorage.getInstance().deleteAllData()
     }
 
+    // ------------------------------------------------------------------------------------------------ selectores de archivo (complementos)
+
+    override fun solicitarGuardar(codigo: Int, nombreSugerido: String) {
+        runOnUiThread {
+            try {
+                val intento = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, nombreSugerido)
+                @Suppress("DEPRECATION")
+                startActivityForResult(intento, codigo)
+            } catch (e: ActivityNotFoundException) {
+                complementos?.alResultado(codigo, null)
+            }
+        }
+    }
+
+    override fun solicitarAbrir(codigo: Int) {
+        runOnUiThread {
+            try {
+                val intento = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                @Suppress("DEPRECATION")
+                startActivityForResult(intento, codigo)
+            } catch (e: ActivityNotFoundException) {
+                complementos?.alResultado(codigo, null)
+            }
+        }
+    }
+
+    @Deprecated("Se usa la API clásica de resultados: la actividad no depende de AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        complementos?.alResultado(requestCode, if (resultCode == RESULT_OK) data?.data else null)
+    }
+
     override fun onDestroy() {
+        complementos?.desenlazar(this)
+        complementos = null
         limpiarWebView() // también si el sistema destruye la pantalla: el WebView nunca sobrevive a su actividad
         SesionPrueba.registrarDatos(null)
         super.onDestroy()

@@ -35,6 +35,8 @@ class ServiciosDeCuenta internal constructor(
     private val guardia: GuardiaDeCuenta,
     /** Estado en memoria de ESTA apertura (B2): se cierra junto con la cuenta y no se comparte con ninguna otra. */
     val estado: EstadoDeApertura,
+    /** Lo propio de la variante para esta cuenta (archivos, rutas, puerta del análisis). Se cierra junto con ella. */
+    val complementos: ComplementosDeCuenta = ComplementosDeCuenta.NINGUNO,
 ) : RecursosDeCuenta {
     /** Primero la guardia (nada puede operar ya), después el estado y la base. Debe llamarse desde el hilo de datos (lo comprueba el gestor). */
     override fun cerrar() {
@@ -42,7 +44,11 @@ class ServiciosDeCuenta internal constructor(
         try {
             estado.cerrar()
         } finally {
-            almacen.close()
+            try {
+                complementos.cerrar()
+            } finally {
+                almacen.close()
+            }
         }
     }
 }
@@ -67,6 +73,8 @@ class FabricaServiciosDeCuenta(
     private val verificarHilo: () -> Unit,
     private val archivos: SistemaDeArchivos = SistemaDeArchivosAndroid,
     private val baseDeCuenta: () -> BaseDeCuenta = { BaseDeCuentaSqlite(creadoEn = { Formatos.instante(reloj.instant()) }) },
+    /** Lo propio de la variante para cada cuenta (por omisión, nada: el comportamiento de `prueba`). Recibe la cuenta, su almacén y la comprobación de hilo y guardia. */
+    private val complementos: (CuentaId, Almacen, () -> Unit) -> ComplementosDeCuenta = { _, _, _ -> ComplementosDeCuenta.NINGUNO },
 ) : (CuentaId, GuardiaDeCuenta) -> ServiciosDeCuenta {
 
     override fun invoke(id: CuentaId, guardia: GuardiaDeCuenta): ServiciosDeCuenta {
@@ -81,19 +89,24 @@ class FabricaServiciosDeCuenta(
         // 2) Abrir con el manejador que no borra: las migraciones corren solo ahora.
         val almacen = Almacen(contexto, nombre, verificarHilo = comprobar, manejadorErrores = ManejadorSinBorrado())
         val estado = EstadoDeApertura.nueva() // uno por apertura: nunca se reutiliza ni se comparte entre cuentas
+        var comp: ComplementosDeCuenta = ComplementosDeCuenta.NINGUNO
         try {
             check(almacen.bd.isOpen) { "La base de la cuenta no se abrió" }
             // 3) La marca, de nuevo, por la conexión ya abierta.
             PropiedadCuenta.validar(almacen.bd, id)
+            comp = complementos(id, almacen, comprobar)
             val servicios = Servicios(
-                almacen, reloj, UUID.randomUUID().toString(), bytesFcl, contexto, ArchivosRechazados, comprobar,
+                almacen, reloj, UUID.randomUUID().toString(), bytesFcl, contexto, comp.archivos, comprobar,
                 ControlDeCuenta(control, guardia),
-                rutasAdicionales = listOf(rutaPospuesto(estado)),
+                rutasAdicionales = listOf(rutaPospuesto(estado)) + comp.rutas,
+                puertaAnalisis = comp.puerta,
             )
-            return ServiciosDeCuenta(servicios, almacen, guardia, estado)
+            comp.alCrearServicios(servicios)
+            return ServiciosDeCuenta(servicios, almacen, guardia, estado, comp)
         } catch (t: Throwable) {
             estado.cerrar()
             guardia.cerrar()
+            runCatching { comp.cerrar() }
             runCatching { almacen.close() }
             throw if (t is SQLiteDatabaseCorruptException) AperturaRechazada(MotivoRechazo.CORRUPTA, t) else t
         }

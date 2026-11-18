@@ -8,6 +8,10 @@ package com.finsana.app.sesion
  * Sin este script (app personal, web, navegador o un WebView sin soporte) la página no tiene `finsanaCapacidades` y rige el comportamiento por defecto.
  */
 object CapacidadesWeb {
-    fun script(pospuesta: Boolean): String =
-        "Object.defineProperty(window,'finsanaCapacidades',{value:Object.freeze({personalizacion:true,personalizacionPospuesta:$pospuesta}),writable:false,configurable:false,enumerable:true});"
+    /** [extras]: capacidades adicionales de la variante (nombres simples como `exportacion`); por omisión ninguna y el script es el de siempre. */
+    fun script(pospuesta: Boolean, extras: List<String> = emptyList()): String {
+        require(extras.all { it.matches(Regex("[a-zA-Z]+")) })
+        val mas = extras.joinToString("") { ",$it:true" }
+        return "Object.defineProperty(window,'finsanaCapacidades',{value:Object.freeze({personalizacion:true,personalizacionPospuesta:$pospuesta$mas}),writable:false,configurable:false,enumerable:true});"
+    }
 }

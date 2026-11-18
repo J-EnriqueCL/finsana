@@ -34,7 +34,8 @@ class ConfiguracionAccesoComercialTest {
     @Test
     fun `el transporte es siempre el real y la variante no tiene gancho de simulacion`() {
         assertTrue(VarianteComercial.transporte() is TransporteUrlConnection)
-        val campos = VarianteComercial.javaClass.declaredFields.map { it.name } + VarianteComercial.javaClass.declaredMethods.map { it.name }
+        val clases = generateSequence<Class<*>>(VarianteComercial.javaClass) { it.superclass }.toList()
+        val campos = clases.flatMap { c -> c.declaredFields.map { it.name } + c.declaredMethods.map { it.name } }
         assertFalse("sin gancho de transporte simulado: $campos", campos.any { it.contains("transporteDePrueba", ignoreCase = true) })
     }
 

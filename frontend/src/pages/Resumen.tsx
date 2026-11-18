@@ -10,6 +10,7 @@ import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hook
 import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { AVISO_RESULTADO_NEGATIVO, EXPLICACION_RESULTADO, claseCifra, esHastaAhora, esNegativo } from '../util/inicio'
 import { atajoDeEnfoque } from '../util/modulos'
+import { RecordatorioExportacion } from '../components/RecordatorioExportacion'
 import { accesoAnalisis } from '../util/perfil'
 import type { CategoriaTotal, Perfil, VistaPreferida } from '../api/tipos'
 
@@ -53,6 +54,7 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         <SelectorMes valor={mes} alCambiar={alCambiarMes} />
       </div>
 
+      <RecordatorioExportacion />
       {resumen.cargando && !r && <Cargando />}
       <CajaError error={resumen.error} alReintentar={resumen.recargar} />
 

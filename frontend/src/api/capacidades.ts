@@ -42,3 +42,21 @@ export function leerCapacidades(): Readonly<Capacidades> {
  * puede indicar una cuenta ni una generación). Solo tiene sentido con la capacidad; fuera de ella la ruta no existe.
  */
 export const posponerPersonalizacion = () => put<void>('/personalizacion/pospuesto')
+
+/**
+ * Capacidades de la variante comercial (alcance B), con las mismas reglas del lector: solo cuenta `=== true`, y siempre dentro del objeto que declara
+ * `personalizacion: true`. `exportacion` = exportación legible, cifrado opcional y recordatorios; `derechos` = estado del derecho (`GET /derecho`).
+ */
+export type CapacidadDeCuenta = 'exportacion' | 'derechos'
+
+export function tieneCapacidad(nombre: CapacidadDeCuenta): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const c = window.finsanaCapacidades
+    if (typeof c !== 'object' || c === null) return false
+    const o = c as Record<string, unknown>
+    return o.personalizacion === true && o[nombre] === true
+  } catch {
+    return false
+  }
+}

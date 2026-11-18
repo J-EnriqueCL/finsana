@@ -169,21 +169,22 @@ android {
         }
     }
 
-    // Conjunto de fuentes COMÚN de las variantes con cuentas (`prueba`, `comercial`, `comercialDepuracion`): src/cuentas (producción) y
-    // src/testCuentas (pruebas JVM). La app personal (debug, release) NO lo incluye nunca.
+    // Conjuntos de fuentes COMPARTIDOS (la app personal, debug y release, no incluye ninguno):
+    //  - src/cuentas, src/testCuentas: acceso con cuentas y sesión, para `prueba`, `comercial` y `comercialDepuracion`.
+    //  - src/comercialComun, src/testComercialComun: lo propio de la variante comercial (rutas, exportación, derechos), para `comercial` y su gemelo.
+    //  - src/simulacion: lo que solo existe en variantes de PRUEBA (cliente de Supabase simulado): `prueba` y `comercialDepuracion`, nunca `comercial`.
+    // `comercial` (release) y `comercialDepuracion` tienen cada una su propia carpeta (manifiesto, configuración y variante).
     sourceSets.configureEach {
         when (name) {
             "prueba", "comercial", "comercialDepuracion" -> kotlin.directories.add("src/cuentas/kotlin")
             "testPrueba", "testComercial", "testComercialDepuracion" -> kotlin.directories.add("src/testCuentas/kotlin")
         }
-        // El gemelo de depuración comparte las fuentes propias y el manifiesto de la comercial (no tiene carpeta `src/comercialDepuracion`
-        // todavía): son la misma variante, una depurable y con el proyecto técnico. Sus clientes falsos y autopruebas irán aparte (S8).
         when (name) {
-            "comercialDepuracion" -> {
-                kotlin.directories.add("src/comercial/kotlin")
-                manifest.srcFile("src/comercial/AndroidManifest.xml")
-            }
-            "testComercialDepuracion" -> kotlin.directories.add("src/testComercial/kotlin")
+            "comercial", "comercialDepuracion" -> kotlin.directories.add("src/comercialComun/kotlin")
+            "testComercial", "testComercialDepuracion" -> kotlin.directories.add("src/testComercialComun/kotlin")
+        }
+        when (name) {
+            "prueba", "comercialDepuracion" -> kotlin.directories.add("src/simulacion/kotlin")
         }
     }
 

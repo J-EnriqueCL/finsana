@@ -6,6 +6,10 @@ import * as svc from '../api/servicios'
 import { Aviso, CajaError, aApiError, useCarga } from '../components/ui'
 import { textoAvisoPerfil } from '../util/avisoRespaldo'
 import { mostrarInstante } from '../util/formato'
+import { tieneCapacidad } from '../api/capacidades'
+import * as exportacion from '../api/exportacion'
+import { ExportacionLegible } from '../components/ExportacionLegible'
+import { AVISO_RESTAURAR_OTRA_CUENTA } from '../util/exportacion'
 
 const FILAS: Array<[keyof ResumenDatos, string]> = [
   ['activos', 'Activos'],
@@ -26,6 +30,9 @@ export function Respaldo() {
   const [error, setError] = useState<ApiError | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const activo = useRef(true)
+  // Variante comercial: exportación legible con cifrado opcional, recordatorios y el aviso al restaurar en otra cuenta.
+  const conExportacion = tieneCapacidad('exportacion')
+  const registrado = useRef<string | null>(null)
   // Solo para el aviso de la restauración: si no se puede leer el perfil, se avisa con la versión más cautelosa (que se quitará).
   const perfil = useCarga(svc.perfil, [estado?.fase === 'VALIDADO'])
   const perfilGuardado: boolean | null = perfil.cargando ? null : perfil.error ? true : (perfil.datos?.configurado ?? true)
@@ -56,6 +63,13 @@ export function Respaldo() {
     return () => clearInterval(t)
   }, [estado, consultar])
 
+  // Un respaldo exportado cuenta como exportación para el recordatorio (el lado nativo lo confirma con la huella: no se puede inventar).
+  useEffect(() => {
+    if (!conExportacion || estado?.fase !== 'EXPORTADO' || !estado.huella || registrado.current === estado.huella) return
+    registrado.current = estado.huella
+    void exportacion.registrarRespaldoHecho(estado.huella).catch(() => undefined)
+  }, [conExportacion, estado])
+
   async function ejecutar(accion: () => Promise<EstadoRespaldo>) {
     setError(null)
     setOcupado(true)
@@ -74,7 +88,8 @@ export function Respaldo() {
     const huella = estado.huella
     const ok = window.confirm(
       '¿Reemplazar TODOS tus datos actuales por los de este respaldo? Esto no se puede deshacer: se borrará lo que hay ahora en la app. ' +
-        'Si algo falla durante el proceso, tus datos actuales no cambian.',
+        'Si algo falla durante el proceso, tus datos actuales no cambian.' +
+        (conExportacion ? ' ' + AVISO_RESTAURAR_OTRA_CUENTA : ''),
     )
     if (!ok) return
     await ejecutar(() => rb.confirmarRestauracion(huella))
@@ -116,12 +131,15 @@ export function Respaldo() {
         </p>
       </div>
 
+      {conExportacion && <ExportacionLegible />}
+
       <div className="tarjeta">
         <h2>Restaurar</h2>
         <p>
           Reemplaza <strong>todos</strong> tus datos actuales por los de un archivo de respaldo. No se mezclan. El archivo se valida por
           completo antes de tocar nada, y verás qué se reemplazaría antes de confirmar. Si algo falla, tus datos actuales quedan como estaban.
         </p>
+        {conExportacion && <Aviso tono="alerta">{AVISO_RESTAURAR_OTRA_CUENTA}</Aviso>}
         <p className="acciones">
           <button type="button" className="secundario" disabled={ocupado || pendiente} onClick={() => void ejecutar(rb.elegirRespaldo)}>
             Elegir archivo de respaldo…

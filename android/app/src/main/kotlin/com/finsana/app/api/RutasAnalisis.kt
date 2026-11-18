@@ -155,10 +155,12 @@ private fun AnalisisFinanciero.aResumen() = mapOf(
     "hayAlertas" to contenido.hayAlertas(),
 )
 
-fun rutasAnalisis(servicio: AnalisisService): List<Ruta> {
+fun rutasAnalisis(servicio: AnalisisService, puerta: PuertaDeAnalisis = PuertaDeAnalisis.SIEMPRE_ABIERTA): List<Ruta> {
     val u = UsuarioLocal.ID
     return listOf(
         Ruta("POST", "/periodos/{mes}/analisis") { p ->
+            // Única ruta con puerta de derecho (por omisión siempre abierta). Se evalúa antes de calcular ni leer nada.
+            puerta.verificar()?.let { return@Ruta it }
             Respuesta.creado(servicio.calcular(u, mesDe("mes", p.parametros.getValue("mes"))).aJson())
         },
         // Orden fijo y estable: creadoEn descendente y luego id descendente.
