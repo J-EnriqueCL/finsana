@@ -240,7 +240,7 @@ async function main() {
     afirmar(otro.estado === 403, 'la puerta va antes que cualquier validación del periodo: ' + otro.estado)
     for (const ruta of ['/api/v1/derecho/comprar', '/api/v1/derecho/restaurar']) {
       const x = await pedir('POST', ruta)
-      afirmar(x.estado === 401, `${ruta} no existe todavía en la lista (se espera 401): ${x.estado}`)
+      afirmar(x.estado !== 404 && x.estado !== 401, `${ruta} existe desde S8 (sesión válida, cuerpo vacío no es 404 ni 401): ${x.estado}`)
     }
   })
 

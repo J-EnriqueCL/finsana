@@ -52,7 +52,10 @@ class PuertaDeDerecho(private val almacen: AlmacenDeDerecho, private val reloj: 
     }
 }
 
-/** `GET /derecho`: el estado del derecho de la cuenta (sin correo, sin identificadores, sin datos financieros). Libre: se puede consultar siempre. */
-fun rutasDerecho(puerta: PuertaDeDerecho): List<Ruta> = listOf(
-    Ruta("GET", "/derecho") { Respuesta.ok(puerta.aJson()) },
+/**
+ * `GET /derecho`: el estado del derecho de la cuenta (sin correo, sin identificadores, sin datos financieros). Libre: se puede consultar siempre. [extra] añade
+ * lo propio de la compra (estado, productos y oferta); por omisión nada.
+ */
+fun rutasDerecho(puerta: PuertaDeDerecho, extra: () -> Map<String, Any?> = { emptyMap() }): List<Ruta> = listOf(
+    Ruta("GET", "/derecho") { Respuesta.ok(puerta.aJson() + extra()) },
 )

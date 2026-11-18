@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.util.Log
+import com.finsana.app.compras.ClienteDeComprasFalso
 import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.cuentas.autopruebas.TransporteFalso
 import com.finsana.app.datos.Respaldo
@@ -57,6 +58,8 @@ class AutopruebasDerechosActivity : Activity() {
                 TransporteFalso.registro.clear()
                 TransporteFalso.sinRed = intent.getStringExtra("red") == "off" // simula que no hay red para la renovación de la sesión
                 TransporteFalso.revocarRefrescos = intent.getStringExtra("revocar") == "on" // simula que el servidor revoca los tokens de renovación
+                TransporteFalso.servicioCaido = false
+                ClienteDeComprasFalso.reiniciar()
                 Log.i(ETIQUETA, "Transporte de Supabase simulado instalado")
                 finish()
                 return
@@ -65,8 +68,23 @@ class AutopruebasDerechosActivity : Activity() {
                 val uid = checkNotNull(intent.getStringExtra("uid"))
                 val hace = intent.getStringExtra("confirmadoHaceDias")?.toLong() ?: 0L
                 val ahora = Instant.now()
-                almacenReal(uid).guardar(DatosDeDerecho(compra = CompraInicial(ahora.minus(Duration.ofDays(1))), ultimaConfirmacion = ahora.minus(Duration.ofDays(hace))))
+                val compraHace = intent.getStringExtra("compraHaceDias")?.toLong() ?: 1L
+                almacenReal(uid).guardar(DatosDeDerecho(compra = CompraInicial(ahora.minus(Duration.ofDays(compraHace))), ultimaConfirmacion = ahora.minus(Duration.ofDays(hace))))
                 Log.i(ETIQUETA, "Derecho concedido (compra de hace 1 día, confirmada hace $hace días)")
+                finish()
+                return
+            }
+            "configurar" -> {
+                // Cambia, sin reiniciar nada, cómo responden el Google Play simulado y el servicio de derechos simulado.
+                intent.getStringExtra("compras")?.let { ClienteDeComprasFalso.modo = ClienteDeComprasFalso.Modo.valueOf(it) }
+                intent.getStringExtra("servicio")?.let { TransporteFalso.servicioCaido = it == "caido" }
+                intent.getStringExtra("play")?.let { ClienteDeComprasFalso.sinPlay = it == "off" }
+                Log.i(ETIQUETA, "Compras simuladas configuradas")
+                finish()
+                return
+            }
+            "registro-compras" -> {
+                File(filesDir, "registro-compras.txt").writeText(ClienteDeComprasFalso.registro.joinToString("\n"), Charsets.UTF_8)
                 finish()
                 return
             }

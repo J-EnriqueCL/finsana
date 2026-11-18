@@ -51,6 +51,8 @@ data class DatosDeDerecho(
     val compra: CompraInicial? = null,
     val suscripcion: Suscripcion? = null,
     val ultimaConfirmacion: Instant? = null,
+    /** Derecho PROVISIONAL (S8): se concedió por una compra validada localmente porque el servicio no respondió; falta confirmarlo con el servicio. */
+    val sincronizacionPendiente: Boolean = false,
 ) {
     companion object {
         val NINGUNO = DatosDeDerecho()

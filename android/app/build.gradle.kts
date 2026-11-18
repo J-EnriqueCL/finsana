@@ -108,6 +108,8 @@ android {
     // clave secret ni service_role, y ningún valor se escribe en los registros.
     val comercialUrl = (findProperty("supabase.comercial.url") as String? ?: localProps.getProperty("supabase.comercial.url", "")).trim()
     val comercialClave = (findProperty("supabase.comercial.publishableKey") as String? ?: localProps.getProperty("supabase.comercial.publishableKey", "")).trim()
+    // Clave PÚBLICA de licencias de la aplicación en Play Console (no es un secreto): valida la firma de las compras. Sin ella, ninguna compra se acepta.
+    val playClave = (findProperty("play.licenseKey") as String? ?: localProps.getProperty("play.licenseKey", "")).trim()
     val comercialGoogleWebClientId = (findProperty("supabase.comercial.googleWebClientId") as String? ?: localProps.getProperty("supabase.comercial.googleWebClientId", "")).trim()
     val pideComercialDeRelease = gradle.startParameter.taskNames.any {
         it.contains("comercial", ignoreCase = true) && !it.contains("depuracion", ignoreCase = true) && !it.contains("test", ignoreCase = true)
@@ -119,6 +121,9 @@ android {
         // S1: la falta de configuración de producción es un AVISO. Antes de publicar (S8) pasará a ser un error.
         if (comercialUrl.isEmpty() || comercialClave.isEmpty()) {
             logger.warn("AVISO: falta la configuración de PRODUCCIÓN de la variante comercial (supabase.comercial.url / supabase.comercial.publishableKey). Compila igual y pedirá configurarla; antes de publicar esto será un ERROR.")
+        }
+        if (playClave.isEmpty()) {
+            logger.warn("AVISO: falta play.licenseKey (clave pública de licencias de Play Console): la variante comercial rechazará TODAS las compras. Antes de publicar esto será un ERROR.")
         }
         if (!usaClaveComercial) {
             logger.warn("AVISO: la variante comercial se firma con la clave de DEPURACIÓN (provisional). Para firmarla con su clave propia crea android/firma-comercial.properties (fuera de Git).")
@@ -155,6 +160,7 @@ android {
             buildConfigField("String", "SUPABASE_URL", literal(comercialUrl))
             buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(comercialClave))
             buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(comercialGoogleWebClientId))
+            buildConfigField("String", "PLAY_CLAVE_PUBLICA", literal(playClave))
         }
         // Gemelo depurable de la comercial, SOLO para pruebas: proyecto técnico, firma de depuración, NUNCA se publica. Aquí irán los clientes
         // falsos y las autopruebas del alcance B.
@@ -166,6 +172,7 @@ android {
             buildConfigField("String", "SUPABASE_URL", literal(supabaseUrl))
             buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", literal(supabaseClave))
             buildConfigField("String", "SUPABASE_GOOGLE_WEB_CLIENT_ID", literal(googleWebClientId))
+            buildConfigField("String", "PLAY_CLAVE_PUBLICA", literal("")) // el gemelo usa un Google Play simulado con su propio par de claves de prueba
         }
     }
 
@@ -221,6 +228,8 @@ dependencies {
     "pruebaImplementation"("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     // Las mismas, para las variantes comerciales (comparten el código de acceso de `src/cuentas`).
     for (comercial in listOf("comercialImplementation", "comercialDepuracionImplementation")) {
+        // Google Play Billing (S8), SOLO en las variantes comerciales: la app personal y `prueba` no lo incluyen. 9.1.0 es la versión estable más reciente publicada.
+        comercial("com.android.billingclient:billing-ktx:9.1.0")
         comercial("androidx.credentials:credentials:1.6.0")
         comercial("androidx.credentials:credentials-play-services-auth:1.6.0")
         comercial("com.google.android.libraries.identity.googleid:googleid:1.2.1")

@@ -37,6 +37,8 @@ object ControlRestrictivoComercial {
         "POST" to "/exportacion/respaldo-registrado", "POST" to "/exportacion/recordatorio/posponer",
         // S5: estado del derecho (consultar siempre es libre; solo crear análisis nuevos exige derecho vigente).
         "GET" to "/derecho",
+        // S8: comprar y restaurar con Google Play; la oferta tras el cuestionario se pospone sin perder nada.
+        "POST" to "/derecho/comprar", "POST" to "/derecho/restaurar", "POST" to "/derecho/oferta/posponer",
     )
 
     /** Rutas del router que NO se permiten a propósito. */

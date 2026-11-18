@@ -44,6 +44,8 @@ import com.finsana.app.transporte.ManejadorWww
  */
 class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
 
+    override val actividad: Activity get() = this
+
     private var complementos: ComplementosDeCuenta? = null
 
     private var vista: WebView? = null

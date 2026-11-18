@@ -90,6 +90,19 @@ object SesionPrueba {
         }
     }
 
+    /**
+     * Un token de acceso de Supabase para llamar al servicio de derechos (hilo de trabajo, nunca el principal): el de la sesión o, si no hay o ya caducó
+     * ([renovar]), uno nuevo obtenido con el token de renovación (que queda guardado con rotación). `null` si no hay una sesión utilizable.
+     */
+    fun accesoParaElServicio(renovar: Boolean): String? {
+        val remota = controlador.sesionRemota ?: return null
+        val uid = controlador.cuenta?.uid ?: return null
+        if (!renovar) remota.token()?.let { return it }
+        if (!estrategia.persistente) return remota.token()
+        val cliente = SupabaseAuthPrueba(ConfigSupabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY), transporte())
+        return (RenovadorDeSesion(estrategia).renovar(remota, uid, cliente::renovar) as? RenovadorDeSesion.Resultado.Renovada)?.acceso
+    }
+
     private fun alRenovar(generacion: Long, r: RenovadorDeSesion.Resultado) {
         if (!vigente(generacion)) return
         if (r === RenovadorDeSesion.Resultado.Revocada || r === RenovadorDeSesion.Resultado.OtraCuenta) {

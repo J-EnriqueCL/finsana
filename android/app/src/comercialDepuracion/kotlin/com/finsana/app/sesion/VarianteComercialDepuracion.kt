@@ -1,5 +1,7 @@
 package com.finsana.app.sesion
 
+import com.finsana.app.compras.ClienteDeComprasFalso
+import com.finsana.app.compras.ValidadorDeFirmaPlay
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.app.prueba.TransporteUrlConnection
 
@@ -10,5 +12,9 @@ object GanchosDeDepuracion {
     var transporteSimulado: TransporteHttp? = null
 }
 
-/** El gemelo de depuración: la variante comercial completa, más el gancho del transporte simulado. */
-object VarianteComercialDepuracion : VarianteComercialBase({ GanchosDeDepuracion.transporteSimulado ?: TransporteUrlConnection() })
+/** El gemelo de depuración: la variante comercial completa, con el transporte simulado y un Google Play SIMULADO (firmado con claves de prueba). */
+object VarianteComercialDepuracion : VarianteComercialBase(
+    { GanchosDeDepuracion.transporteSimulado ?: TransporteUrlConnection() },
+    { ClienteDeComprasFalso },
+    ValidadorDeFirmaPlay(ClienteDeComprasFalso.clavePublicaBase64),
+)

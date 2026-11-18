@@ -90,6 +90,7 @@ class ControladorDeSesion(
         private set
 
     private var correo: String? = null
+    @Volatile
     private var remota: SesionEnMemoria? = null
 
     /** La sesión remota de la cuenta en curso (para guardar o renovar su token de renovación). Solo el hilo principal. */

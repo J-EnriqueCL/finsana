@@ -105,6 +105,7 @@ class AlmacenDeDerecho(
                 compra = (m["compra"] as? Map<*, *>)?.let { CompraInicial(Instant.parse(it["compradaEn"] as String), it["reembolsada"] as Boolean) },
                 suscripcion = (m["suscripcion"] as? Map<*, *>)?.let { Suscripcion(EstadoSuscripcion.valueOf(it["estado"] as String), Instant.parse(it["vigenteHasta"] as String)) },
                 ultimaConfirmacion = (m["ultimaConfirmacion"] as? String)?.let { Instant.parse(it) },
+                sincronizacionPendiente = m["sincronizacionPendiente"] == true,
             )
             val a = m["ancla"] as Map<*, *>
             val ancla = AnclaDeTiempo(Instant.parse(a["instante"] as String), (a["arranqueMs"] as java.math.BigDecimal).toLong(), (a["idArranque"] as java.math.BigDecimal).toLong())
@@ -136,6 +137,7 @@ class AlmacenDeDerecho(
             "compra" to datos.compra?.let { mapOf("compradaEn" to it.compradaEn.toString(), "reembolsada" to it.reembolsada) },
             "suscripcion" to datos.suscripcion?.let { mapOf("estado" to it.estado.name, "vigenteHasta" to it.vigenteHasta.toString()) },
             "ultimaConfirmacion" to datos.ultimaConfirmacion?.toString(),
+            "sincronizacionPendiente" to datos.sincronizacionPendiente,
             "ancla" to mapOf("instante" to ahora.toString(), "arranqueMs" to tiempo.relojDeArranqueMs(), "idArranque" to tiempo.idDeArranque()),
             "maximoVisto" to maxOf(maximoVisto, ahora).toString(),
         )

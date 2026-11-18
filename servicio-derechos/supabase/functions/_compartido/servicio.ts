@@ -129,10 +129,13 @@ async function atar(d: Dependencias, huella: string, compra: CompraRegistrada, d
   if (r === 'OTRA_CUENTA') throw new ErrorDeServicio(409, 'COMPRA_DE_OTRA_CUENTA')
 }
 
-/** El derecho guardado de esta cuenta (o ninguno). No consulta a Google: solo lee lo ya confirmado. */
+/**
+ * El derecho guardado de esta cuenta (o ninguno). No consulta a Google: lee lo ya confirmado (por la verificación y las notificaciones). La RESPUESTA del servicio es
+ * en sí una confirmación (docs/suscripcion.md, D10): lleva la hora de ahora, para que la app pueda restaurar en un teléfono nuevo sin tener los tokens de compra.
+ */
 export async function consultarDerecho(uid: string, d: Dependencias) {
   const derecho = await d.repositorio.derecho(await idOfuscado(uid))
-  return derecho ? paraLaApp(derecho) : { compraInicial: null, suscripcion: null, ultimaConfirmacion: null }
+  return derecho ? { ...paraLaApp(derecho), ultimaConfirmacion: d.ahora().toISOString() } : { compraInicial: null, suscripcion: null, ultimaConfirmacion: null }
 }
 
 /** Borra el derecho y las compras de esta cuenta (las compras caen en cascada). La suscripcion de Play se cancela APARTE: este servicio no puede hacerlo. */

@@ -11,7 +11,15 @@ import com.finsana.app.cuentas.PantallaDeArchivos
 import com.finsana.app.datos.Almacen
 import com.finsana.app.datos.ConexionSqlite
 import com.finsana.app.datos.TransaccionesLocales
+import com.finsana.app.compras.AlmacenDeOferta
+import com.finsana.app.compras.ClienteDeCompras
+import com.finsana.app.compras.ClienteDelServicio
+import com.finsana.app.compras.ServicioDeCompras
+import com.finsana.app.compras.ValidadorDeFirmaPlay
+import com.finsana.app.compras.extrasDeDerecho
+import com.finsana.app.compras.rutasDeCompras
 import com.finsana.app.derechos.AlmacenDeDerecho
+import com.finsana.app.derechos.IdentificadorDeCuenta
 import com.finsana.app.derechos.FirmadorDeDerecho
 import com.finsana.app.derechos.FuenteDeTiempo
 import com.finsana.app.derechos.KeystoreHmac
@@ -27,6 +35,7 @@ import com.finsana.app.respaldo.EntradaSalidaArchivos
 import com.finsana.app.respaldo.SelectorArchivos
 import java.io.File
 import java.time.Clock
+import java.util.concurrent.Executors
 
 /**
  * Lo propio de la variante comercial para UNA cuenta abierta (alcance B):
@@ -41,6 +50,7 @@ open class ComplementosComerciales(
     almacen: Almacen,
     reloj: Clock,
     verificar: () -> Unit,
+    private val compras: DependenciasDeCompras,
     firmador: FirmadorDeDerecho = KeystoreHmac(),
     tiempo: FuenteDeTiempo = TiempoAndroid(contexto.contentResolver, reloj),
 ) : ComplementosDeCuenta() {
@@ -52,6 +62,13 @@ open class ComplementosComerciales(
 
     private val puertaDeDerecho = PuertaDeDerecho(derecho, reloj)
 
+    private val servicioDeCompras = ServicioDeCompras(
+        compras.cliente,
+        ClienteDelServicio(compras.urlBase, compras.claveApi, compras.transporte(), compras.acceso),
+        derecho, compras.validador, reloj, IdentificadorDeCuenta.ofuscado(cuenta), Executors.newSingleThreadExecutor { Thread(it, "finsana-compras").also { h -> h.isDaemon = true } },
+    )
+    private val oferta = AlmacenDeOferta(File(carpeta, "oferta"), cuenta, reloj)
+
     private var respaldoDeLaCuenta: com.finsana.app.respaldo.ServicioRespaldo? = null
 
     private val exportacion = ServicioExportacion(
@@ -60,7 +77,9 @@ open class ComplementosComerciales(
     )
 
     override val archivos: EntradaSalidaArchivos = ArchivosAndroid(contexto.contentResolver)
-    override val rutas: List<Ruta> = rutasExportacion(exportacion) + rutasDerecho(puertaDeDerecho)
+    override val rutas: List<Ruta> = rutasExportacion(exportacion) +
+        rutasDerecho(puertaDeDerecho) { extrasDeDerecho(servicioDeCompras, oferta) { puertaDeDerecho.estado().vigente } } +
+        rutasDeCompras(servicioDeCompras, oferta) { pantalla?.actividad }
     override val puerta: PuertaDeAnalisis = puertaDeDerecho
 
     @Volatile
@@ -68,6 +87,9 @@ open class ComplementosComerciales(
 
     override fun alCrearServicios(servicios: Servicios) {
         respaldoDeLaCuenta = servicios.respaldo
+        // Precios de Google Play y, si quedó un derecho provisional (el servicio no respondió al comprar), su sincronización. Ninguna de las dos bloquea la apertura.
+        servicioDeCompras.cargarProductos()
+        servicioDeCompras.sincronizarSiHaceFalta()
     }
 
     override fun enlazar(pantalla: PantallaDeArchivos) {
@@ -101,6 +123,7 @@ open class ComplementosComerciales(
     }
 
     override fun cerrar() {
+        compras.cliente.cerrar()
         pantalla = null
         respaldoDeLaCuenta?.selector = null
         exportacion.selector = null
@@ -118,9 +141,21 @@ open class ComplementosComerciales(
  * La variante comercial. [transporteHttp] decide el cliente de red: el real en `comercial`; el de depuración puede devolver uno simulado, pero ese
  * gancho solo existe en `comercialDepuracion` (nunca en el APK que se publica).
  */
+/** Lo que la comercial necesita para comprar: el cliente de Play (real o falso), la validación de firma y cómo llamar al servicio de derechos. */
+class DependenciasDeCompras(
+    val cliente: ClienteDeCompras,
+    val validador: ValidadorDeFirmaPlay,
+    val transporte: () -> com.finsana.app.prueba.TransporteHttp,
+    val urlBase: String,
+    val claveApi: String,
+    val acceso: (renovar: Boolean) -> String?,
+)
+
 open class VarianteComercialBase(
     private val transporteHttp: () -> com.finsana.app.prueba.TransporteHttp,
-    private val crearComplementos: (Context, CuentaId, Almacen, Clock, () -> Unit) -> ComplementosDeCuenta = { c, id, a, r, v -> ComplementosComerciales(c, id, a, r, v) },
+    /** El cliente de compras de cada cuenta (el real en `comercial`; en el gemelo de depuración, uno falso) y su validador de firma. */
+    private val clienteDeCompras: (Context) -> ClienteDeCompras,
+    private val validador: ValidadorDeFirmaPlay,
 ) : VarianteDeCuentas {
     override val control: com.finsana.app.api.ControlAcceso get() = com.finsana.app.cuentas.ControlRestrictivoComercial.control
 
@@ -143,5 +178,11 @@ open class VarianteComercialBase(
     override fun estrategiaDeSesion(contexto: Context): EstrategiaDeSesion = SesionPersistente(contexto)
 
     override fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
-        crearComplementos(contexto, cuenta, almacen, reloj, verificar)
+        ComplementosComerciales(
+            contexto, cuenta, almacen, reloj, verificar,
+            DependenciasDeCompras(
+                clienteDeCompras(contexto), validador, { transporte() }, com.finsana.app.BuildConfig.SUPABASE_URL, com.finsana.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                SesionPrueba::accesoParaElServicio,
+            ),
+        )
 }

@@ -7,6 +7,9 @@ import com.finsana.app.api.Ruta
 
 /** Lo que la pantalla de datos sabe hacer por un complemento: abrir los selectores de archivo del sistema (el resultado vuelve por `alResultado`). */
 interface PantallaDeArchivos {
+    /** La pantalla (para flujos del sistema que necesitan una actividad, como el pago de Google Play). */
+    val actividad: android.app.Activity
+
     fun solicitarGuardar(codigo: Int, nombreSugerido: String)
     fun solicitarAbrir(codigo: Int)
 }

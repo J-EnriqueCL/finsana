@@ -54,6 +54,10 @@ object TransporteFalso : TransporteHttp {
     @Volatile
     var sinRed = false
 
+    /** Simula que el servicio de derechos (funciones de Supabase) no responde. */
+    @Volatile
+    var servicioCaido = false
+
     /** Simula que el servidor revoca todos los tokens de renovación. */
     @Volatile
     var revocarRefrescos = false
@@ -70,6 +74,8 @@ object TransporteFalso : TransporteHttp {
             solicitud.metodo == "POST" && ruta == "auth/v1/token" && solicitud.url.contains("grant_type=refresh_token") -> renovar(solicitud)
             solicitud.metodo == "POST" && ruta == "auth/v1/token" -> token(solicitud)
             solicitud.metodo == "GET" && ruta == "auth/v1/user" -> usuario(solicitud)
+            solicitud.metodo == "POST" && ruta == "functions/v1/verificar" -> verificarCompra(solicitud)
+            solicitud.metodo == "POST" && ruta == "functions/v1/consultar" -> consultarDerecho(solicitud)
             solicitud.metodo == "POST" && ruta == "auth/v1/logout" -> RespuestaHttp(204, "")
             else -> RespuestaHttp(404, "{}")
         }
@@ -101,6 +107,43 @@ object TransporteFalso : TransporteHttp {
             200,
             """{"access_token":"$acceso","refresh_token":"refresco-$uid-${++contador}","token_type":"bearer","expires_in":3600,"user":{"id":"$uid","email":"renovado@ejemplo.test"}}""",
         )
+    }
+
+    // ------------------------------------------------------------------------------------------------ servicio de derechos SIMULADO
+    // Imita lo esencial de servicio-derechos/: una compra pertenece a UNA cuenta; el derecho sale de la hora y el tipo que lleva el token simulado
+    // (`tok-<TIPO>-<ms>-<n>`). Nunca recibe ni anota correos, UID ni identificadores.
+    private val comprasAtadas = HashMap<String, String>() // token de compra -> cuenta
+    private val derechosPorCuenta = HashMap<String, Triple<String?, String?, String?>>() // cuenta -> (compradaEn, suscripcionHasta, ultima)
+    private val PATRON_COMPRA = Regex("^tok-(COMPRA_INICIAL|SUSCRIPCION)-([0-9]+)-[0-9]+$")
+
+    private fun cuentaDe(s: SolicitudHttp): String? = sesiones[s.cabeceras["Authorization"]?.removePrefix("Bearer ")]?.uidUsuario ?: sesiones[s.cabeceras["Authorization"]?.removePrefix("Bearer ")]?.uidLogin
+
+    private fun derechoJson(cuenta: String): String {
+        val d = derechosPorCuenta[cuenta]
+        val compra = d?.first?.let { """{"compradaEn":"$it","reembolsada":false}""" } ?: "null"
+        val susc = d?.second?.let { """{"estado":"ACTIVA","vigenteHasta":"$it"}""" } ?: "null"
+        return """{"compraInicial":$compra,"suscripcion":$susc,"ultimaConfirmacion":"${java.time.Instant.now()}"}"""
+    }
+
+    private fun verificarCompra(s: SolicitudHttp): RespuestaHttp {
+        if (servicioCaido) throw IOException("el servicio no responde (simulado)")
+        val cuenta = cuentaDe(s) ?: return RespuestaHttp(401, """{"codigo":"NO_AUTENTICADO"}""")
+        val cuerpo = Json.leer(s.cuerpo ?: "{}") as? Map<*, *> ?: return RespuestaHttp(400, """{"codigo":"CUERPO_INVALIDO"}""")
+        val token = cuerpo["tokenDeCompra"] as? String ?: return RespuestaHttp(400, """{"codigo":"CUERPO_INVALIDO"}""")
+        val m = PATRON_COMPRA.matchEntire(token) ?: return RespuestaHttp(404, """{"codigo":"COMPRA_NO_ENCONTRADA"}""")
+        val dueno = comprasAtadas.getOrPut(token) { cuenta }
+        if (dueno != cuenta) return RespuestaHttp(409, """{"codigo":"COMPRA_DE_OTRA_CUENTA"}""")
+        val comprada = java.time.Instant.ofEpochMilli(m.groupValues[2].toLong())
+        val actual = derechosPorCuenta[cuenta] ?: Triple(null, null, null)
+        derechosPorCuenta[cuenta] = if (m.groupValues[1] == "COMPRA_INICIAL") Triple(comprada.toString(), actual.second, null)
+        else Triple(actual.first, comprada.plus(java.time.Duration.ofDays(365)).toString(), null)
+        return RespuestaHttp(200, derechoJson(cuenta))
+    }
+
+    private fun consultarDerecho(s: SolicitudHttp): RespuestaHttp {
+        if (servicioCaido) throw IOException("el servicio no responde (simulado)")
+        val cuenta = cuentaDe(s) ?: return RespuestaHttp(401, """{"codigo":"NO_AUTENTICADO"}""")
+        return RespuestaHttp(200, derechoJson(cuenta))
     }
 
     private fun usuario(s: SolicitudHttp): RespuestaHttp {

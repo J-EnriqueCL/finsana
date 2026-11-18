@@ -25,7 +25,7 @@ class ControlRestrictivoComercialTest {
             ejemplos.forEach { (k, v) -> ruta = ruta.replace(k, v) }
             assertTrue("$metodo $ruta", control.permite(s(metodo, ruta)))
         }
-        assertEquals("50 rutas permitidas: las 38 de una cuenta, 5 de respaldo, 6 de exportación y GET /derecho", 50, ControlRestrictivoComercial.RUTAS_PERMITIDAS.size)
+        assertEquals("53 rutas permitidas: las 38 de una cuenta, 5 de respaldo, 6 de exportación, GET /derecho y 3 de compra y oferta", 53, ControlRestrictivoComercial.RUTAS_PERMITIDAS.size)
         assertEquals("solo el cierre de sesión del servidor", 1, ControlRestrictivoComercial.RUTAS_DENEGADAS_A_PROPOSITO.size)
     }
 
@@ -35,9 +35,10 @@ class ControlRestrictivoComercialTest {
         assertFalse(control.permite(s("POST", "/auth/logout")))
         for ((m, r) in listOf("GET" to "/respaldo/estado", "POST" to "/respaldo/exportar", "POST" to "/respaldo/restaurar/seleccionar", "POST" to "/respaldo/restaurar/confirmar",
             "POST" to "/respaldo/restaurar/cancelar", "GET" to "/exportacion/estado", "POST" to "/exportacion/legible", "POST" to "/exportacion/descifrar", "POST" to "/exportacion/cancelar",
-            "POST" to "/exportacion/respaldo-registrado", "POST" to "/exportacion/recordatorio/posponer", "GET" to "/derecho")) assertTrue("$m $r", control.permite(s(m, r)))
+            "POST" to "/exportacion/respaldo-registrado", "POST" to "/exportacion/recordatorio/posponer", "GET" to "/derecho",
+            "POST" to "/derecho/comprar", "POST" to "/derecho/restaurar", "POST" to "/derecho/oferta/posponer")) assertTrue("$m $r", control.permite(s(m, r)))
         assertFalse("variantes y prefijos tampoco", control.permite(s("GET", "/respaldo")) || control.permite(s("GET", "/respaldo/otra")) || control.permite(s("GET", "/exportacion")))
-        assertFalse("el derecho solo se consulta: no hay rutas para concederlo desde la interfaz", control.permite(s("POST", "/derecho")) || control.permite(s("PUT", "/derecho")) || control.permite(s("POST", "/derecho/comprar")))
+        assertFalse("el derecho solo se compra o se restaura con Google Play: no hay ninguna ruta para concederlo desde la interfaz", control.permite(s("POST", "/derecho")) || control.permite(s("PUT", "/derecho")) || control.permite(s("POST", "/derecho/conceder")) || control.permite(s("PUT", "/derecho/comprar")) || control.permite(s("GET", "/derecho/comprar")))
     }
 
     @Test

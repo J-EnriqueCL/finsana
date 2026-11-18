@@ -111,6 +111,13 @@ test('si Google no conoce el token es 404 y si falla es 502; en ningun caso se g
 })
 
 // ------------------------------------------------------------------------------------------------ consultar y borrar
+test('consultar confirma con la hora del servicio lo ya guardado, sin tocar a Google', async () => {
+  const { deps, repo, idA } = await escenario()
+  await verificarCompra(compra(), deps)
+  repo.derechos.set(idA, { ...repo.derechos.get(idA)!, ultimaConfirmacion: '2026-01-01T00:00:00.000Z' }) // una confirmación vieja
+  assert.equal((await consultarDerecho(UID_A, deps)).ultimaConfirmacion, AHORA, 'la respuesta del servicio es una confirmación de ahora')
+})
+
 test('consultar devuelve lo guardado sin tocar a Google, y sin nada si la cuenta no tiene derecho', async () => {
   const { deps, google } = await escenario()
   assert.deepEqual(await consultarDerecho(UID_A, deps), { compraInicial: null, suscripcion: null, ultimaConfirmacion: null })
