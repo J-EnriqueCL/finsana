@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { RepositorioSql } from '../supabase/functions/_compartido/repositorio-sql.ts'
-import { aplicarNotificacion, verificarCompra } from '../supabase/functions/_compartido/servicio.ts'
+import { aplicarNotificacion, consultarDerecho, verificarCompra } from '../supabase/functions/_compartido/servicio.ts'
 import { idOfuscado, huellaDeToken } from '../supabase/functions/_compartido/identificador.ts'
 import { GoogleSimulado, PRODUCTOS, UID_A, UID_B, dependencias } from './ayudas.ts'
 
@@ -12,7 +12,9 @@ import { GoogleSimulado, PRODUCTOS, UID_A, UID_B, dependencias } from './ayudas.
 
 const pglite = await import('@electric-sql/pglite').catch(() => null)
 const opcion = pglite ? {} : { skip: 'PGlite no esta instalado (ejecuta `npm install`)' }
-const MIGRACION = readFileSync(path.resolve(import.meta.dirname, '..', 'supabase', 'migrations', '20261118000000_derechos.sql'), 'utf8')
+const CARPETA = path.resolve(import.meta.dirname, '..', 'supabase', 'migrations')
+/** TODAS las migraciones, en orden (la de derechos y la de contracargos en revision). */
+const MIGRACION = readdirSync(CARPETA).filter((n) => n.endsWith('.sql')).sort().map((n) => readFileSync(path.join(CARPETA, n), 'utf8')).join(String.fromCharCode(10))
 
 /** Base nueva con los roles que Supabase ya trae (anon, authenticated, service_role) y la migracion aplicada. */
 async function baseNueva() {
@@ -108,4 +110,58 @@ test('el repositorio sobre SQL real: verificar una compra, ligarla a una sola cu
   assert.equal(await aplicarNotificacion(anulada, deps), 'DUPLICADA')
   assert.equal((await db.query("select compra_reembolsada from derechos where id_ofuscado = $1", [idA])).rows[0].compra_reembolsada, true)
   assert.equal((await db.query('select count(*)::int as n from notificaciones_google')).rows[0].n, 1)
+})
+
+test('contracargos en revision: la migracion exige fecha si hay pedidos, rechaza pedidos con caracteres raros o demasiado largos, y el repositorio los guarda y los devuelve', opcion, async () => {
+  const db = await baseNueva()
+  await db.exec('set role service_role')
+  const repo = new RepositorioSql(async (t, p) => (await db.query(t, p as unknown[])).rows as Array<Record<string, any>>)
+  const id = H('a')
+  const base = { idOfuscado: id, compraEn: '2026-11-01T10:00:00.000Z', compraReembolsada: false, suscripcionEstado: null, suscripcionHasta: null, ultimaConfirmacion: '2026-11-18T12:00:00.000Z' }
+  // sin revision: lo de siempre
+  await repo.guardarDerecho({ ...base, enRevisionDesde: null, pedidosEnRevision: [] })
+  assert.deepEqual((await repo.derecho(id))!.pedidosEnRevision, [])
+  assert.equal((await repo.derecho(id))!.enRevisionDesde, null)
+  // con revision: se guardan y vuelven iguales
+  await repo.guardarDerecho({ ...base, enRevisionDesde: '2026-11-18T13:00:00.000Z', pedidosEnRevision: ['GPA.1234-5678', 'GPA.otro_2'] })
+  const d = (await repo.derecho(id))!
+  assert.deepEqual(d.pedidosEnRevision, ['GPA.1234-5678', 'GPA.otro_2'])
+  assert.equal(d.enRevisionDesde, '2026-11-18T13:00:00.000Z')
+  // al resolverse vuelven a quedar vacios
+  await repo.guardarDerecho({ ...base, enRevisionDesde: null, pedidosEnRevision: [] })
+  assert.deepEqual((await repo.derecho(id))!.pedidosEnRevision, [])
+  // restricciones: pedidos sin fecha, fecha sin pedidos, caracteres raros y demasiado largo
+  await assert.rejects(repo.guardarDerecho({ ...base, enRevisionDesde: null, pedidosEnRevision: ['GPA.1'] }), /revision_completa/)
+  await assert.rejects(repo.guardarDerecho({ ...base, enRevisionDesde: '2026-11-18T13:00:00.000Z', pedidosEnRevision: [] }), /revision_completa/)
+  await assert.rejects(repo.guardarDerecho({ ...base, enRevisionDesde: '2026-11-18T13:00:00.000Z', pedidosEnRevision: ['GPA 1;--'] }))
+  await assert.rejects(repo.guardarDerecho({ ...base, enRevisionDesde: '2026-11-18T13:00:00.000Z', pedidosEnRevision: ['x'.repeat(1101)] }))
+  // seguridad por fila: las columnas nuevas siguen sin ser accesibles con la clave publica
+  await db.exec('reset role')
+  await db.exec('set role anon')
+  await assert.rejects(db.query('select pedidos_en_revision from derechos'))
+})
+
+test('el flujo completo sobre SQL real: un contracargo suspende, Google confirma y el derecho se libera, y un reembolso confirmado lo termina', opcion, async () => {
+  const db = await baseNueva()
+  await db.exec('set role service_role')
+  const repo = new RepositorioSql(async (t, p) => (await db.query(t, p as unknown[])).rows as Array<Record<string, any>>)
+  const google = new GoogleSimulado()
+  const idA = await idOfuscado(UID_A)
+  const token = 'token-compra-inicial-0001'
+  google.compras.set(token, { estado: 'COMPRADA', compradaEn: '2026-11-01T10:00:00.000Z', cuentaOfuscada: idA })
+  let ahora = new Date('2026-11-18T12:00:00Z')
+  const deps = { ...dependencias(repo, google), ahora: () => ahora }
+  await verificarCompra({ uid: UID_A, tokenDeCompra: token, tipo: 'COMPRA_INICIAL', producto: PRODUCTOS.compraInicial }, deps)
+  const aviso = { tipo: 'REVISION' as const, idMensaje: 'm-1', idOfuscado: idA, idDePedido: 'GPA.1', tokenDeRevision: 'tok-revision-0001' }
+  assert.equal(await aplicarNotificacion(aviso, deps), 'PROCESADA')
+  assert.deepEqual((await repo.derecho(idA))!.pedidosEnRevision, ['GPA.1'])
+  google.pedidos.set('GPA.1', { estado: 'PROCESADO', productos: [PRODUCTOS.compraInicial] })
+  ahora = new Date('2026-11-19T13:00:00Z')
+  const r = await consultarDerecho(UID_A, deps)
+  assert.equal(r.enRevision, false)
+  assert.deepEqual((await repo.derecho(idA))!.pedidosEnRevision, [])
+  // un segundo contracargo que Google termina reembolsando
+  assert.equal(await aplicarNotificacion({ ...aviso, idMensaje: 'm-2', idDePedido: 'GPA.2' }, deps), 'PROCESADA')
+  google.pedidos.set('GPA.2', { estado: 'REEMBOLSADO', productos: [PRODUCTOS.compraInicial] })
+  assert.equal((await consultarDerecho(UID_A, deps)).compraInicial?.reembolsada, true)
 })

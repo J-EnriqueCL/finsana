@@ -79,8 +79,8 @@ test('una compra unica trae token, producto y tipo', () => {
 test('una compra anulada distingue suscripcion de compra unica', () => {
   const s = interpretarMensaje(mensajePubSub({ ...base, voidedPurchaseNotification: { purchaseToken: 'tok-123456789', orderId: 'GS.1', productType: 1, refundType: 1 } }), PAQUETE)
   const u = interpretarMensaje(mensajePubSub({ ...base, voidedPurchaseNotification: { purchaseToken: 'tok-123456789', orderId: 'GS.1', productType: 2, refundType: 1 } }), PAQUETE)
-  assert.deepEqual(s, { ok: true, notificacion: { tipo: 'ANULADA', idMensaje: 'm-1', token: 'tok-123456789', esSuscripcion: true } })
-  assert.deepEqual(u, { ok: true, notificacion: { tipo: 'ANULADA', idMensaje: 'm-1', token: 'tok-123456789', esSuscripcion: false } })
+  assert.deepEqual(s, { ok: true, notificacion: { tipo: 'ANULADA', idMensaje: 'm-1', token: 'tok-123456789', esSuscripcion: true, idDePedido: 'GS.1' } })
+  assert.deepEqual(u, { ok: true, notificacion: { tipo: 'ANULADA', idMensaje: 'm-1', token: 'tok-123456789', esSuscripcion: false, idDePedido: 'GS.1' } })
 })
 
 test('la prueba de la consola y los tipos que no afectan al derecho se aceptan sin efecto', () => {

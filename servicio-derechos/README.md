@@ -7,7 +7,7 @@ una sola cosa: saber, con Google Play como fuente de verdad del pago, si una cue
 
 | Guarda | No recibe ni guarda |
 |---|---|
-| Identificador ofuscado de la cuenta (SHA-256 del UID con etiqueta fija), estado del derecho, vencimiento, huella del token de compra | Correo, UID, token de compra, datos financieros, telemetría de uso |
+| Identificador ofuscado de la cuenta (SHA-256 del UID con etiqueta fija), estado del derecho, vencimiento, huella del token de compra y, **solo mientras Google revisa un contracargo**, el identificador del pedido y la fecha de inicio de la revisión | Correo, UID, token de compra, datos financieros, telemetría de uso |
 
 - El identificador ofuscado **lo deriva el servicio de la sesión de Supabase** (`auth.getUser`, tomando solo `user.id`); nunca confía en uno enviado por el cliente.
   Es seudonimización, no anonimato. El mismo identificador se pasa a Google Play al comprar (S8): `SHA-256("finsana-derecho-v1:" + UID)`, 64 hexadecimales.
@@ -21,7 +21,7 @@ una sola cosa: saber, con Google Play como fuente de verdad del pago, si una cue
 |---|---|---|
 | `verificar` | `{tokenDeCompra, tipo, producto}` → consulta a Google, ata la compra a la cuenta de la sesión y devuelve el derecho | sí |
 | `consultar` | Devuelve el derecho ya confirmado de la cuenta (para restaurar en un teléfono nuevo), sin consultar a Google | sí |
-| `google-rtdn` | Receptor de notificaciones de Google (Pub/Sub push): autenticidad OIDC, idempotencia por `messageId`, reintentos | no (se autentica con OIDC) |
+| `google-rtdn` | Receptor de notificaciones de Google (Pub/Sub push): autenticidad OIDC, idempotencia por `messageId`, reintentos; compras anuladas y **contracargos en revisión** (la cuenta deja de conceder derecho y se le responde a Google) | no (se autentica con OIDC) |
 | `borrar-cuenta` | Borra la cuenta de Supabase y sus filas de derechos. **No** cancela la suscripción de Play (se cancela aparte) | sí |
 
 **Notificaciones.** Se verifica el token OIDC (firma RS256 con los certificados de Google, `iss`, `aud`, cuenta de servicio y `email_verified`). Un mensaje se procesa una
@@ -31,7 +31,7 @@ Si el procesamiento falla se olvida el mensaje y se responde 503 para que Pub/Su
 ## Secretos (solo en el servidor)
 
 Se fijan con `supabase secrets set` (nunca en el repositorio): `GOOGLE_SERVICE_ACCOUNT_JSON`, `PLAY_PACKAGE_NAME`, `PLAY_PRODUCT_COMPRA_INICIAL`,
-`PLAY_PRODUCT_SUSCRIPCION`, `PUBSUB_AUDIENCIA`, `PUBSUB_CUENTA_DE_SERVICIO`. Supabase inyecta `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `SUPABASE_DB_URL`.
+`PLAY_PRODUCT_SUSCRIPCION`, `PUBSUB_AUDIENCIA`, `PUBSUB_CUENTA_DE_SERVICIO` y, opcional, `PLAY_REVISION_PREFERENCIA` (`APPROVE`, `DECLINE` o `NEUTRAL`; por omisión `NEUTRAL`: lo que se le sugiere a Google al revisar un contracargo). La cuenta de servicio necesita, además de ver compras y suscripciones, el permiso de Play Console para gestionar pedidos. Supabase inyecta `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `SUPABASE_DB_URL`.
 
 ## Pruebas
 

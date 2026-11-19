@@ -1,7 +1,7 @@
 // Ayudas de las pruebas: claves RSA de prueba, JWT firmados y un Google / repositorio en memoria. Nada de esto toca la red ni credenciales reales.
 import { generateKeyPairSync, createSign } from 'node:crypto'
 import { ErrorDeGoogle } from '../supabase/functions/_compartido/google.ts'
-import type { CompraGoogle, SuscripcionGoogle } from '../supabase/functions/_compartido/google.ts'
+import type { CompraGoogle, PedidoGoogle, PreferenciaDeRevision, SuscripcionGoogle } from '../supabase/functions/_compartido/google.ts'
 import type { CompraRegistrada, Derecho, Dependencias, Google, Repositorio } from '../supabase/functions/_compartido/servicio.ts'
 
 export const UID_A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -53,7 +53,23 @@ export class RepoMemoria implements Repositorio {
 export class GoogleSimulado implements Google {
   suscripciones = new Map<string, SuscripcionGoogle | Error>()
   compras = new Map<string, CompraGoogle | Error>()
+  pedidos = new Map<string, PedidoGoogle | Error>()
+  /** Las respuestas a revisiones de contracargo que se le dieron a Google. Si `falloAlResponder` es verdadero, la llamada falla. */
+  respuestasDeRevision: Array<{ idDePedido: string; tokenDeRevision: string; preferencia: PreferenciaDeRevision }> = []
+  falloAlResponder = false
   llamadas: string[] = []
+  async pedido(idDePedido: string) {
+    this.llamadas.push(`pedido:${idDePedido}`)
+    const r = this.pedidos.get(idDePedido)
+    if (r instanceof Error) throw r
+    if (!r) throw new ErrorDeGoogle(404, 'COMPRA_NO_ENCONTRADA')
+    return r
+  }
+  async responderRevision(r: { idDePedido: string; tokenDeRevision: string; preferencia: PreferenciaDeRevision }) {
+    this.llamadas.push(`responderRevision:${r.idDePedido}`)
+    if (this.falloAlResponder) throw new ErrorDeGoogle(503, 'GOOGLE_NO_DISPONIBLE')
+    this.respuestasDeRevision.push(r)
+  }
   async suscripcion(token: string, productoId?: string) {
     this.llamadas.push(`suscripcion:${token}:${productoId ?? ''}`)
     const r = this.suscripciones.get(token)

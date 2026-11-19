@@ -1,6 +1,6 @@
 // Repositorio del servicio sobre SQL. El ejecutor se INYECTA: en las funciones es la conexion directa de Supabase (SUPABASE_DB_URL, con el rol de servidor, que
 // ignora RLS); en las pruebas, una base PostgreSQL real en memoria con la misma migracion. Solo guarda lo que dice la migracion: identificador ofuscado,
-// estado, vencimiento y huella del token.
+// estado, vencimiento, huella del token y, mientras un contracargo se revisa, los identificadores de pedido de Google.
 
 import type { CompraRegistrada, Derecho, Repositorio } from './servicio.ts'
 
@@ -21,18 +21,20 @@ export class RepositorioSql implements Repositorio {
       ? {
           idOfuscado: f.id_ofuscado, compraEn: iso(f.compra_en), compraReembolsada: f.compra_reembolsada === true,
           suscripcionEstado: f.suscripcion_estado ?? null, suscripcionHasta: iso(f.suscripcion_hasta), ultimaConfirmacion: iso(f.ultima_confirmacion)!,
+          enRevisionDesde: iso(f.en_revision_desde), pedidosEnRevision: String(f.pedidos_en_revision ?? '').split(',').filter((p) => p.length > 0),
         }
       : null
   }
 
   async guardarDerecho(d: Derecho): Promise<void> {
     await this.sql(
-      `insert into public.derechos (id_ofuscado, compra_en, compra_reembolsada, suscripcion_estado, suscripcion_hasta, ultima_confirmacion, actualizado_en)
-       values ($1, $2, $3, $4, $5, $6, now())
+      `insert into public.derechos (id_ofuscado, compra_en, compra_reembolsada, suscripcion_estado, suscripcion_hasta, ultima_confirmacion, en_revision_desde, pedidos_en_revision, actualizado_en)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
        on conflict (id_ofuscado) do update set compra_en = excluded.compra_en, compra_reembolsada = excluded.compra_reembolsada,
          suscripcion_estado = excluded.suscripcion_estado, suscripcion_hasta = excluded.suscripcion_hasta,
-         ultima_confirmacion = excluded.ultima_confirmacion, actualizado_en = now()`,
-      [d.idOfuscado, d.compraEn, d.compraReembolsada, d.suscripcionEstado, d.suscripcionHasta, d.ultimaConfirmacion],
+         ultima_confirmacion = excluded.ultima_confirmacion, en_revision_desde = excluded.en_revision_desde,
+         pedidos_en_revision = excluded.pedidos_en_revision, actualizado_en = now()`,
+      [d.idOfuscado, d.compraEn, d.compraReembolsada, d.suscripcionEstado, d.suscripcionHasta, d.ultimaConfirmacion, d.enRevisionDesde, d.pedidosEnRevision.join(',')],
     )
   }
 

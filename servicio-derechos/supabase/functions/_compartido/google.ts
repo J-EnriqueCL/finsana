@@ -19,6 +19,36 @@ export interface CompraGoogle {
   cuentaOfuscada: string | null
 }
 
+/** Estado de un pedido segun la API de pedidos de Google (`orders`). `DESCONOCIDO` = cualquier valor que este servicio no conozca: nunca concede. */
+export type EstadoDePedido = 'PROCESADO' | 'PENDIENTE_DE_REEMBOLSO' | 'REEMBOLSADO' | 'REEMBOLSO_PARCIAL' | 'CANCELADO' | 'PENDIENTE' | 'DESCONOCIDO'
+
+export interface PedidoGoogle {
+  estado: EstadoDePedido
+  /** Productos del pedido (para saber si es la compra inicial o la suscripcion). */
+  productos: string[]
+}
+
+/** Preferencia que se le sugiere a Google al revisar un contracargo (`orders.reviewrefund`). */
+export type PreferenciaDeRevision = 'APPROVE' | 'DECLINE' | 'NEUTRAL'
+
+const PEDIDOS: Record<string, EstadoDePedido> = {
+  PROCESSED: 'PROCESADO',
+  PENDING_REFUND: 'PENDIENTE_DE_REEMBOLSO',
+  REFUNDED: 'REEMBOLSADO',
+  PARTIALLY_REFUNDED: 'REEMBOLSO_PARCIAL',
+  CANCELED: 'CANCELADO',
+  PENDING: 'PENDIENTE',
+}
+
+/** Traduce un `Order`. Un estado que no se conoce es `DESCONOCIDO`: el servicio nunca concede ni libera nada por un valor nuevo. */
+export function mapearPedido(r: any): PedidoGoogle {
+  const lineas: any[] = Array.isArray(r?.lineItems) ? r.lineItems : []
+  return {
+    estado: PEDIDOS[r?.state as string] ?? 'DESCONOCIDO',
+    productos: lineas.map((l) => l?.productId).filter((p): p is string => typeof p === 'string' && p.length > 0),
+  }
+}
+
 /** Estados de `subscriptionsv2` (subscriptionState) -> estados del derecho. Lo desconocido se trata como vencido: nunca se concede por un estado nuevo. */
 const ESTADOS: Record<string, EstadoSuscripcion | 'PENDIENTE'> = {
   SUBSCRIPTION_STATE_ACTIVE: 'ACTIVA',
@@ -139,16 +169,35 @@ export class ClienteGoogle {
     return j.access_token
   }
 
-  async #pedir(ruta: string): Promise<any> {
-    const r = await this.fetchFn(`${BASE}/${encodeURIComponent(this.paquete)}/${ruta}`, { headers: { Authorization: `Bearer ${await this.#token()}` } })
+  async #pedir(ruta: string, cuerpo?: unknown): Promise<any> {
+    const cabeceras: Record<string, string> = { Authorization: `Bearer ${await this.#token()}` }
+    if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json'
+    const r = await this.fetchFn(`${BASE}/${encodeURIComponent(this.paquete)}/${ruta}`, cuerpo === undefined ? { headers: cabeceras } : { method: 'POST', headers: cabeceras, body: JSON.stringify(cuerpo) })
     // 404/410: el token no existe o caduco; 400: token malformado. Ninguno concede nada.
     if (r.status === 400 || r.status === 404 || r.status === 410) throw new ErrorDeGoogle(r.status, 'COMPRA_NO_ENCONTRADA')
     if (!r.ok) throw new ErrorDeGoogle(r.status, 'GOOGLE_NO_DISPONIBLE')
-    return r.json()
+    return cuerpo === undefined ? r.json() : null // las respuestas de `reviewrefund` vienen vacias
   }
 
   suscripcion(token: string, productoId?: string): Promise<SuscripcionGoogle> {
     return this.#pedir(`purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`).then((r) => mapearSuscripcion(r, productoId))
+  }
+
+  /** El pedido tal como lo ve Google: confirma si una compra en revision sigue valida (`PROCESADO`) o se reembolso. */
+  pedido(idDePedido: string): Promise<PedidoGoogle> {
+    return this.#pedir(`orders/${encodeURIComponent(idDePedido)}`).then(mapearPedido)
+  }
+
+  /**
+   * Responde a la revision de un contracargo (`orders.reviewrefund`). Solo se envia la preferencia: no hay uso de la app que informar (los datos de la persona
+   * no salen del telefono) y se declara que la app ofrece una parte gratuita para probarla antes de comprar. Google registra solo la primera respuesta.
+   */
+  async responderRevision(r: { idDePedido: string; tokenDeRevision: string; preferencia: PreferenciaDeRevision }): Promise<void> {
+    await this.#pedir(`orders/${encodeURIComponent(r.idDePedido)}:reviewrefund`, {
+      pendingRefundToken: r.tokenDeRevision,
+      sampleContentProvided: true,
+      refundPreference: r.preferencia,
+    })
   }
 
   compra(productoId: string, token: string): Promise<CompraGoogle> {

@@ -54,14 +54,22 @@ export type Notificacion =
   | { tipo: 'PRUEBA'; idMensaje: string }
   | { tipo: 'SUSCRIPCION'; idMensaje: string; token: string; notificacion: number }
   | { tipo: 'COMPRA'; idMensaje: string; token: string; producto: string; notificacion: number }
-  | { tipo: 'ANULADA'; idMensaje: string; token: string; esSuscripcion: boolean }
+  | { tipo: 'ANULADA'; idMensaje: string; token: string; esSuscripcion: boolean; idDePedido: string | null }
+  /** Contracargo pendiente de revision: SIN token de compra; trae el identificador ofuscado de la cuenta, el pedido y el token para responderle a Google. */
+  | { tipo: 'REVISION'; idMensaje: string; idOfuscado: string; idDePedido: string; tokenDeRevision: string }
   | { tipo: 'IGNORADA'; idMensaje: string }
+
+/** `refundReason` 7 = CHARGEBACK: el unico motivo que Google envia hoy a revision. */
+export const MOTIVO_CONTRACARGO = 7
+
+/** Un identificador de pedido de Google (por ejemplo `GPA.1234-5678-9012-34567`): solo letras, cifras y `.` `_` `-`, o nada. */
+const pedido = (x: unknown): string | null => (typeof x === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(x) ? x : null)
 
 export type ResultadoMensaje = { ok: true; notificacion: Notificacion } | { ok: false; motivo: string }
 
 /**
  * Interpreta el cuerpo de Pub/Sub (`{message:{data(base64), messageId}, subscription}`). Rechaza un mensaje de OTRA aplicacion (`packageName`). Los tipos que
- * no afectan al derecho (por ejemplo la revision de un contracargo) se ignoran con un acuse. NUNCA se confia en el contenido del mensaje para conceder algo:
+ * no afectan al derecho se ignoran con un acuse; la revision de un CONTRACARGO si afecta: suspende el derecho mientras dure (ver `aplicarNotificacion`). NUNCA se confia en el contenido del mensaje para conceder algo:
  * solo se extrae el token, y el estado se vuelve a consultar a Google.
  */
 export function interpretarMensaje(cuerpo: unknown, paqueteEsperado: string): ResultadoMensaje {
@@ -91,7 +99,20 @@ export function interpretarMensaje(cuerpo: unknown, paqueteEsperado: string): Re
   }
   if (d.voidedPurchaseNotification) {
     const t = token(d.voidedPurchaseNotification)
-    return t ? { ok: true, notificacion: { tipo: 'ANULADA', idMensaje, token: t, esSuscripcion: d.voidedPurchaseNotification.productType === 1 } } : { ok: false, motivo: 'TOKEN' }
+    return t
+      ? { ok: true, notificacion: { tipo: 'ANULADA', idMensaje, token: t, esSuscripcion: d.voidedPurchaseNotification.productType === 1, idDePedido: pedido(d.voidedPurchaseNotification.orderId) } }
+      : { ok: false, motivo: 'TOKEN' }
+  }
+  if (d.pendingRefundReviewNotification) {
+    const p = d.pendingRefundReviewNotification
+    // Solo el contracargo (motivo 7) afecta al derecho; cualquier otro motivo, o un aviso incompleto, se acusa sin efecto.
+    if (Number(p.refundReason) !== MOTIVO_CONTRACARGO) return { ok: true, notificacion: { tipo: 'IGNORADA', idMensaje } }
+    const idDePedido = pedido(p.orderId)
+    const idOfuscado = typeof p.obfuscatedAccountId === 'string' && /^[0-9a-f]{64}$/.test(p.obfuscatedAccountId) ? (p.obfuscatedAccountId as string) : null
+    const tokenDeRevision = typeof p.pendingRefundToken === 'string' && p.pendingRefundToken.length >= 1 && p.pendingRefundToken.length <= 2048 ? (p.pendingRefundToken as string) : null
+    return idDePedido && idOfuscado && tokenDeRevision
+      ? { ok: true, notificacion: { tipo: 'REVISION', idMensaje, idOfuscado, idDePedido, tokenDeRevision } }
+      : { ok: true, notificacion: { tipo: 'IGNORADA', idMensaje } }
   }
   return { ok: true, notificacion: { tipo: 'IGNORADA', idMensaje } }
 }

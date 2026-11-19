@@ -27,7 +27,7 @@ test('verificar una compra inicial la ata a la cuenta y devuelve el derecho con 
   const r = await verificarCompra(compra(), deps)
   assert.ok(!r.pendiente)
   assert.deepEqual(r.derecho, {
-    compraInicial: { compradaEn: '2026-11-01T10:00:00.000Z', reembolsada: false }, suscripcion: null, ultimaConfirmacion: AHORA,
+    compraInicial: { compradaEn: '2026-11-01T10:00:00.000Z', reembolsada: false }, suscripcion: null, ultimaConfirmacion: AHORA, enRevision: false,
   })
   assert.equal(repo.compras.get(await huellaDeToken(TOKEN_C))?.idOfuscado, idA)
   assert.equal(repo.derechos.get(idA)?.compraEn, '2026-11-01T10:00:00.000Z')
@@ -120,12 +120,12 @@ test('consultar confirma con la hora del servicio lo ya guardado, sin tocar a Go
 
 test('consultar devuelve lo guardado sin tocar a Google, y sin nada si la cuenta no tiene derecho', async () => {
   const { deps, google } = await escenario()
-  assert.deepEqual(await consultarDerecho(UID_A, deps), { compraInicial: null, suscripcion: null, ultimaConfirmacion: null })
+  assert.deepEqual(await consultarDerecho(UID_A, deps), { compraInicial: null, suscripcion: null, ultimaConfirmacion: null, enRevision: false })
   await verificarCompra(compra(), deps)
   const n = google.llamadas.length
   assert.equal((await consultarDerecho(UID_A, deps)).compraInicial?.compradaEn, '2026-11-01T10:00:00.000Z')
   assert.equal(google.llamadas.length, n)
-  assert.deepEqual(await consultarDerecho(UID_B, deps), { compraInicial: null, suscripcion: null, ultimaConfirmacion: null }, 'cada cuenta ve solo lo suyo')
+  assert.deepEqual(await consultarDerecho(UID_B, deps), { compraInicial: null, suscripcion: null, ultimaConfirmacion: null, enRevision: false }, 'cada cuenta ve solo lo suyo')
 })
 
 test('borrar la cuenta quita su derecho y sus compras, y no toca las de otra cuenta', async () => {

@@ -4,7 +4,7 @@
 // Lo que el servicio sabe de una persona: SOLO el identificador ofuscado (derivado de la sesion, nunca enviado por el cliente), el estado del derecho, su
 // vencimiento y la huella del token de compra. No recibe ni guarda correo, UID, token de compra ni datos financieros.
 
-import type { CompraGoogle, EstadoSuscripcion, SuscripcionGoogle } from './google.ts'
+import type { CompraGoogle, EstadoSuscripcion, PedidoGoogle, PreferenciaDeRevision, SuscripcionGoogle } from './google.ts'
 import { ErrorDeGoogle } from './google.ts'
 import { huellaDeToken, idOfuscado } from './identificador.ts'
 import type { Notificacion } from './rtdn.ts'
@@ -19,7 +19,14 @@ export interface Derecho {
   suscripcionEstado: EstadoSuscripcion | null
   suscripcionHasta: string | null
   ultimaConfirmacion: string
+  /** Cuando llego el primer aviso de un contracargo en revision; `null` si no hay ninguno. */
+  enRevisionDesde: string | null
+  /** Pedidos de Google cuyo contracargo se esta revisando. Mientras haya alguno, la cuenta NO concede derecho. */
+  pedidosEnRevision: string[]
 }
+
+/** Cuanto debe llevar una cuenta en revision antes de que se pueda liberar, aunque Google ya muestre el pedido como procesado. */
+export const REVISION_MINIMA_MS = 24 * 60 * 60 * 1000
 
 export interface CompraRegistrada {
   idOfuscado: string
@@ -43,6 +50,10 @@ export interface Repositorio {
 export interface Google {
   suscripcion(token: string, productoId?: string): Promise<SuscripcionGoogle>
   compra(productoId: string, token: string): Promise<CompraGoogle>
+  /** El pedido tal como lo ve Google: confirma si una compra en revision sigue valida o se reembolso. */
+  pedido(idDePedido: string): Promise<PedidoGoogle>
+  /** Responde a Google la revision de un contracargo (la primera respuesta es la que cuenta). */
+  responderRevision(r: { idDePedido: string; tokenDeRevision: string; preferencia: PreferenciaDeRevision }): Promise<void>
 }
 
 export interface Dependencias {
@@ -51,6 +62,8 @@ export interface Dependencias {
   ahora: () => Date
   /** Productos conocidos: la compra inicial y la suscripcion anual. Un producto ajeno no concede nada. */
   productos: { compraInicial: string; suscripcion: string }
+  /** Preferencia que se le sugiere a Google en la revision de un contracargo. Por omision, sin preferencia. */
+  preferenciaDeRevision?: PreferenciaDeRevision
 }
 
 /** Error de negocio con el estado HTTP que le corresponde. Su `codigo` es fijo (nunca incluye datos de la persona). */
@@ -66,7 +79,10 @@ export class ErrorDeServicio extends Error {
 
 const vacio = (id: string, ahora: string): Derecho => ({
   idOfuscado: id, compraEn: null, compraReembolsada: false, suscripcionEstado: null, suscripcionHasta: null, ultimaConfirmacion: ahora,
+  enRevisionDesde: null, pedidosEnRevision: [],
 })
+
+const enRevision = (d: Derecho) => d.pedidosEnRevision.length > 0
 
 /** La respuesta que recibe la app: sin el identificador (la app ya lo conoce) y con nombres que la app traduce a su dominio. */
 export function paraLaApp(d: Derecho) {
@@ -74,6 +90,7 @@ export function paraLaApp(d: Derecho) {
     compraInicial: d.compraEn ? { compradaEn: d.compraEn, reembolsada: d.compraReembolsada } : null,
     suscripcion: d.suscripcionEstado ? { estado: d.suscripcionEstado, vigenteHasta: d.suscripcionHasta } : null,
     ultimaConfirmacion: d.ultimaConfirmacion,
+    enRevision: enRevision(d),
   }
 }
 
@@ -134,8 +151,56 @@ async function atar(d: Dependencias, huella: string, compra: CompraRegistrada, d
  * en sí una confirmación (docs/suscripcion.md, D10): lleva la hora de ahora, para que la app pueda restaurar en un teléfono nuevo sin tener los tokens de compra.
  */
 export async function consultarDerecho(uid: string, d: Dependencias) {
-  const derecho = await d.repositorio.derecho(await idOfuscado(uid))
-  return derecho ? { ...paraLaApp(derecho), ultimaConfirmacion: d.ahora().toISOString() } : { compraInicial: null, suscripcion: null, ultimaConfirmacion: null }
+  let derecho = await d.repositorio.derecho(await idOfuscado(uid))
+  // Una cuenta con un contracargo en revision se vuelve a mirar con Google: solo se libera si Google confirma que la compra sigue valida.
+  if (derecho && enRevision(derecho)) derecho = await resolverRevision(derecho, d)
+  return derecho
+    ? { ...paraLaApp(derecho), ultimaConfirmacion: d.ahora().toISOString() }
+    : { compraInicial: null, suscripcion: null, ultimaConfirmacion: null, enRevision: false }
+}
+
+/**
+ * Resuelve los contracargos en revision de una cuenta preguntando a Google por cada pedido. Todo fallo, estado desconocido o respuesta ambigua DEJA la revision
+ * como esta: nunca se concede por duda.
+ *  - reembolsado, reembolsado en parte o cancelado: la fuente de ese pedido (compra inicial o suscripcion, segun su producto) deja de dar derecho y el pedido sale
+ *    de la revision. Si el producto no es ninguno de los dos, el pedido se queda en revision (lo resolvera el aviso de compra anulada).
+ *  - procesado: Google confirma que la compra sigue valida; solo se libera si la cuenta lleva en revision al menos [REVISION_MINIMA_MS].
+ *  - pendiente de reembolso, pendiente o desconocido: sigue en revision.
+ */
+async function resolverRevision(derecho: Derecho, d: Dependencias): Promise<Derecho> {
+  const ahora = d.ahora()
+  const desde = derecho.enRevisionDesde ? Date.parse(derecho.enRevisionDesde) : NaN
+  const transcurrido = Number.isFinite(desde) ? ahora.getTime() - desde : -1
+  let nuevo = derecho
+  const quedan: string[] = []
+  for (const pedido of derecho.pedidosEnRevision) {
+    let g: PedidoGoogle
+    try {
+      g = await d.google.pedido(pedido)
+    } catch {
+      quedan.push(pedido)
+      continue
+    }
+    if (g.estado === 'PROCESADO') {
+      if (transcurrido >= REVISION_MINIMA_MS) continue // Google confirma que sigue valida: sale de la revision
+      quedan.push(pedido)
+    } else if (g.estado === 'REEMBOLSADO' || g.estado === 'REEMBOLSO_PARCIAL' || g.estado === 'CANCELADO') {
+      const esCompra = g.productos.includes(d.productos.compraInicial)
+      const esSuscripcion = g.productos.includes(d.productos.suscripcion)
+      if (!esCompra && !esSuscripcion) {
+        quedan.push(pedido)
+        continue
+      }
+      if (esCompra) nuevo = { ...nuevo, compraReembolsada: true }
+      if (esSuscripcion) nuevo = { ...nuevo, suscripcionEstado: 'REEMBOLSADA', suscripcionHasta: nuevo.suscripcionHasta ?? ahora.toISOString() }
+    } else {
+      quedan.push(pedido)
+    }
+  }
+  if (quedan.length === derecho.pedidosEnRevision.length && nuevo === derecho) return derecho
+  nuevo = { ...nuevo, pedidosEnRevision: quedan, enRevisionDesde: quedan.length > 0 ? derecho.enRevisionDesde : null }
+  await d.repositorio.guardarDerecho(nuevo)
+  return nuevo
 }
 
 /** Borra el derecho y las compras de esta cuenta (las compras caen en cascada). La suscripcion de Play se cancela APARTE: este servicio no puede hacerlo. */
@@ -154,6 +219,7 @@ export async function aplicarNotificacion(n: Notificacion, d: Dependencias): Pro
   if (n.tipo === 'PRUEBA' || n.tipo === 'IGNORADA') return 'IGNORADA'
   if (!(await d.repositorio.registrarMensaje(n.idMensaje))) return 'DUPLICADA'
   try {
+    if (n.tipo === 'REVISION') return await abrirRevision(n, d)
     const huella = await huellaDeToken(n.token)
     const compra = await d.repositorio.compraPorHuella(huella)
     if (!compra) return 'SIN_CUENTA'
@@ -165,6 +231,11 @@ export async function aplicarNotificacion(n: Notificacion, d: Dependencias): Pro
       nuevo = compra.tipo === 'COMPRA_INICIAL'
         ? { ...actual, compraReembolsada: true, ultimaConfirmacion: ahora }
         : { ...actual, suscripcionEstado: 'REEMBOLSADA', suscripcionHasta: actual.suscripcionHasta ?? ahora, ultimaConfirmacion: ahora }
+      // Si ese pedido estaba en revision por un contracargo, ya quedo resuelto: se anulo.
+      if (n.idDePedido && nuevo.pedidosEnRevision.includes(n.idDePedido)) {
+        const quedan = nuevo.pedidosEnRevision.filter((p) => p !== n.idDePedido)
+        nuevo = { ...nuevo, pedidosEnRevision: quedan, enRevisionDesde: quedan.length > 0 ? nuevo.enRevisionDesde : null }
+      }
     } else if (compra.tipo === 'SUSCRIPCION') {
       const g = await d.google.suscripcion(n.token, compra.producto)
       if (g.pendiente || g.estado === null) return 'IGNORADA'
@@ -180,4 +251,22 @@ export async function aplicarNotificacion(n: Notificacion, d: Dependencias): Pro
     await d.repositorio.olvidarMensaje(n.idMensaje)
     throw e
   }
+}
+
+/** Maximo de pedidos en revision por cuenta: una cuenta normal tiene a lo sumo un par. */
+const MAX_PEDIDOS_EN_REVISION = 10
+
+/**
+ * Un contracargo llego a revision: desde ESTE momento la cuenta no concede derecho. El aviso no trae token de compra; trae el identificador ofuscado de la
+ * cuenta (el mismo que derivamos del UID), que se comprueba contra una cuenta que exista. Primero se guarda la suspension y despues se le responde a Google:
+ * si la respuesta falla, el mensaje se relanza (el estado ya esta guardado y repetirlo no cambia nada).
+ */
+async function abrirRevision(n: Extract<Notificacion, { tipo: 'REVISION' }>, d: Dependencias): Promise<ResultadoNotificacion> {
+  const actual = await d.repositorio.derecho(n.idOfuscado)
+  if (!actual) return 'SIN_CUENTA'
+  const ahora = d.ahora().toISOString()
+  const pedidos = actual.pedidosEnRevision.includes(n.idDePedido) ? actual.pedidosEnRevision : [...actual.pedidosEnRevision, n.idDePedido].slice(-MAX_PEDIDOS_EN_REVISION)
+  await d.repositorio.guardarDerecho({ ...actual, pedidosEnRevision: pedidos, enRevisionDesde: actual.enRevisionDesde ?? ahora, ultimaConfirmacion: ahora })
+  await d.google.responderRevision({ idDePedido: n.idDePedido, tokenDeRevision: n.tokenDeRevision, preferencia: d.preferenciaDeRevision ?? 'NEUTRAL' })
+  return 'PROCESADA'
 }

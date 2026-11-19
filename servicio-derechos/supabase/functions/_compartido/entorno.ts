@@ -7,10 +7,12 @@
 //   PLAY_PRODUCT_SUSCRIPCION      id de la suscripcion anual
 //   PUBSUB_AUDIENCIA              audiencia configurada en la suscripcion push de Pub/Sub
 //   PUBSUB_CUENTA_DE_SERVICIO     correo de la cuenta de servicio con la que Pub/Sub firma el token (se compara; no se guarda)
+//   PLAY_REVISION_PREFERENCIA     (opcional) APPROVE, DECLINE o NEUTRAL: lo que se le sugiere a Google al revisar un contracargo; por omision NEUTRAL
+// La cuenta de servicio necesita, ademas de ver compras y suscripciones, el permiso de Play Console para gestionar pedidos (responder revisiones de contracargos).
 // Predefinidas por Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y SUPABASE_DB_URL.
 
 import { ClienteGoogle } from './google.ts'
-import type { Fetch } from './google.ts'
+import type { Fetch, PreferenciaDeRevision } from './google.ts'
 import { RepositorioSql } from './repositorio-sql.ts'
 import type { Dependencias } from './servicio.ts'
 
@@ -28,6 +30,9 @@ export function responder(estado: number, cuerpo?: unknown): Response {
   return new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 }
 
+/** Solo se aceptan los tres valores de Google; cualquier otra cosa (o nada) es `NEUTRAL`. */
+export const preferenciaDeRevision = (v: string | undefined): PreferenciaDeRevision => (v === 'APPROVE' || v === 'DECLINE' ? v : 'NEUTRAL')
+
 /** Dependencias del nucleo con el entorno real. `ejecutorSql` lo crea cada funcion con la conexion directa de Supabase. */
 export function dependencias(ejecutorSql: ConstructorParameters<typeof RepositorioSql>[0]): Dependencias {
   const cuenta = JSON.parse(requerido('GOOGLE_SERVICE_ACCOUNT_JSON'))
@@ -36,5 +41,6 @@ export function dependencias(ejecutorSql: ConstructorParameters<typeof Repositor
     google: new ClienteGoogle(cuenta, requerido('PLAY_PACKAGE_NAME'), fetch as unknown as Fetch),
     ahora: () => new Date(),
     productos: { compraInicial: requerido('PLAY_PRODUCT_COMPRA_INICIAL'), suscripcion: requerido('PLAY_PRODUCT_SUSCRIPCION') },
+    preferenciaDeRevision: preferenciaDeRevision(Deno.env.get('PLAY_REVISION_PREFERENCIA')),
   }
 }
