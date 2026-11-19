@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { IconoAnalisis, IconoCierre, IconoRespaldo, IconoSiguiente } from '../components/Iconos'
+import { IconoAcceso, IconoAnalisis, IconoCierre, IconoPerfil, IconoRespaldo, IconoSiguiente } from '../components/Iconos'
 import { esNativo } from '../api/transporte'
 import * as svc from '../api/servicios'
 import { useCarga } from '../components/ui'
@@ -31,17 +31,18 @@ export function MasVista({ perfil, conCapacidad, conDerechos = false, recordator
       <h1>Más</h1>
       <p className="nota">Herramientas que usas de vez en cuando.</p>
       {recordatorio}
+      <h2 className="grupo-titulo">Tu app</h2>
       <ul className="opciones">
         <Opcion
           a="/mi-perfil"
-          icono={<IconoAnalisis />}
+          icono={<IconoPerfil />}
           titulo="Mi perfil"
           texto="Elige qué quieres usar y cómo quieres verlo. Solo cambia lo que se muestra, nunca tus resultados."
         />
         {conCapacidad && (
           <Opcion
             a="/personalizar"
-            icono={<IconoAnalisis />}
+            icono={<IconoPerfil />}
             titulo="Personalizar mi app"
             texto="Responde unas preguntas cortas y revisa la configuración que te proponemos antes de guardarla."
           />
@@ -54,14 +55,22 @@ export function MasVista({ perfil, conCapacidad, conDerechos = false, recordator
             texto="Lo que apagaste no se borra: tus datos siguen guardados. Aquí puedes reactivarlo."
           />
         )}
-        {conDerechos && (
-          <Opcion
-            a="/mi-acceso"
-            icono={<IconoAnalisis />}
-            titulo="Mi acceso"
-            texto="Tu acceso para crear análisis nuevos: estado, compra, renovación y restauración. Ver y exportar tus datos no depende de esto."
-          />
-        )}
+      </ul>
+      {conDerechos && (
+        <>
+          <h2 className="grupo-titulo">Tu acceso</h2>
+          <ul className="opciones">
+            <Opcion
+              a="/mi-acceso"
+              icono={<IconoAcceso />}
+              titulo="Mi acceso"
+              texto="Tu acceso para crear análisis nuevos: estado, compra, renovación y restauración. Ver y exportar tus datos no depende de esto."
+            />
+          </ul>
+        </>
+      )}
+      <h2 className="grupo-titulo">Tu mes y tus datos</h2>
+      <ul className="opciones">
         <Opcion
           a="/periodos"
           icono={<IconoCierre />}

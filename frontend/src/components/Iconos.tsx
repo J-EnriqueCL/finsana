@@ -93,3 +93,17 @@ export const IconoCheck = () => (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </Icono>
 )
+
+export const IconoPerfil = () => (
+  <Icono>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20c1-4 4-6 8-6s7 2 8 6" />
+  </Icono>
+)
+
+export const IconoAcceso = () => (
+  <Icono>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </Icono>
+)

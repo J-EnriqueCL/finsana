@@ -1908,3 +1908,36 @@ button,
   padding: var(--e-3);
   margin: var(--e-2) 0;
 }
+
+/* ================================================================== C7: coherencia de las pantallas restantes (solo presentación, con los tokens de siempre) */
+.grupo-titulo {
+  font-size: var(--t-sm);
+  font-weight: var(--peso-fuerte);
+  color: var(--suave);
+  margin: var(--e-5) 0 var(--e-2);
+}
+.grupo-titulo + .opciones {
+  margin-top: var(--e-2);
+}
+.tarjeta {
+  box-shadow: var(--sombra);
+  border-radius: var(--radio);
+}
+.tarjeta h2:first-child {
+  font-size: var(--t-md);
+}
+.caja {
+  border-left: 4px solid currentColor;
+}
+.tarjeta-cuidado {
+  border-left: 4px solid var(--alerta);
+}
+.tarjeta-estado {
+  border-left: 4px solid var(--primario);
+}
+.tarjeta-mes[data-periodo='CERRADO'] {
+  border-left: 4px solid var(--ok);
+}
+.tarjeta-mes .chips {
+  align-items: center;
+}

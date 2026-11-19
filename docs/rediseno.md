@@ -1,6 +1,6 @@
 # FinSana: rediseño visual y de experiencia (alcance C)
 
-Estado: **C0 a C6 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
+Estado: **C0 a C7 entregados: alcance C cerrado** (en local, sin push). La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
 
 ## 1. Qué es y qué no es
 
@@ -42,7 +42,7 @@ No es un cambio de datos, de motor, de rutas ni de política de derechos.
 | C2 | Piloto de Inicio | entregado |
 | C3 + C4 | Resultado del análisis y flujo de Analizar | entregado |
 | C5 + C6 | Movimientos, Mis cuentas (con composición de patrimonio) y onboarding | entregado |
-| C7 | Pantallas restantes, regresión final y cierre | pendiente |
+| C7 | Pantallas restantes, regresión final y cierre | entregado |
 
 ## 5. Sistema de diseño (C1)
 
@@ -202,3 +202,16 @@ Sin cambios: las promesas de la bienvenida («Tus datos se quedan en este teléf
 | App personal | `git diff` de Android, backend, núcleo, servicio de derechos, `frontend/src/api` y `frontend/src/util` vacío |
 
 Límites: el panorama usa la posición de hoy que entrega la capa de datos (no una por mes); la gráfica de ingresos contra gastos es la misma de Inicio; el selector nativo de mes sigue en inglés (no es de este alcance); y la oferta de compra de la variante comercial no cambió.
+
+## 12. C7: pantallas restantes y cierre del alcance C
+
+### Qué cambió (solo presentación; mismos textos, rutas y lógica)
+- **Más:** las opciones se agrupan con título («Tu app», «Tu acceso» solo con derechos, «Tu mes y tus datos»); «Mi perfil», «Personalizar mi app» y «Mi acceso» tienen icono propio.
+- **Periodos:** el estado del mes va como etiqueta con icono y texto; la tarjeta del mes cerrado lleva un borde de acento.
+- **Respaldo:** «Restaurar» se marca como acción de cuidado; los avisos y botones no cambian.
+- **Mi acceso:** la tarjeta de estado lleva un acento; compra, renovación, restauración y borrado de cuenta, sin cambios.
+- **Resto (Mi perfil, Funciones desactivadas, lista de análisis, acceso de prueba):** coherencia por estilos globales (tarjetas con sombra, avisos con borde de acento, títulos de la misma escala), sin cambiar su marcado.
+- Textos nuevos: solo los tres títulos de grupo de «Más».
+
+### Evidencia de la regresión final
+Compilación limpia de 5 variantes; Vitest 568/568 y tsc limpio; servicio 62/62; JVM 101/276/406/403 sin fallos; verificador de APK 0 fallos (comercial de release no depurable, sin autopruebas ni cliente simulado); autopruebas 74/38/8; e2e de 32 guiones aprobados (`cuestionario-atras` y `regresion-prueba` fallaron en la tanda y pasaron al repetir); e2e nuevo `mas-c7` (sin desbordes a 320, 360 y 412 px, claro y oscuro); mutaciones de C1 a C6 repetidas, todas detectadas, y 6 nuevas de C7 detectadas; `git diff` de Android, backend, núcleo, servicio, `frontend/src/api` y `frontend/src/util` vacío.

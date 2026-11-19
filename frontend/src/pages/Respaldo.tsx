@@ -133,7 +133,7 @@ export function Respaldo() {
 
       {conExportacion && <ExportacionLegible />}
 
-      <div className="tarjeta">
+      <div className="tarjeta tarjeta-cuidado">
         <h2>Restaurar</h2>
         <p>
           Reemplaza <strong>todos</strong> tus datos actuales por los de un archivo de respaldo. No se mezclan. El archivo se valida por

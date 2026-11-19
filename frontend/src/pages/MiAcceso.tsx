@@ -113,7 +113,7 @@ export function MiAccesoVista({
       <h1>Mi acceso</h1>
       <Aviso tono="info">{GARANTIA_DE_DATOS}</Aviso>
 
-      <div className="tarjeta" data-estado-acceso={estado.vigente ? 'vigente' : estado.motivo}>
+      <div className="tarjeta tarjeta-estado" data-estado-acceso={estado.vigente ? 'vigente' : estado.motivo}>
         <h2>{texto.titulo}</h2>
         <p className={`caja ${texto.tono}`}>{texto.detalle}</p>
         {caducidad && (
