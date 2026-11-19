@@ -2,7 +2,7 @@
 
 Documento de consolidación. Resume el estado, los commits, las decisiones, los límites, la evidencia y los pendientes. El detalle de cada alcance vive en su documento: [personalizacion.md](personalizacion.md) (A), [suscripcion.md](suscripcion.md) (B), [rediseno.md](rediseno.md) (C) y [ESTADO.md](ESTADO.md) (base del proyecto).
 
-Todo lo descrito está **en local, sin push**. Este documento no contiene correos, tokens, claves ni datos personales.
+Estado de publicación: el alcance A y todo lo anterior (hasta `417caef`) **ya están publicados** en la rama remota `chore/frontend-validado-laptop`. Los alcances B y C (de `0ab3a0e` en adelante) quedaron **cerrados en local**; su publicación en esa rama se registra en el historial de git. `main` sigue en el primer commit y no se ha abierto ningún PR. Este documento no contiene correos, tokens, claves ni datos personales.
 
 ## 1. Estado de cada alcance
 
@@ -13,7 +13,7 @@ Todo lo descrito está **en local, sin push**. Este documento no contiene correo
 | C | Rediseño visual y de experiencia (sistema de diseño, tema, pantallas, onboarding) | **Cerrado en local** |
 | D | Funciones neuronales futuras | **No iniciado.** Hoy no existe ninguna red neuronal ni reconocimiento de patrones, y no se afirma ninguna |
 
-## 2. Commits locales relevantes
+## 2. Commits relevantes
 
 ### Antes de los alcances (base)
 Núcleo Kotlin y motor difuso de producción, app Android personal sobre SQLite (análisis, respaldo y restauración), variante `prueba` con acceso técnico y cuentas por identificador, y el recorrido mínimo del sistema experto por cuenta.
@@ -153,7 +153,7 @@ Nada de esto se ha hecho ni verificado fuera del equipo de desarrollo:
 
 ## 8. Próximos pasos recomendados
 
-1. **Decidir el push** de las ramas locales a un remoto, cuando lo autorice, y revisar antes el estado de `.claude/settings.json` y `.claude/tarea-noche.txt`, que siempre quedaron fuera de los commits.
+1. **Decidir el PR a `main`** (hoy `main` no contiene nada del proyecto) y revisar antes el estado de `.claude/settings.json` y `.claude/tarea-noche.txt`, que siempre quedaron fuera de los commits.
 2. **Cerrar los datos de negocio**: dirección de soporte, precio y moneda, `versionName` e identificador definitivo.
 3. **Preparar el entorno externo** en este orden: cuenta de desarrollador de Google Play, canal interno de pruebas, cuenta de Google de pruebas, cuenta de servicio y credenciales, suscripción push de Pub/Sub, y despliegue del servicio en Supabase de producción con sus claves.
 4. **Hacer las pruebas reales** de compra, renovación, cancelación y reembolso en el canal interno, y resolver con ellas la revisión de contracargos y la revocación explícita de compras fallidas.
