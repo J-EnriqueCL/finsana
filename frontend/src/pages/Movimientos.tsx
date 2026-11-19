@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
 import type { Movimiento, TipoMovimiento } from '../api/tipos'
 import { Cargando, CajaError, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
 import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
-import { etiqueta, mostrarFecha, mostrarImporte } from '../util/formato'
+import { etiqueta, mostrarFecha, mostrarImporte, mostrarMes } from '../util/formato'
+import { fechaDeAyer } from '../diseno/presentacion'
+import { IconoIngreso, IconoSalida } from '../components/Iconos'
 
 const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
 
@@ -27,6 +29,7 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
   const { perfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null
   const lista = useCarga(() => svc.movimientos({ mes, tipo, categoria: categoria || undefined, pagina }), [mes, tipo, categoria, pagina])
 
+  const hayFiltro = tipo !== '' || categoria !== ''
   const categoriasFiltro = (catalogo.datos?.categorias ?? []).filter((c) => !tipo || c.tipo === tipo)
 
   async function borrar(m: Movimiento) {
@@ -96,6 +99,28 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
         </button>
       </div>
 
+      {hayFiltro && (
+        <p className="filtros-activos" data-filtros="activos">
+          <span>
+            Mostrando:{' '}
+            <strong>
+              {[tipo ? etiqueta(tipo) : null, categoria ? etiqueta(categoria) : null].filter(Boolean).join(' · ')}
+            </strong>
+          </span>
+          <button
+            type="button"
+            className="enlace"
+            onClick={() => {
+              setTipo('')
+              setCategoria('')
+              setPagina(0)
+            }}
+          >
+            Quitar filtros
+          </button>
+        </p>
+      )}
+
       {formulario.abierto && catalogo.datos && (
         <FormularioMovimiento
           inicial={formulario.movimiento}
@@ -126,33 +151,50 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
           <p className="nota">Los totales cubren todo el conjunto filtrado, no solo la página visible.</p>
 
           {p.elementos.length === 0 ? (
-            <p className="estado">No hay movimientos con este filtro.</p>
+            hayFiltro ? (
+              <p className="estado">No hay movimientos con este filtro.</p>
+            ) : (
+              <div className="vacio" data-vacio="movimientos">
+                <h2>Aún no hay movimientos en {mostrarMes(mes)}</h2>
+                <p>Anota tus ingresos, gastos y pagos de deuda para ver aquí el detalle de cada día. Empieza con «Nuevo movimiento».</p>
+              </div>
+            )
           ) : (
-            <ul className="lista">
-              {p.elementos.map((m) => (
-                <li key={m.id} className="fila">
-                  <div className="fila-principal">
-                    <strong>{etiqueta(m.categoria ?? m.tipo)}</strong>
-                    <span className={`importe ${m.tipo === 'INGRESO' ? 'positivo' : 'negativo'}`}>
-                      {m.tipo === 'INGRESO' ? '+' : '−'}
-                      {mostrarImporte(m.monto)}
-                    </span>
-                  </div>
-                  <div className="fila-secundaria">
-                    <span>
-                      {mostrarFecha(m.fecha)} · {etiqueta(m.tipo)}
-                      {m.concepto ? ` · ${m.concepto}` : ''}
-                    </span>
-                    <span className="acciones">
-                      <button type="button" className="enlace" onClick={() => setFormulario({ abierto: true, movimiento: m })}>
-                        Editar
-                      </button>
-                      <button type="button" className="enlace peligro" onClick={() => borrar(m)}>
-                        Eliminar
-                      </button>
-                    </span>
-                  </div>
-                </li>
+            <ul className="lista lista-dias">
+              {p.elementos.map((m, i) => (
+                <Fragment key={m.id}>
+                  {(i === 0 || p.elementos[i - 1].fecha !== m.fecha) && (
+                    <li className="dia-cabecera" role="presentation">
+                      <span>{etiquetaDelDia(m.fecha, fechaNegocio)}</span>
+                    </li>
+                  )}
+                  <li className="fila fila-movimiento">
+                    <div className="fila-principal">
+                      <strong className="fila-titulo">
+                        <span className={`fila-icono ${m.tipo === 'INGRESO' ? 'ingreso' : 'salida'}`}>{m.tipo === 'INGRESO' ? <IconoIngreso /> : <IconoSalida />}</span>
+                        {etiqueta(m.categoria ?? m.tipo)}
+                      </strong>
+                      <span className={`importe ${m.tipo === 'INGRESO' ? 'positivo' : 'negativo'}`}>
+                        {m.tipo === 'INGRESO' ? '+' : '−'}
+                        {mostrarImporte(m.monto)}
+                      </span>
+                    </div>
+                    <div className="fila-secundaria">
+                      <span>
+                        {mostrarFecha(m.fecha)} · {etiqueta(m.tipo)}
+                        {m.concepto ? ` · ${m.concepto}` : ''}
+                      </span>
+                      <span className="acciones">
+                        <button type="button" className="enlace" onClick={() => setFormulario({ abierto: true, movimiento: m })}>
+                          Editar
+                        </button>
+                        <button type="button" className="enlace peligro" onClick={() => borrar(m)}>
+                          Eliminar
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                </Fragment>
               ))}
             </ul>
           )}
@@ -172,4 +214,11 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
       )}
     </section>
   )
+}
+
+/** «Hoy», «Ayer» o la fecha, como encabezado de cada día de la lista. */
+function etiquetaDelDia(fecha: string, fechaNegocio: string): string {
+  if (fecha === fechaNegocio) return `Hoy · ${mostrarFecha(fecha)}`
+  if (fecha === fechaDeAyer(fechaNegocio)) return `Ayer · ${mostrarFecha(fecha)}`
+  return mostrarFecha(fecha)
 }

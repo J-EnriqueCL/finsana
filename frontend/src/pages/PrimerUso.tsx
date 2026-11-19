@@ -33,6 +33,13 @@ export function PrimerUso({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (!listo) return <Cargando texto="Iniciando…" />
+  if (!listo) {
+    return (
+      <div className="arranque">
+        <strong className="arranque-marca">FinSana</strong>
+        <Cargando texto="Iniciando…" />
+      </div>
+    )
+  }
   return <>{children}</>
 }

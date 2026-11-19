@@ -47,10 +47,10 @@ export function EstadoDeSalud({ mes, analisis }: { mes: string; analisis: Ultimo
 }
 
 /** Tendencia de los últimos meses: gráfica y, siempre, la tabla con las mismas cifras en texto. */
-export function TendenciaReciente({ puntos }: { puntos: PuntoDeTendencia[] | null }) {
+export function TendenciaReciente({ puntos, titulo = 'Últimos meses' }: { puntos: PuntoDeTendencia[] | null; titulo?: string }) {
   if (!puntos || !hayTendencia(puntos)) return null
   return (
-    <Tarjeta titulo="Últimos meses" clase="tendencia">
+    <Tarjeta titulo={titulo} clase="tendencia">
       <Suspense fallback={<Cargando />}>
         <TendenciaDelMes puntos={puntos} />
       </Suspense>

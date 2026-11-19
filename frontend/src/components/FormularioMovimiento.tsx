@@ -5,6 +5,7 @@ import type { Movimiento, MovimientoSolicitud, Perfil, TipoMovimiento } from '..
 import { CajaError, Campo, aApiError, useCarga } from './ui'
 import { etiqueta, normalizarImporte } from '../util/formato'
 import { tiposDeMovimiento } from '../util/modulos'
+import { fechaDeAyer } from '../diseno/presentacion'
 
 /** Alta y edición de un movimiento. Las validaciones y la API son las de siempre; se comparte entre Movimientos e Inicio. */
 export function FormularioMovimiento(props: {
@@ -63,6 +64,9 @@ export function FormularioMovimiento(props: {
     <form className="tarjeta" onSubmit={enviar}>
       <h2>{inicial ? 'Editar movimiento' : 'Nuevo movimiento'}</h2>
       <div className="rejilla-form">
+        <Campo etiqueta="Monto" ayuda="Hasta 2 decimales.">
+          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" required placeholder="0.00" />
+        </Campo>
         <Campo etiqueta="Tipo">
           <select
             value={tipo}
@@ -78,22 +82,6 @@ export function FormularioMovimiento(props: {
             ))}
           </select>
         </Campo>
-        <Campo etiqueta="Monto" ayuda="Hasta 2 decimales.">
-          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" required placeholder="0.00" />
-        </Campo>
-        <Campo
-          etiqueta="Fecha"
-          ayuda={fecha === fechaNegocio ? "Es la de hoy. Cámbiala para registrar un movimiento anterior (no puede ser futura)." : "Movimiento de otra fecha. No puede ser futura."}
-        >
-          <input type="date" value={fecha} max={fechaNegocio} onChange={(e) => setFecha(e.target.value)} required />
-        </Campo>
-        {fecha !== fechaNegocio && (
-          <p className="acciones">
-            <button type="button" className="secundario" onClick={() => setFecha(fechaNegocio)}>
-              Usar la fecha de hoy
-            </button>
-          </p>
-        )}
         {tipo === 'PAGO_DEUDA' ? (
           <Campo etiqueta="Deuda" ayuda="El pago no reduce por sí solo el saldo: actualízalo en Patrimonio.">
             <select value={deudaId} onChange={(e) => setDeudaId(e.target.value)} required>
@@ -117,6 +105,27 @@ export function FormularioMovimiento(props: {
               ))}
             </select>
           </Campo>
+        )}
+        <Campo
+          etiqueta="Fecha"
+          ayuda={fecha === fechaNegocio ? "Es la de hoy. Cámbiala para registrar un movimiento anterior (no puede ser futura)." : "Movimiento de otra fecha. No puede ser futura."}
+        >
+          <input type="date" value={fecha} max={fechaNegocio} onChange={(e) => setFecha(e.target.value)} required />
+        </Campo>
+        <div className="chips-fecha" role="group" aria-label="Atajos de fecha">
+          <button type="button" className={`chip-fecha ${fecha === fechaNegocio ? 'activo' : ''}`} aria-pressed={fecha === fechaNegocio} onClick={() => setFecha(fechaNegocio)}>
+            Hoy
+          </button>
+          <button type="button" className={`chip-fecha ${fecha === fechaDeAyer(fechaNegocio) ? 'activo' : ''}`} aria-pressed={fecha === fechaDeAyer(fechaNegocio)} onClick={() => setFecha(fechaDeAyer(fechaNegocio))}>
+            Ayer
+          </button>
+        </div>
+        {fecha !== fechaNegocio && (
+          <p className="acciones">
+            <button type="button" className="secundario" onClick={() => setFecha(fechaNegocio)}>
+              Usar la fecha de hoy
+            </button>
+          </p>
         )}
         <Campo etiqueta="Concepto (opcional)">
           <input value={concepto} onChange={(e) => setConcepto(e.target.value)} maxLength={200} />

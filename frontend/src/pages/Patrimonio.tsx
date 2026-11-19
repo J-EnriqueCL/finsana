@@ -5,6 +5,7 @@ import type { ApiError } from '../api/http'
 import type { Activo, Deuda, Pasivo, Perfil, TipoActivo, TipoDeuda } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Campo, aApiError, useCarga } from '../components/ui'
 import { useCatalogo, usePerfilPersonalizado } from '../hooks'
+import { IngresosContraGastos, PanoramaDeCuentas } from '../components/PanoramaDeCuentas'
 import { etiqueta, mostrarImporte, normalizarImporte, normalizarTasa } from '../util/formato'
 import {
   RUTA_FUNCIONES,
@@ -44,6 +45,8 @@ export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | 
   const [params] = useSearchParams()
   const visibles = pestanasVisibles(perfil, hayDeudas)
   const pedida = conCapacidad ? (params.get('pestana') as Pestana | null) : null
+  const [version, setVersion] = useState(0) // sube cuando se guarda algo en una pestaña: el panorama se vuelve a leer
+  const alCambiar = () => setVersion((v) => v + 1)
   const [pestana, setPestana] = useState<Pestana>(() => (pedida && visibles.includes(pedida) ? pedida : pestanaInicial(perfil, hayDeudas)))
   return (
     <section>
@@ -53,6 +56,8 @@ export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | 
         Aquí registras tus saldos <strong>actuales</strong>. Para que un mes cuente en el análisis, declara sus saldos al cierre en{' '}
         <em>Periodos</em>: los saldos actuales nunca se guardan solos como históricos.
       </Aviso>
+      <PanoramaDeCuentas perfil={perfil} version={version} />
+      <IngresosContraGastos />
       <div className="pestanas" role="tablist">
         {visibles.map((p) => (
           <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? 'activo' : ''} onClick={() => setPestana(p)}>
@@ -60,21 +65,25 @@ export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | 
           </button>
         ))}
       </div>
-      {pestana === 'deudas' && <PanelDeudas perfil={perfil} />}
-      {pestana === 'activos' && <PanelActivos perfil={perfil} />}
-      {pestana === 'pasivos' && <PanelPasivos />}
+      {pestana === 'deudas' && <PanelDeudas perfil={perfil} alCambiar={alCambiar} />}
+      {pestana === 'activos' && <PanelActivos perfil={perfil} alCambiar={alCambiar} />}
+      {pestana === 'pasivos' && <PanelPasivos alCambiar={alCambiar} />}
     </section>
   )
 }
 
 // ------------------------------------------------------------------------------------------------ deudas
 
-export function PanelDeudas({ perfil }: { perfil: Perfil | null }) {
+export function PanelDeudas({ perfil, alCambiar }: { perfil: Perfil | null; alCambiar?: () => void }) {
   const [verInactivas, setVerInactivas] = useState(false)
   const [editando, setEditando] = useState<Deuda | 'nueva' | null>(null)
   const [saldoDe, setSaldoDe] = useState<Deuda | null>(null)
   const catalogo = useCatalogo()
   const lista = useCarga(() => svc.deudas(verInactivas ? undefined : true), [verInactivas])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.() // el panorama de arriba se vuelve a leer
+  }
 
   return (
     <div>
@@ -105,7 +114,7 @@ export function PanelDeudas({ perfil }: { perfil: Perfil | null }) {
           tipos={catalogo.datos.tiposDeuda}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -114,7 +123,7 @@ export function PanelDeudas({ perfil }: { perfil: Perfil | null }) {
           deuda={saldoDe}
           alCerrar={(recargar) => {
             setSaldoDe(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -284,17 +293,21 @@ function FormularioSaldo({ deuda, alCerrar }: { deuda: Deuda; alCerrar: (recarga
 
 // ------------------------------------------------------------------------------------------------ activos
 
-export function PanelActivos({ perfil }: { perfil: Perfil | null }) {
+export function PanelActivos({ perfil, alCambiar }: { perfil: Perfil | null; alCambiar?: () => void }) {
   const [editando, setEditando] = useState<Activo | 'nuevo' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const catalogo = useCatalogo()
   const lista = useCarga(() => svc.activos(), [])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.()
+  }
 
   async function alternarReserva(a: Activo) {
     setError(null)
     try {
       await svc.marcarReserva(a.id, !a.esReservaEmergencia)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -305,7 +318,7 @@ export function PanelActivos({ perfil }: { perfil: Perfil | null }) {
     setError(null)
     try {
       await svc.eliminarActivo(a.id)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -329,7 +342,7 @@ export function PanelActivos({ perfil }: { perfil: Perfil | null }) {
           tipos={editando === 'nuevo' ? tiposDeActivoCreables(perfil, catalogo.datos.tiposActivo) : catalogo.datos.tiposActivo}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -438,17 +451,21 @@ export function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo |
 
 // ------------------------------------------------------------------------------------------------ pasivos
 
-function PanelPasivos() {
+function PanelPasivos({ alCambiar }: { alCambiar?: () => void }) {
   const [editando, setEditando] = useState<Pasivo | 'nuevo' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const lista = useCarga(() => svc.pasivos(), [])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.()
+  }
 
   async function borrar(p: Pasivo) {
     if (!window.confirm(`¿Eliminar el pasivo «${p.nombre}»?`)) return
     setError(null)
     try {
       await svc.eliminarPasivo(p.id)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -467,7 +484,7 @@ function PanelPasivos() {
           pasivo={editando === 'nuevo' ? null : editando}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}

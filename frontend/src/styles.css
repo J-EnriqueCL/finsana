@@ -1549,22 +1549,22 @@ button,
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.progreso {
+.asistente .progreso {
   margin: var(--e-3) 0 var(--e-1);
 }
-.progreso-texto {
+.asistente .progreso-texto {
   color: var(--texto);
   margin: 0 0 var(--e-2);
   font-weight: var(--peso-fuerte);
   font-size: var(--t-md);
 }
-.progreso-barra {
+.asistente .progreso-barra {
   height: 8px;
   border-radius: 999px;
   background: var(--borde);
   overflow: hidden;
 }
-.progreso-barra span {
+.asistente .progreso-barra span {
   display: block;
   height: 100%;
   background: var(--primario);
@@ -1644,4 +1644,267 @@ button,
   flex-wrap: wrap;
   align-items: center;
   gap: var(--e-2);
+}
+
+/* ================================================================== alcance C: Movimientos, Mis cuentas y onboarding (C5 y C6) */
+/* Movimientos */
+.filtros-activos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+  background: var(--info-fondo);
+  color: var(--info);
+  border-radius: var(--radio);
+  padding: var(--e-2) var(--e-3);
+  margin: var(--e-2) 0;
+}
+.filtros-activos .enlace {
+  color: var(--info);
+  font-weight: var(--peso-fuerte);
+  min-height: 36px;
+}
+.lista-dias {
+  gap: var(--e-1);
+}
+.dia-cabecera {
+  margin-top: var(--e-3);
+  padding: 0 var(--e-1);
+  font-size: var(--t-sm);
+  font-weight: var(--peso-fuerte);
+  color: var(--suave);
+  text-transform: capitalize;
+}
+.dia-cabecera:first-child {
+  margin-top: 0;
+}
+.fila-movimiento {
+  box-shadow: var(--sombra);
+}
+.fila-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+.fila-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+.fila-icono .icono {
+  width: 18px;
+  height: 18px;
+}
+.fila-icono.ingreso {
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+.fila-icono.salida {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+.importe {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--peso-fuerte);
+}
+.chips-fecha {
+  display: flex;
+  gap: var(--e-2);
+  margin: calc(var(--e-1) * -1) 0 var(--e-2);
+}
+.chip-fecha {
+  min-height: 40px;
+  padding: 0 var(--e-4);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  font-weight: var(--peso-medio);
+}
+.chip-fecha.activo {
+  background: var(--primario);
+  color: var(--primario-texto);
+  border-color: var(--primario);
+}
+.rejilla-form input[inputmode='decimal'] {
+  font-size: var(--t-lg);
+  font-weight: var(--peso-fuerte);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mis cuentas: panorama */
+.panorama h3 {
+  margin: var(--e-4) 0 var(--e-2);
+  font-size: var(--t-base);
+  color: var(--suave);
+}
+.panorama-patrimonio {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.panorama-cifra {
+  font-size: var(--t-cifra);
+  font-weight: var(--peso-negrita);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.panorama-cifra.negativo {
+  color: var(--alerta);
+}
+.barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e-3);
+}
+.barras li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--e-1) var(--e-3);
+}
+.barras .barras-valor {
+  font-weight: var(--peso-fuerte);
+  font-variant-numeric: tabular-nums;
+}
+.barras .total .barras-rotulo {
+  font-weight: var(--peso-fuerte);
+}
+.barras-pista {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--borde);
+  overflow: hidden;
+}
+.barras-pista i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.barras-pista i.activo {
+  background: var(--g-ingreso);
+}
+.barras-pista i.pasivo {
+  background: var(--g-salida);
+}
+
+/* Onboarding */
+.bienvenida {
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  padding: var(--e-5) var(--e-4);
+}
+.bienvenida h1 {
+  font-size: var(--t-xl);
+  margin: 0 0 var(--e-2);
+}
+.bienvenida-lema {
+  font-size: var(--t-md);
+  margin: 0 0 var(--e-4);
+}
+.garantias {
+  list-style: none;
+  margin: 0 0 var(--e-4);
+  padding: 0;
+  display: grid;
+  gap: var(--e-2);
+}
+.garantias li {
+  display: flex;
+  gap: var(--e-2);
+  align-items: flex-start;
+  background: var(--ok-fondo);
+  color: var(--ok);
+  border-radius: var(--radio);
+  padding: var(--e-2) var(--e-3);
+}
+.garantias .icono {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.arranque {
+  display: grid;
+  place-items: center;
+  gap: var(--e-2);
+  min-height: 60vh;
+  text-align: center;
+}
+.arranque-marca {
+  color: var(--primario);
+  font-size: var(--t-xl);
+}
+.etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  list-style: none;
+  margin: 0 0 var(--e-3);
+  padding: 0;
+  font-size: var(--t-sm);
+}
+.etapas li {
+  display: flex;
+  align-items: center;
+  gap: var(--e-1);
+  padding: 0.2rem 0.7rem 0.2rem 0.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  color: var(--suave);
+}
+.etapas li.actual {
+  background: var(--primario);
+  border-color: var(--primario);
+  color: var(--primario-texto);
+  font-weight: var(--peso-fuerte);
+}
+.etapas li.vista {
+  background: var(--ok-fondo);
+  border-color: transparent;
+  color: var(--ok);
+}
+.etapa-numero {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-size: var(--t-xs);
+  font-weight: var(--peso-fuerte);
+}
+.etapas .icono {
+  width: 18px;
+  height: 18px;
+}
+.cuestionario .progreso-texto {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+.cuestionario .progreso-barra {
+  height: 8px;
+}
+.cuestionario .progreso-barra > span {
+  border-radius: 999px;
+  transition: width var(--mov);
+}
+.cuestionario .tarjeta {
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  padding: var(--e-4);
+}
+.cuestionario fieldset.campo .casilla {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: var(--e-3);
+  margin: var(--e-2) 0;
 }

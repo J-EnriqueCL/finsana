@@ -5,6 +5,8 @@ import { posponerPersonalizacion } from '../api/capacidades'
 import type { ApiError } from '../api/http'
 import type { EnfoqueFinanciero, Perfil } from '../api/tipos'
 import { Cargando, CajaError, aApiError, useCarga } from '../components/ui'
+import { IconoCheck } from '../components/Iconos'
+import { ETAPAS_DEL_CUESTIONARIO, etapaDe } from '../diseno/presentacion'
 import {
   AYUDA_PREGUNTA,
   CONOCIMIENTOS,
@@ -224,17 +226,28 @@ export function Bienvenida({
 }) {
   const repeticion = modo === 'REPETICION'
   return (
-    <div className="tarjeta">
+    <div className="tarjeta bienvenida">
       <h1>{repeticion ? 'Personalizar mi app' : 'Vamos a ajustar FinSana a tu manera'}</h1>
-      <p>
+      <p className="bienvenida-lema">
         {repeticion
           ? 'Partimos de tu configuración actual. Puedes cambiar lo que quieras y, al final, revisarlo antes de guardar.'
-          : 'Son 6 preguntas cortas. Con tus respuestas te proponemos qué funciones ver y cómo mostrarlas; tú revisas todo antes de guardar.'}
+          : 'Son 6 preguntas cortas para decidir qué funciones ver y cómo mostrarlas. Tú revisas todo antes de guardar.'}
       </p>
-      <ul>
-        <li>Tus datos se quedan en este teléfono.</li>
-        <li>Lo que apagues no se borra, y puedes cambiarlo cuando quieras en Más.</li>
-        {repeticion && <li>Si no respondes las preguntas sobre tu conocimiento y tus situaciones, tu configuración actual no cambia.</li>}
+      <ul className="garantias">
+        <li>
+          <IconoCheck />
+          <span>Tus datos se quedan en este teléfono.</span>
+        </li>
+        <li>
+          <IconoCheck />
+          <span>Lo que apagues no se borra, y puedes cambiarlo cuando quieras en Más.</span>
+        </li>
+        {repeticion && (
+          <li>
+            <IconoCheck />
+            <span>Si no respondes las preguntas sobre tu conocimiento y tus situaciones, tu configuración actual no cambia.</span>
+          </li>
+        )}
       </ul>
       <div className="acciones">
         <button type="button" onClick={alEmpezar} disabled={enCurso}>
@@ -250,11 +263,29 @@ export function Bienvenida({
           </button>
         )}
       </div>
+      {!repeticion && <p className="nota">Si lo dejas para después, no se pierde nada: puedes hacerlo cuando quieras desde Más → Personalizar mi app.</p>}
     </div>
   )
 }
 
 // ------------------------------------------------------------------------------------------------ preguntas
+
+/** Las tres etapas del cuestionario (Sobre ti, Qué quieres ver, Cómo quieres verlo): agrupan las seis preguntas. La etapa va con texto, no solo con color. */
+export function Etapas({ paso }: { paso: string }) {
+  const actual = etapaDe(paso)
+  if (actual < 0) return null
+  return (
+    <ol className="etapas" aria-label="Etapas del cuestionario">
+      {ETAPAS_DEL_CUESTIONARIO.map((e, i) => (
+        <li key={e.nombre} className={i === actual ? 'actual' : i < actual ? 'vista' : undefined} aria-current={i === actual ? 'step' : undefined}>
+          {i < actual ? <IconoCheck /> : <span className="etapa-numero">{i + 1}</span>}
+          <span>{e.nombre}</span>
+          {i < actual && <span className="solo-lectores"> (lista)</span>}
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 function Origen({ campo, borrador }: { campo: CampoPerfil; borrador: Borrador }) {
   const c = borrador.campos[campo]
@@ -307,6 +338,7 @@ export function Pregunta({
   const p = progreso(paso)
   return (
     <div className="tarjeta" data-pregunta={paso}>
+      <Etapas paso={paso} />
       {p && (
         <div className="progreso" role="progressbar" aria-valuemin={1} aria-valuemax={p.total} aria-valuenow={p.actual} aria-label="Progreso del cuestionario">
           <span className="progreso-texto">

@@ -1,6 +1,6 @@
 # FinSana: rediseño visual y de experiencia (alcance C)
 
-Estado: **C0, C1, C2, C3 y C4 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
+Estado: **C0 a C6 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
 
 ## 1. Qué es y qué no es
 
@@ -41,7 +41,7 @@ No es un cambio de datos, de motor, de rutas ni de política de derechos.
 | C1 | Sistema de diseño: tokens, tipografía, componentes base, elección manual de tema. Sin cambiar pantallas, salvo la sección «Apariencia» en «Más» | entregado |
 | C2 | Piloto de Inicio | entregado |
 | C3 + C4 | Resultado del análisis y flujo de Analizar | entregado |
-| C5 + C6 | Movimientos, Mis cuentas (con composición de patrimonio) y onboarding | pendiente |
+| C5 + C6 | Movimientos, Mis cuentas (con composición de patrimonio) y onboarding | entregado |
 | C7 | Pantallas restantes, regresión final y cierre | pendiente |
 
 ## 5. Sistema de diseño (C1)
@@ -166,3 +166,39 @@ Sin cambios: el aviso del riesgo, el aviso del derecho y todos los textos de los
 | App personal | `git diff` de Android, backend, núcleo, servicio de derechos, `frontend/src/api` y `frontend/src/util` vacío |
 
 Límites: la «Ficha técnica» sigue mostrando el modelo y la huella tal cual; el selector nativo de mes de la WebView sigue en inglés (no es de este alcance); y en la app personal, sin la capacidad de personalización, la lista de recomendaciones vacía sigue vacía como siempre.
+
+## 11. C5 + C6: Movimientos, Mis cuentas y onboarding
+
+### Qué cambió
+- **Registrar (C5):** el formulario pide primero el monto (más grande), luego tipo y categoría, y al final la fecha, con los atajos «Hoy» y «Ayer». «Usar la fecha de hoy» sigue donde estaba.
+- **Movimientos (C5):** la lista se agrupa por día («Hoy · 19/11/2026», «Ayer · …»), cada movimiento lleva icono además del signo, y un filtro activo muestra «Mostrando: …» con «Quitar filtros». Un mes sin movimientos explica qué hacer; un filtro sin resultados conserva su texto de siempre.
+- **Mis cuentas (C5):** «Tu panorama de hoy» muestra el patrimonio, lo que tienes (todo, dinero, inversiones) y lo que debes (todo, deudas, otros pasivos), cada barra con su cifra en texto. Y «Ingresos contra gastos por mes» (los últimos seis meses, con su tabla de cifras) cuando hay al menos dos meses con movimientos. El panorama se vuelve a leer al guardar un activo, una deuda o un pasivo.
+- **Datos usados:** solo la posición que ya entrega la capa de datos (`saldos/sugeridos`) y el resumen de cada mes. No hay una fila de «otros bienes» porque no es un dato de la posición, y el patrimonio es el que entrega la capa, no uno calculado en la interfaz.
+- **Onboarding (C6):** la bienvenida es más breve, con sus promesas como lista con icono y la nota «Si lo dejas para después, no se pierde nada». El cuestionario agrupa sus seis preguntas en tres etapas (Sobre ti, Qué quieres ver, Cómo quieres verlo) con el progreso de siempre, y la espera de primer uso muestra la marca. El orden (cuenta, cuestionario, oferta) y la posibilidad de posponer la oferta no cambian.
+- **Corrección de C4:** el avance del asistente de Analizar y el progreso del cuestionario compartían nombres de estilo y se pisaban. Ahora cada uno tiene los suyos.
+
+### Textos nuevos pendientes de su aprobación
+Provisionales, no legales ni de derechos:
+- «Tu panorama de hoy», «Todo lo que tienes», «Todo lo que debes», «Dinero», «Inversiones», «Deudas», «Otros pasivos», «Dentro del dinero hay … marcados como reserva de emergencia», «Son tus saldos de hoy, registrados por ti. Los activos totales incluyen también otros bienes que hayas registrado.» y el estado vacío del panorama.
+- «Ingresos contra gastos por mes».
+- «Aún no hay movimientos en {mes}» con su explicación, «Mostrando: …» y «Quitar filtros».
+- «Hoy» y «Ayer» como atajos.
+- La bienvenida: «Son 6 preguntas cortas para decidir qué funciones ver y cómo mostrarlas. Tú revisas todo antes de guardar.» y la nota de dejarlo para después.
+- Las etapas «Sobre ti», «Qué quieres ver» y «Cómo quieres verlo».
+Sin cambios: las promesas de la bienvenida («Tus datos se quedan en este teléfono», «Lo que apagues no se borra…»), y los textos de derechos y de la oferta.
+
+### Evidencia
+| Qué | Resultado |
+|---|---|
+| Compilación limpia de las 5 variantes | correcta |
+| Vitest / tsc / servicio con Node | 564 de 564 (18 pruebas nuevas) / sin errores / 62 de 62 |
+| JVM personal / prueba / comercial / gemelo | 101 / 276 / 406 / 403, 0 fallos (sin cambios de Kotlin) |
+| Contraste WCAG AA en claro y oscuro | las pruebas siguen aprobadas; todo lo nuevo usa los mismos tokens; el e2e comprueba que los colores de las barras siguen al tema |
+| Verificador de APK | 0 fallos |
+| Autopruebas personal / prueba / gemelo | 74 / 38 / 8, todas aprobadas |
+| e2e completo (31 guiones, tres variantes) | todos aprobados; `analizar` falló una vez por el emulador, y `modulos-prueba` y `cuestionario-atras` fallan con el emulador encendido muchas horas y pasan tras reiniciarlo en frío |
+| e2e nuevos y ampliados | `movimientos-cuentas-c5` (8 pasos: estado vacío, orden del formulario, atajos de fecha, lista por día, filtros, panorama con cifras exactas, ingresos contra gastos, sin desbordes a 320, 360 y 412 px, claro y oscuro) y `cuestionario-prueba` (bienvenida, etapas y avance) |
+| Mutaciones propias de C5 y C6 | 12 de 12 detectadas (una por fallo de compilación) |
+| App personal | `git diff` de Android, backend, núcleo, servicio de derechos, `frontend/src/api` y `frontend/src/util` vacío |
+
+Límites: el panorama usa la posición de hoy que entrega la capa de datos (no una por mes); la gráfica de ingresos contra gastos es la misma de Inicio; el selector nativo de mes sigue en inglés (no es de este alcance); y la oferta de compra de la variante comercial no cambió.
