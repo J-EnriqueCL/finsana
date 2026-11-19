@@ -12,6 +12,8 @@ import { AVISO_RESULTADO_NEGATIVO, EXPLICACION_RESULTADO, claseCifra, esHastaAho
 import { atajoDeEnfoque } from '../util/modulos'
 import { RecordatorioExportacion } from '../components/RecordatorioExportacion'
 import { AvisosDeAcceso } from '../components/AvisosDeAcceso'
+import { EstadoDeSalud, TendenciaReciente } from '../components/BloquesDeInicio'
+import { mesesDeLaTendencia, puntosDeTendencia } from '../diseno/presentacion'
 import { accesoAnalisis } from '../util/perfil'
 import type { CategoriaTotal, Perfil, VistaPreferida } from '../api/tipos'
 
@@ -34,15 +36,27 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
   const recientes = useCarga(() => svc.movimientos({ mes, pagina: 0, tamano: 5 }), [mes])
   const [registrando, setRegistrando] = useState(false)
   const catalogo = useCatalogo()
-  const { conCapacidad, perfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null y todo como siempre
+  const { conCapacidad, perfil, cargando: cargandoPerfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null y todo como siempre
 
   const r = resumen.datos
   const sinMovimientos = r !== null && r.cantidadMovimientos === 0
+  const conMovimientos = r !== null && !sinMovimientos
+  // Tendencia: el resumen de cada uno de los últimos meses, tal como lo entrega la capa de datos (solo lecturas; no se suma ni se promedia nada).
+  const tendencia = useCarga(async () => {
+    if (!conMovimientos) return null
+    const meses = mesesDeLaTendencia(mes)
+    const resumenes = await Promise.all(meses.map((m) => svc.resumenPeriodo(m).catch(() => null)))
+    return puntosDeTendencia(meses, resumenes)
+  }, [mes, conMovimientos])
+  // Estado de salud: el último análisis GUARDADO del mes (solo lectura; nunca genera uno). Con el módulo apagado en el perfil no se consulta.
+  const verSalud = conMovimientos && !cargandoPerfil && !(perfil !== null && !perfil.moduloAnalisis)
+  const ultimoAnalisis = useCarga(async () => (verSalud ? ((await svc.analisisDelPeriodo(mes, 0, 1)).elementos[0] ?? null) : null), [mes, verSalud])
 
   function alGuardar() {
     setRegistrando(false)
     resumen.recargar()
     recientes.recargar()
+    tendencia.recargar() // el movimiento puede ser de un mes anterior: la tendencia se vuelve a leer
   }
 
   return (
@@ -89,6 +103,9 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
           </div>
         </>
       )}
+
+      {conMovimientos && <EstadoDeSalud mes={mes} analisis={ultimoAnalisis.datos} />}
+      {conMovimientos && <TendenciaReciente puntos={tendencia.datos} />}
 
       {conCapacidad && <AtajoEnfoque perfil={perfil} />}
 
