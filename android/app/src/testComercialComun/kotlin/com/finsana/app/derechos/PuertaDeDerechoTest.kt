@@ -117,4 +117,34 @@ class PuertaDeDerechoTest {
         assertEquals(200, r.estado)
         assertEquals(false, (r.cuerpo as Map<*, *>)["vigente"])
     }
+
+    @Test
+    fun `GET derecho lee primero lo extra y despues el derecho, asi nunca informa una fase mas nueva que el derecho`() {
+        almacen.guardar(DatosDeDerecho(CompraInicial(t0.minus(Duration.ofDays(10))), null, t0))
+        // «lo extra» es el estado de la compra: justo al leerlo termina una restauracion que guarda un contracargo en revision
+        val api = ApiLocal(rutasDerecho(puerta()) { almacen.guardar(DatosDeDerecho(CompraInicial(t0.minus(Duration.ofDays(10))), null, t0, enRevision = true)); mapOf("compra" to "COMPLETADA") }, ControlAbierto)
+        val c = api.manejar(Solicitud("n1", "GET", "/derecho", emptyMap(), null)).cuerpo as Map<*, *>
+        assertEquals("COMPLETADA", c["compra"])
+        assertEquals("el derecho se lee despues, asi que ya trae lo que guardo la restauracion", "EN_REVISION", c["motivo"].toString())
+        assertEquals(false, c["vigente"])
+    }
+
+    @Test
+    fun `un contracargo en revision cierra solo crear analisis con 403 y motivo EN_REVISION y el derecho guardado intacto`() {
+        val datos = DatosDeDerecho(CompraInicial(t0.minus(Duration.ofDays(10))), null, t0, enRevision = true)
+        almacen.guardar(datos)
+        val r = puerta().verificar()!!
+        assertEquals(403, r.estado)
+        assertEquals("DERECHO_REQUERIDO", codigo(r))
+        assertTrue((r.cuerpo as Map<*, *>)["detalles"].toString().contains("EN_REVISION"))
+        assertEquals(datos, (almacen.leer() as LecturaDeDerecho.Valida).datos)
+    }
+
+    @Test
+    fun `un reembolso confirmado cierra la puerta aunque la confirmacion sea de hoy, con motivo REEMBOLSADO`() {
+        almacen.guardar(DatosDeDerecho(CompraInicial(t0.minus(Duration.ofDays(10)), reembolsada = true), null, t0))
+        val r = puerta().verificar()!!
+        assertEquals(403, r.estado)
+        assertTrue((r.cuerpo as Map<*, *>)["detalles"].toString().contains("REEMBOLSADO"))
+    }
 }

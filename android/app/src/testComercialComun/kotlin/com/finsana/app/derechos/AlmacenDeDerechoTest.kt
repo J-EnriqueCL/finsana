@@ -218,4 +218,41 @@ class AlmacenDeDerechoTest {
             fail("leer sin carpeta no debe lanzar")
         }
     }
+
+    @Test
+    fun `la marca de revision se guarda y se lee, y por omision es falsa`() {
+        val a = almacen()
+        a.guardar(datos.copy(enRevision = true))
+        assertTrue((a.leer() as LecturaDeDerecho.Valida).datos.enRevision)
+        a.guardar(datos)
+        assertFalse((a.leer() as LecturaDeDerecho.Valida).datos.enRevision)
+    }
+
+    @Test
+    fun `un archivo escrito antes de los contracargos (sin el campo) se lee como sin revision, y sigue firmado y valido`() {
+        val firmador = Hmac()
+        val a = almacen(firmador = firmador)
+        a.guardar(datos)
+        val partes = String(archivo().readBytes(), Charsets.US_ASCII).split('.')
+        val payload = String(Base64.getDecoder().decode(partes[0]), Charsets.UTF_8)
+        assertTrue(payload.contains("\"enRevision\":false,"))
+        val antiguo = payload.replace("\"enRevision\":false,", "").toByteArray(Charsets.UTF_8)
+        archivo().writeBytes(Base64.getEncoder().encode(antiguo) + '.'.code.toByte() + Base64.getEncoder().encode(firmador.firmar(antiguo)))
+        val l = a.leer()
+        assertTrue(l.toString(), l is LecturaDeDerecho.Valida)
+        assertFalse((l as LecturaDeDerecho.Valida).datos.enRevision)
+        assertEquals(datos, l.datos)
+    }
+
+    @Test
+    fun `quitar o agregar la marca de revision a mano deja el archivo alterado`() {
+        val firmador = Hmac()
+        val a = almacen(firmador = firmador)
+        a.guardar(datos.copy(enRevision = true))
+        val partes = String(archivo().readBytes(), Charsets.US_ASCII).split('.')
+        val payload = String(Base64.getDecoder().decode(partes[0]), Charsets.UTF_8)
+        val editado = payload.replace("\"enRevision\":true", "\"enRevision\":false").toByteArray(Charsets.UTF_8)
+        archivo().writeBytes(Base64.getEncoder().encode(editado) + '.'.code.toByte() + partes[1].toByteArray(Charsets.US_ASCII))
+        assertTrue("quitar la marca sin la clave no vale", a.leer() is LecturaDeDerecho.Alterada)
+    }
 }

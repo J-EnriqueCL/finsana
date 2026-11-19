@@ -6,6 +6,7 @@ import com.finsana.app.api.ControlAbierto
 import com.finsana.app.api.Solicitud
 import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.derechos.AlmacenDeDerecho
+import com.finsana.app.derechos.CompraInicial
 import com.finsana.app.derechos.DatosDeDerecho
 import com.finsana.app.derechos.EstadoSuscripcion
 import com.finsana.app.derechos.EvaluadorDeDerecho
@@ -463,5 +464,62 @@ class ComprasTest {
         assertEquals(d, datos())
         almacen.guardar(d.copy(sincronizacionPendiente = false))
         assertFalse(datos()!!.sincronizacionPendiente)
+    }
+
+    @Test
+    fun `la respuesta del servicio trae la marca de revision y si falta o no es verdadera no hay revision`() {
+        val con = { extra: String -> """{"compraInicial":{"compradaEn":"2026-11-18T11:59:00Z","reembolsada":false},"suscripcion":null,"ultimaConfirmacion":"2026-11-18T12:00:00Z"$extra}""" }
+        for ((extra, esperado) in listOf("" to false, ",\"enRevision\":false" to false, ",\"enRevision\":true" to true, ",\"enRevision\":\"true\"" to false, ",\"enRevision\":1" to false)) {
+            servidor.respuesta = { RespuestaHttp(200, con(extra)) }
+            val r = servicioHttp().consultar()
+            assertTrue(r.toString(), r is ResultadoDelServicio.Concedido)
+            assertEquals(extra, esperado, (r as ResultadoDelServicio.Concedido).datos.enRevision)
+        }
+    }
+
+    @Test
+    fun `sincronizar con una cuenta en revision pregunta al servicio y aplica lo que confirme, sin tocar el estado de compra`() {
+        val s = servicio()
+        almacen.guardar(DatosDeDerecho(CompraInicial(Instant.parse("2026-11-01T00:00:00Z")), null, ahora.minusSeconds(60), enRevision = true))
+        servidor.respuesta = { RespuestaHttp(200, Servidor.derecho("2026-11-01T00:00:00Z")) } // Google ya confirmo: sin revision
+        s.sincronizarSiHaceFalta()
+        assertEquals(1, servidor.solicitudes.size)
+        assertTrue(servidor.solicitudes[0].url.endsWith("/functions/v1/consultar"))
+        assertFalse(datos()!!.enRevision)
+        assertEquals(FaseDeCompra.INACTIVO, s.estado.fase)
+    }
+
+    @Test
+    fun `una respuesta vacia, una caida o la falta de sesion no cambian nada ni renuevan la gracia`() {
+        val antes = DatosDeDerecho(CompraInicial(Instant.parse("2026-11-01T00:00:00Z")), null, ahora.minusSeconds(3 * 86_400), enRevision = true)
+        for (caso in 0..2) {
+            almacen.guardar(antes)
+            servidor.solicitudes.clear()
+            when (caso) {
+                0 -> servidor.respuesta = { RespuestaHttp(200, Servidor.derecho(null)) }
+                1 -> servidor.respuesta = { throw IOException("sin red") }
+                else -> sesion = null
+            }
+            servicio().sincronizarSiHaceFalta()
+            assertEquals("caso $caso: sigue igual", antes, datos())
+            sesion = "acceso-de-prueba"
+        }
+    }
+
+    @Test
+    fun `la sincronizacion respeta el limite de una vez al dia y no se hace sin compras`() {
+        val s = servicio()
+        s.sincronizarSiHaceFalta() // sin nada guardado
+        assertTrue(servidor.solicitudes.isEmpty())
+        almacen.guardar(DatosDeDerecho(CompraInicial(Instant.parse("2026-11-01T00:00:00Z")), null, ahora.minusSeconds(23 * 3600)))
+        s.sincronizarSiHaceFalta()
+        assertTrue("confirmada hace 23 horas: no hace falta", servidor.solicitudes.isEmpty())
+        almacen.guardar(DatosDeDerecho(CompraInicial(Instant.parse("2026-11-01T00:00:00Z")), null, ahora.minusSeconds(24 * 3600)))
+        s.sincronizarSiHaceFalta()
+        assertEquals("confirmada hace 24 horas: toca", 1, servidor.solicitudes.size)
+        almacen.guardar(DatosDeDerecho(null, null, ahora.minusSeconds(10 * 86_400)))
+        servidor.solicitudes.clear()
+        s.sincronizarSiHaceFalta()
+        assertTrue("sin compra ni suscripcion no hay nada que confirmar", servidor.solicitudes.isEmpty())
     }
 }

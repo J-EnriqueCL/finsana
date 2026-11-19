@@ -57,5 +57,7 @@ class PuertaDeDerecho(private val almacen: AlmacenDeDerecho, private val reloj: 
  * lo propio de la compra (estado, productos y oferta); por omisión nada.
  */
 fun rutasDerecho(puerta: PuertaDeDerecho, extra: () -> Map<String, Any?> = { emptyMap() }): List<Ruta> = listOf(
-    Ruta("GET", "/derecho") { Respuesta.ok(puerta.aJson() + extra()) },
+    // Primero lo extra (el estado de la compra) y DESPUÉS el derecho: una restauración guarda el derecho antes de marcarse como terminada, así que el derecho
+    // que se lee aquí nunca es más viejo que la fase que se informa (sin esto, la interfaz podía ver «completada» con el derecho anterior y dejar de consultar).
+    Ruta("GET", "/derecho") { val adicional = extra(); Respuesta.ok(puerta.aJson() + adicional) },
 )

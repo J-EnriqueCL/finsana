@@ -11,6 +11,7 @@ import com.finsana.app.datos.Respaldo
 import com.finsana.app.derechos.AlmacenDeDerecho
 import com.finsana.app.derechos.CompraInicial
 import com.finsana.app.derechos.DatosDeDerecho
+import com.finsana.app.derechos.EvaluadorDeDerecho
 import com.finsana.app.derechos.FuenteDeTiempo
 import com.finsana.app.derechos.KeystoreHmac
 import com.finsana.app.derechos.LecturaDeDerecho
@@ -83,6 +84,7 @@ class AutopruebasDerechosActivity : Activity() {
                 intent.getStringExtra("servicio")?.let { TransporteFalso.servicioCaido = it == "caido" }
                 intent.getStringExtra("play")?.let { ClienteDeComprasFalso.sinPlay = it == "off" }
                 intent.getStringExtra("borrado")?.let { TransporteFalso.fallaElBorrado = it == "falla" }
+                intent.getStringExtra("compra")?.let { TransporteFalso.estadoDeLaCompra = if (it in setOf("normal", "reembolsado", "en-revision")) it else "normal" }
                 Log.i(ETIQUETA, "Compras simuladas configuradas")
                 finish()
                 return
@@ -161,6 +163,30 @@ class AutopruebasDerechosActivity : Activity() {
     private fun archivoDe(carpeta: File) = carpeta.listFiles { f -> f.name.endsWith(".dat") }!!.single()
 
     private fun casos(): List<Caso> = listOf(
+        Caso("Keystore real: un contracargo en revision se guarda firmado y no concede derecho; quitar la marca a mano deja el archivo alterado") {
+            val carpeta = carpetaTemporal()
+            val k = KeystoreHmac("finsana-derecho-hmac-autoprueba")
+            try {
+                val cuenta = CuentaId.de(uidA)
+                val t = TiempoFalso(Instant.parse("2026-11-18T12:00:00Z"))
+                val almacen = AlmacenDeDerecho(carpeta, cuenta, k, t)
+                val datos = DatosDeDerecho(compra = CompraInicial(Instant.parse("2026-11-01T00:00:00Z")), ultimaConfirmacion = t.ahora, enRevision = true)
+                almacen.guardar(datos)
+                val l = almacen.leer()
+                exigir(l is LecturaDeDerecho.Valida && l.datos.enRevision, "la marca de revision debia leerse: $l")
+                val r = EvaluadorDeDerecho.evaluar((l as LecturaDeDerecho.Valida).datos, t.ahora)
+                exigir(!r.vigente && r.motivo == MotivoDeDerecho.EN_REVISION, "en revision no debe haber derecho: $r")
+                val archivo = archivoDe(carpeta)
+                val partes = String(archivo.readBytes(), Charsets.US_ASCII).split('.')
+                val claro = String(Base64.getDecoder().decode(partes[0]), Charsets.UTF_8)
+                exigir(claro.contains("\"enRevision\":true"), "la marca debe ir en el archivo")
+                val editado = claro.replace("\"enRevision\":true", "\"enRevision\":false").toByteArray(Charsets.UTF_8)
+                archivo.writeBytes(Base64.getEncoder().encode(editado) + '.'.code.toByte() + partes[1].toByteArray(Charsets.US_ASCII))
+                exigir(almacen.leer() is LecturaDeDerecho.Alterada, "quitar la marca a mano debe dejar el archivo alterado")
+            } finally {
+                k.olvidarClave()
+            }
+        },
         Caso("Keystore real: firma y verifica; un byte distinto o una clave perdida no verifican; la siguiente firma crea una clave nueva") {
             val k = KeystoreHmac("finsana-derecho-hmac-autoprueba")
             try {

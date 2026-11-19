@@ -94,7 +94,8 @@ class ClienteDelServicio(
         val susc = (m["suscripcion"] as? Map<*, *>)?.let { Suscripcion(EstadoSuscripcion.valueOf(it["estado"] as String), Instant.parse(it["vigenteHasta"] as String)) }
         val confirmada = (m["ultimaConfirmacion"] as? String)?.let { Instant.parse(it) }
         // Un derecho sin ninguna fuente no concede nada: se devuelve tal cual (vacío) para que la app lo muestre como «sin derecho».
-        ResultadoDelServicio.Concedido(DatosDeDerecho(compra, susc, confirmada))
+        // «enRevision» falta en respuestas antiguas: faltar es «sin revisión». Un valor que no es verdadero no suspende nada.
+        ResultadoDelServicio.Concedido(DatosDeDerecho(compra, susc, confirmada, enRevision = m["enRevision"] == true))
     } catch (e: Exception) {
         ResultadoDelServicio.NoDisponible // una respuesta ilegible no se interpreta como concesión
     }

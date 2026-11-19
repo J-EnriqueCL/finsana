@@ -180,4 +180,48 @@ class DerechoTest {
         val d = DatosDeDerecho(CompraInicial(t0), Suscripcion(EstadoSuscripcion.ACTIVA, t0.plus(dias(50))), t0)
         assertEquals(evaluar(d, t0.plus(dias(3))), evaluar(d, t0.plus(dias(3))))
     }
+
+    // ------------------------------------------------------------------------------------------------ contracargo en revisión
+    @Test
+    fun `un contracargo en revision no concede derecho aunque la compra este vigente y la confirmacion sea de ahora`() {
+        val d = DatosDeDerecho(CompraInicial(t0), null, t0, enRevision = true)
+        val r = evaluar(d, t0)
+        assertFalse(r.vigente)
+        assertEquals(MotivoDeDerecho.EN_REVISION, r.motivo)
+        assertEquals(t0.plus(DURACION_COMPRA_INICIAL), r.vigenteHasta)
+        assertFalse("no pide conectarse: la revision no se arregla con una confirmacion del telefono", r.requiereConfirmar)
+    }
+
+    @Test
+    fun `la revision manda sobre la suscripcion vigente y sobre la compra reembolsada, y no tiene gracia`() {
+        val susc = Suscripcion(EstadoSuscripcion.ACTIVA, t0.plus(dias(300)))
+        assertEquals(MotivoDeDerecho.EN_REVISION, evaluar(DatosDeDerecho(null, susc, t0, enRevision = true), t0.plus(dias(1))).motivo)
+        assertEquals(MotivoDeDerecho.EN_REVISION, evaluar(DatosDeDerecho(CompraInicial(t0, reembolsada = true), susc, t0, enRevision = true), t0.plus(dias(1))).motivo)
+        // con el reloj atrasado o sin confirmar sigue siendo «en revision», no «sin confirmar»: el motivo honesto es el contracargo
+        assertEquals(MotivoDeDerecho.EN_REVISION, evaluar(DatosDeDerecho(null, susc, null, enRevision = true), t0.plus(dias(1))).motivo)
+        assertEquals(MotivoDeDerecho.EN_REVISION, evaluar(DatosDeDerecho(null, susc, t0, enRevision = true), t0.plus(dias(30))).motivo)
+    }
+
+    @Test
+    fun `sin revision todo sigue igual y la marca por omision es falsa y quitarla devuelve el derecho`() {
+        assertFalse(DatosDeDerecho().enRevision)
+        val d = DatosDeDerecho(CompraInicial(t0), null, t0)
+        assertTrue(evaluar(d, t0.plus(dias(1))).vigente)
+        assertFalse(evaluar(d.copy(enRevision = true), t0.plus(dias(1))).vigente)
+        assertTrue(evaluar(d.copy(enRevision = true).copy(enRevision = false), t0.plus(dias(1))).vigente)
+    }
+
+    @Test
+    fun `la gracia de 7 dias solo cubre la falta de confirmacion y un reembolso confirmado termina el derecho el mismo dia`() {
+        val susc = Suscripcion(EstadoSuscripcion.ACTIVA, t0.plus(dias(300)))
+        // confirmada hace un dia: vigente
+        assertTrue(evaluar(DatosDeDerecho(null, susc, t0), t0.plus(dias(1))).vigente)
+        // la misma confirmacion reciente, pero con el reembolso ya conocido: sin derecho, sin esperar a que se agote la gracia
+        val reembolsada = evaluar(DatosDeDerecho(null, Suscripcion(EstadoSuscripcion.REEMBOLSADA, t0.plus(dias(300))), t0), t0.plus(dias(1)))
+        assertFalse(reembolsada.vigente)
+        assertEquals(MotivoDeDerecho.REEMBOLSADO, reembolsada.motivo)
+        // y sin red la gracia sigue siendo de 7 dias exactos
+        assertTrue(evaluar(DatosDeDerecho(null, susc, t0), t0.plus(dias(7))).vigente)
+        assertEquals(MotivoDeDerecho.SIN_CONFIRMAR, evaluar(DatosDeDerecho(null, susc, t0), t0.plus(dias(7)).plusSeconds(1)).motivo)
+    }
 }

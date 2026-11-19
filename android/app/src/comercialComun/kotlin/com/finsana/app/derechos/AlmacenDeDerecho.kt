@@ -106,6 +106,8 @@ class AlmacenDeDerecho(
                 suscripcion = (m["suscripcion"] as? Map<*, *>)?.let { Suscripcion(EstadoSuscripcion.valueOf(it["estado"] as String), Instant.parse(it["vigenteHasta"] as String)) },
                 ultimaConfirmacion = (m["ultimaConfirmacion"] as? String)?.let { Instant.parse(it) },
                 sincronizacionPendiente = m["sincronizacionPendiente"] == true,
+                // Los archivos escritos antes de los contracargos no traen este campo: faltar es «sin revisión».
+                enRevision = m["enRevision"] == true,
             )
             val a = m["ancla"] as Map<*, *>
             val ancla = AnclaDeTiempo(Instant.parse(a["instante"] as String), (a["arranqueMs"] as java.math.BigDecimal).toLong(), (a["idArranque"] as java.math.BigDecimal).toLong())
@@ -138,6 +140,7 @@ class AlmacenDeDerecho(
             "suscripcion" to datos.suscripcion?.let { mapOf("estado" to it.estado.name, "vigenteHasta" to it.vigenteHasta.toString()) },
             "ultimaConfirmacion" to datos.ultimaConfirmacion?.toString(),
             "sincronizacionPendiente" to datos.sincronizacionPendiente,
+            "enRevision" to datos.enRevision,
             "ancla" to mapOf("instante" to ahora.toString(), "arranqueMs" to tiempo.relojDeArranqueMs(), "idArranque" to tiempo.idDeArranque()),
             "maximoVisto" to maxOf(maximoVisto, ahora).toString(),
         )

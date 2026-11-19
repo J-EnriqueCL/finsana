@@ -12,7 +12,11 @@ import java.time.Instant
 /** Duración de la compra inicial: 365 días exactos desde el instante de la compra (no desde el primer análisis). */
 val DURACION_COMPRA_INICIAL: Duration = Duration.ofDays(365)
 
-/** Cuánto vale una confirmación sin red: pasados 7 días desde la última, el derecho deja de aplicarse hasta confirmar de nuevo. */
+/**
+ * Cuánto vale una confirmación sin red: pasados 7 días desde la última, el derecho deja de aplicarse hasta confirmar de nuevo. Es una gracia SOLO para la falta
+ * de red o un fallo temporal al confirmar: un reembolso, una revocación o un contracargo en revisión que Google ya confirmó NO tienen gracia (terminan el derecho
+ * en cuanto el teléfono lo sabe, que es la siguiente sincronización).
+ */
 val GRACIA_SIN_CONFIRMAR: Duration = Duration.ofDays(7)
 
 /** La compra inicial. [reembolsada] cubre reembolso y revocación. */
@@ -53,6 +57,8 @@ data class DatosDeDerecho(
     val ultimaConfirmacion: Instant? = null,
     /** Derecho PROVISIONAL (S8): se concedió por una compra validada localmente porque el servicio no respondió; falta confirmarlo con el servicio. */
     val sincronizacionPendiente: Boolean = false,
+    /** Google está revisando un contracargo de esta cuenta: mientras dure NO hay derecho. Solo el servicio lo levanta, cuando Google confirma que la compra sigue válida. */
+    val enRevision: Boolean = false,
 ) {
     companion object {
         val NINGUNO = DatosDeDerecho()
@@ -82,6 +88,9 @@ enum class MotivoDeDerecho {
 
     /** El reloj del teléfono está por detrás de la última confirmación: no se puede confiar en la fecha; se trata como sin confirmar. */
     RELOJ_ATRASADO,
+
+    /** Google está revisando un contracargo: no hay derecho hasta que confirme que la compra sigue válida (o termina en reembolso). */
+    EN_REVISION,
 }
 
 /** Resultado de evaluar el derecho. [vigenteHasta] es el vencimiento efectivo (el máximo entre las fuentes aplicables), si lo hay. */
@@ -107,7 +116,8 @@ object EvaluadorDeDerecho {
      *  2. El derecho efectivo es el MÁXIMO entre las fuentes que aún no vencen.
      *  3. Si hay una fuente vigente por fecha, solo cuenta con confirmación de 7 días o menos (y un reloj que no esté por detrás de la confirmación).
      *     Pasado el vencimiento no hay gracia extra.
-     *  4. Sin derecho: nivel gratuito. Esta función NUNCA decide nada sobre lo ya creado.
+     *  4. Un contracargo en revisión manda sobre todo lo anterior: sin derecho y sin gracia, aunque haya una fuente vigente y una confirmación reciente.
+     *  5. Sin derecho: nivel gratuito. Esta función NUNCA decide nada sobre lo ya creado.
      */
     fun evaluar(datos: DatosDeDerecho, ahora: Instant): ResultadoDeDerecho {
         val tramos = buildList {
@@ -117,6 +127,8 @@ object EvaluadorDeDerecho {
         val sinDerecho = { motivo: MotivoDeDerecho, hasta: Instant? ->
             ResultadoDeDerecho(false, motivo, hasta, null, datos.ultimaConfirmacion)
         }
+
+        if (datos.enRevision) return sinDerecho(MotivoDeDerecho.EN_REVISION, tramos.filter { it.aplicable }.maxOfOrNull { it.hasta })
 
         val vigentes = tramos.filter { it.aplicable && ahora.isBefore(it.hasta) }
         if (vigentes.isEmpty()) return sinDerecho(motivoSinFuente(datos, ahora), tramos.filter { it.aplicable }.maxOfOrNull { it.hasta })

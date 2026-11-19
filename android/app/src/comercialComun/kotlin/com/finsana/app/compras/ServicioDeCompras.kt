@@ -12,6 +12,9 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Executor
 
+/** Cada cuánto, como mucho, se confirma el derecho con el servicio al abrir la app. */
+val CONFIRMAR_CADA: Duration = Duration.ofHours(24)
+
 enum class FaseDeCompra { INACTIVO, ESPERANDO_PLAY, VERIFICANDO, COMPLETADA, PROVISIONAL, PENDIENTE, CANCELADA, RECHAZADA, ERROR }
 
 /** Estado de la compra en curso o de la última. [codigo] es fijo (nunca datos de la persona). */
@@ -91,10 +94,67 @@ class ServicioDeCompras(
         return true
     }
 
-    /** Si quedó un derecho provisional, intenta confirmarlo (se llama al abrir la cuenta). No cambia nada si no hay nada pendiente. */
+    /**
+     * Se llama al abrir la cuenta y al abrir la pantalla. Sin red no cambia nada (la gracia de 7 días de [EvaluadorDeDerecho] lo cubre).
+     *  - Derecho provisional (el servicio no respondió al comprar): lo confirma con Play y el servicio.
+     *  - Contracargo en revisión: pregunta al servicio en cada apertura, porque solo él sabe cuándo Google confirma que la compra sigue válida o la reembolsa.
+     *  - Con alguna compra o suscripción y la última confirmación de hace [CONFIRMAR_CADA] o más (o ninguna): confirma con el servicio. Así un reembolso, una
+     *    revocación o un contracargo que Google ya confirmó terminan el derecho aquí, sin esperar a que la gracia se agote.
+     * Nada de esto toca lo ya creado ni la exportación.
+     */
     fun sincronizarSiHaceFalta() {
-        val pendiente = (almacen.leer() as? LecturaDeDerecho.Valida)?.datos?.sincronizacionPendiente == true
-        if (pendiente) restaurar()
+        val lectura = almacen.leer() as? LecturaDeDerecho.Valida ?: return
+        val datos = lectura.datos
+        when {
+            datos.sincronizacionPendiente -> restaurar()
+            datos.enRevision || necesitaConfirmar(datos, lectura.relojSospechoso) -> sincronizarConElServicio()
+        }
+    }
+
+    private fun necesitaConfirmar(datos: DatosDeDerecho, relojSospechoso: Boolean): Boolean {
+        if (datos.compra == null && datos.suscripcion == null) return false
+        val ultima = datos.ultimaConfirmacion ?: return true
+        val ahora = Instant.now(reloj)
+        return relojSospechoso || ahora.isBefore(ultima) || Duration.between(ultima, ahora) >= CONFIRMAR_CADA
+    }
+
+    @Volatile
+    private var sincronizando = false
+
+    /** Confirma con el servicio (sin Google Play) y aplica lo que responda. En segundo plano; una sola a la vez; no toca [estado] (no hay compra en curso). */
+    private fun sincronizarConElServicio() {
+        synchronized(this) {
+            if (sincronizando || estado.enCurso) return
+            sincronizando = true
+        }
+        ejecutor.execute {
+            try {
+                aplicarDelServicio(servicio.consultar())
+            } finally {
+                sincronizando = false
+            }
+        }
+    }
+
+    /**
+     * Aplica la respuesta del servicio. Lo que el servicio confirma manda (reembolsada, en revisión, vencimiento); solo la confirmación del servicio refresca
+     * `ultimaConfirmacion`. Una respuesta vacía, una caída, la falta de red o de sesión NO cambian nada: no concede, no quita y no renueva la gracia.
+     */
+    internal fun aplicarDelServicio(r: ResultadoDelServicio) {
+        val s = (r as? ResultadoDelServicio.Concedido)?.datos ?: return
+        if (s.compra == null && s.suscripcion == null) return
+        val local = (almacen.leer() as? LecturaDeDerecho.Valida)?.datos ?: DatosDeDerecho.NINGUNO
+        runCatching {
+            almacen.guardar(
+                DatosDeDerecho(
+                    compra = s.compra ?: local.compra,
+                    suscripcion = s.suscripcion ?: local.suscripcion,
+                    ultimaConfirmacion = s.ultimaConfirmacion ?: Instant.now(reloj),
+                    sincronizacionPendiente = false,
+                    enRevision = s.enRevision,
+                ),
+            )
+        }
     }
 
     private fun restaurarCon(lista: List<CompraDePlay>?): EstadoDeCompra {

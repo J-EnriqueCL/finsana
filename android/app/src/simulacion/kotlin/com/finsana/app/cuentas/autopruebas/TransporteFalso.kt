@@ -58,6 +58,10 @@ object TransporteFalso : TransporteHttp {
     @Volatile
     var servicioCaido = false
 
+    /** Lo que Google le dice al servicio simulado de TODAS las compras: `normal`, `reembolsado` (reembolso o revocacion) o `en-revision` (contracargo pendiente). */
+    @Volatile
+    var estadoDeLaCompra = "normal"
+
     /** Simula que el servidor revoca todos los tokens de renovación. */
     @Volatile
     var revocarRefrescos = false
@@ -122,9 +126,10 @@ object TransporteFalso : TransporteHttp {
 
     private fun derechoJson(cuenta: String): String {
         val d = derechosPorCuenta[cuenta]
-        val compra = d?.first?.let { """{"compradaEn":"$it","reembolsada":false}""" } ?: "null"
-        val susc = d?.second?.let { """{"estado":"ACTIVA","vigenteHasta":"$it"}""" } ?: "null"
-        return """{"compraInicial":$compra,"suscripcion":$susc,"ultimaConfirmacion":"${java.time.Instant.now()}"}"""
+        val reembolsada = estadoDeLaCompra == "reembolsado"
+        val compra = d?.first?.let { """{"compradaEn":"$it","reembolsada":$reembolsada}""" } ?: "null"
+        val susc = d?.second?.let { """{"estado":"${if (reembolsada) "REEMBOLSADA" else "ACTIVA"}","vigenteHasta":"$it"}""" } ?: "null"
+        return """{"compraInicial":$compra,"suscripcion":$susc,"ultimaConfirmacion":"${java.time.Instant.now()}","enRevision":${estadoDeLaCompra == "en-revision"}}"""
     }
 
     private fun verificarCompra(s: SolicitudHttp): RespuestaHttp {

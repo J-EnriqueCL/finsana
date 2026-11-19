@@ -107,6 +107,8 @@ open class ComplementosComerciales(
 
     override fun enlazar(pantalla: PantallaDeArchivos) {
         this.pantalla = pantalla
+        // Cada vez que se abre la pantalla: si toca, confirmar el derecho con el servicio (reembolsos, revocaciones y contracargos). No bloquea la apertura.
+        servicioDeCompras.sincronizarSiHaceFalta()
         respaldoDeLaCuenta?.selector = object : SelectorArchivos {
             override fun guardar(nombreSugerido: String) = pantalla.solicitarGuardar(CODIGO_RESPALDO_GUARDAR, nombreSugerido)
             override fun abrir() = pantalla.solicitarAbrir(CODIGO_RESPALDO_ABRIR)

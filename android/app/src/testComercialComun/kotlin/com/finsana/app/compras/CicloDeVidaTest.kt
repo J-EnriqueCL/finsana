@@ -87,11 +87,20 @@ class CicloDeVidaTest {
         var compraEn: Instant? = null
         var reembolsada = false
         var suscripcion: Pair<EstadoSuscripcion, Instant>? = null
+
+        /** Un contracargo en revision que Google aun no resuelve. */
+        var enRevision = false
+
+        /** Estado HTTP de la respuesta (200 normal; 503 = el servicio falla un momento). */
+        var estadoHttp = 200
+        var llamadas = 0
         override fun enviar(solicitud: SolicitudHttp): RespuestaHttp {
+            llamadas++
             if (!enLinea) throw IOException("sin red")
+            if (estadoHttp != 200) return RespuestaHttp(estadoHttp, """{"codigo":"ERROR"}""")
             val compra = compraEn?.let { """{"compradaEn":"$it","reembolsada":$reembolsada}""" } ?: "null"
             val susc = suscripcion?.let { """{"estado":"${it.first}","vigenteHasta":"${it.second}"}""" } ?: "null"
-            return RespuestaHttp(200, """{"compraInicial":$compra,"suscripcion":$susc,"ultimaConfirmacion":"$t"}""")
+            return RespuestaHttp(200, """{"compraInicial":$compra,"suscripcion":$susc,"ultimaConfirmacion":"$t","enRevision":$enRevision}""")
         }
     }
 
@@ -315,5 +324,152 @@ class CicloDeVidaTest {
         servicio.sincronizarSiHaceFalta()
         assertTrue(puertaAbierta())
         assertFalse("ya sincronizado", derechoLocal()!!.sincronizacionPendiente)
+    }
+
+    // ------------------------------------------------------------------------------------------------ reembolsos, revocaciones y contracargos (sincronizacion)
+    @Test
+    fun `reembolso confirmado - al abrir la app termina el derecho de inmediato, aunque la ultima confirmacion tenga solo dos dias y no haya gracia`() {
+        compra()
+        pasan(dias(2))
+        servidor.reembolsada = true // Google lo reembolsa
+        assertTrue("el telefono aun no lo sabe", puertaAbierta())
+
+        servicio.sincronizarSiHaceFalta() // al abrir la app (hace mas de un dia de la ultima confirmacion)
+        assertFalse("en la siguiente sincronizacion termina, sin esperar los 7 dias de gracia", puertaAbierta())
+        assertEquals(MotivoDeDerecho.REEMBOLSADO, motivo())
+        assertEquals(403, puerta.verificar()!!.estado)
+        assertNotNull("lo ya creado y la exportacion no dependen de esto: el derecho local sigue y solo se cierra crear analisis", derechoLocal())
+    }
+
+    @Test
+    fun `suscripcion revocada o reembolsada - tambien termina en la siguiente sincronizacion`() {
+        servidor.suscripcion = EstadoSuscripcion.ACTIVA to t.plus(dias(300))
+        play.siguiente = ResultadoDeCompra.Exitosa(compraDePlay(TipoDeCompra.SUSCRIPCION))
+        servicio.comprar(TipoDeCompra.SUSCRIPCION, null)
+        assertTrue(puertaAbierta())
+        pasan(dias(2))
+        servidor.suscripcion = EstadoSuscripcion.REEMBOLSADA to t.plus(dias(300))
+        servicio.sincronizarSiHaceFalta()
+        assertFalse(puertaAbierta())
+        assertEquals(MotivoDeDerecho.REEMBOLSADO, motivo())
+    }
+
+    @Test
+    fun `contracargo pendiente - no concede derecho mientras Google lo revisa, sin gracia y sin tocar lo ya creado`() {
+        compra()
+        pasan(dias(2))
+        servidor.enRevision = true
+        servicio.sincronizarSiHaceFalta()
+        assertFalse("en revision no hay derecho", puertaAbierta())
+        assertEquals(MotivoDeDerecho.EN_REVISION, motivo())
+        assertEquals(403, puerta.verificar()!!.estado)
+        assertNotNull(derechoLocal())
+        assertTrue(derechoLocal()!!.enRevision)
+        assertNotNull("la compra sigue en el almacen: no se pierde nada", derechoLocal()!!.compra)
+    }
+
+    @Test
+    fun `una cuenta en revision se vuelve a preguntar en cada apertura, y solo se libera cuando el servicio confirma que la compra sigue valida`() {
+        compra()
+        pasan(dias(2))
+        servidor.enRevision = true
+        servicio.sincronizarSiHaceFalta()
+        assertFalse(puertaAbierta())
+
+        val llamadas = servidor.llamadas
+        pasan(Duration.ofMinutes(5)) // a los pocos minutos, otra apertura: sigue en revision y vuelve a preguntar
+        servicio.sincronizarSiHaceFalta()
+        assertEquals("se pregunta de nuevo aunque haya pasado poco", llamadas + 1, servidor.llamadas)
+        assertFalse("el servicio dice que sigue en revision", puertaAbierta())
+
+        servidor.enLinea = false
+        pasan(dias(30))
+        servicio.sincronizarSiHaceFalta()
+        assertFalse("sin red no se levanta nunca, ni con el tiempo", puertaAbierta())
+        assertEquals(MotivoDeDerecho.EN_REVISION, motivo())
+
+        servidor.enLinea = true
+        servidor.enRevision = false // Google confirmo que la compra sigue valida
+        servicio.sincronizarSiHaceFalta()
+        assertFalse("la revision termino", derechoLocal()!!.enRevision)
+        assertTrue("con la compra vigente por fecha, la puerta se abre otra vez", puertaAbierta() || motivo() == MotivoDeDerecho.VENCIDO)
+    }
+
+    @Test
+    fun `un contracargo que Google termina reembolsando cierra el derecho para siempre`() {
+        compra()
+        pasan(dias(2))
+        servidor.enRevision = true
+        servicio.sincronizarSiHaceFalta()
+        assertEquals(MotivoDeDerecho.EN_REVISION, motivo())
+        servidor.enRevision = false
+        servidor.reembolsada = true
+        servicio.sincronizarSiHaceFalta()
+        assertFalse(puertaAbierta())
+        assertEquals(MotivoDeDerecho.REEMBOLSADO, motivo())
+        assertFalse(derechoLocal()!!.enRevision)
+    }
+
+    @Test
+    fun `restaurar con una compra en Play mientras hay revision NO la levanta`() {
+        compra()
+        pasan(dias(2))
+        servidor.enRevision = true
+        play.existentes = listOf(compraDePlay(hecha = t))
+        assertTrue(servicio.restaurar())
+        assertFalse(puertaAbierta())
+        assertEquals(MotivoDeDerecho.EN_REVISION, motivo())
+    }
+
+    @Test
+    fun `la gracia de 7 dias vale para la falta de red y para un fallo temporal del servicio, y solo para eso`() {
+        compra()
+        pasan(dias(3))
+        servidor.enLinea = false
+        servicio.sincronizarSiHaceFalta()
+        assertTrue("sin red, a los 3 dias sigue abierta", puertaAbierta())
+
+        pasan(dias(3))
+        servidor.enLinea = true
+        servidor.estadoHttp = 503 // el servicio falla un momento
+        servicio.sincronizarSiHaceFalta()
+        assertTrue("un fallo temporal no quita ni renueva: a los 6 dias sigue abierta", puertaAbierta())
+        assertEquals("y tampoco renueva la confirmacion", inicio, derechoLocal()!!.ultimaConfirmacion)
+
+        pasan(dias(2))
+        servicio.sincronizarSiHaceFalta()
+        assertFalse("pasados los 7 dias sin confirmar, se cierra hasta confirmar", puertaAbierta())
+        assertEquals(MotivoDeDerecho.SIN_CONFIRMAR, motivo())
+
+        servidor.estadoHttp = 200
+        servicio.sincronizarSiHaceFalta()
+        assertTrue("al volver el servicio se confirma y se abre", puertaAbierta())
+    }
+
+    @Test
+    fun `una confirmacion normal con el servicio renueva la gracia y no cambia nada mas`() {
+        compra()
+        val comprada = derechoLocal()!!.compra
+        pasan(dias(3))
+        servicio.sincronizarSiHaceFalta()
+        assertEquals(t, derechoLocal()!!.ultimaConfirmacion)
+        assertEquals(comprada, derechoLocal()!!.compra)
+        assertTrue(puertaAbierta())
+        pasan(dias(6))
+        assertTrue("seis dias despues de la nueva confirmacion sigue abierta", puertaAbierta())
+    }
+
+    @Test
+    fun `un derecho provisional se sigue confirmando con Play como antes`() {
+        servidor.enLinea = false
+        play.siguiente = ResultadoDeCompra.Exitosa(compraDePlay())
+        servicio.comprar(TipoDeCompra.COMPRA_INICIAL, null)
+        assertTrue(derechoLocal()!!.sincronizacionPendiente)
+        servidor.enLinea = true
+        servidor.compraEn = t
+        play.existentes = listOf(compraDePlay())
+        servicio.sincronizarSiHaceFalta()
+        assertFalse(derechoLocal()!!.sincronizacionPendiente)
+        assertTrue(puertaAbierta())
     }
 }
