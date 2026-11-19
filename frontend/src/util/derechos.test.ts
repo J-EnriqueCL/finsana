@@ -55,7 +55,7 @@ describe('derechos: textos y reglas', () => {
   })
 
   it('cada motivo del derecho tiene un texto propio y honesto, y ninguno amenaza los datos', () => {
-    const motivos: MotivoDerecho[] = ['VIGENTE', 'SIN_DERECHO', 'VENCIDO', 'SIN_CONFIRMAR', 'REEMBOLSADO', 'SUSPENDIDO', 'RELOJ_ATRASADO']
+    const motivos: MotivoDerecho[] = ['VIGENTE', 'SIN_DERECHO', 'VENCIDO', 'SIN_CONFIRMAR', 'REEMBOLSADO', 'SUSPENDIDO', 'RELOJ_ATRASADO', 'EN_REVISION']
     const titulos = new Set<string>()
     for (const motivo of motivos) {
       const t = textoDeEstado({ vigente: false, motivo, vigenteHasta: enDias(-10), fuente: null })
@@ -65,6 +65,16 @@ describe('derechos: textos y reglas', () => {
     expect(titulos.size).toBe(motivos.length) // cada motivo tiene su propio título
     expect(textoDeEstado({ vigente: true, motivo: 'VIGENTE', vigenteHasta: enDias(100), fuente: 'COMPRA_INICIAL' }).detalle).toContain('por tu compra inicial')
     expect(textoDeEstado({ vigente: true, motivo: 'VIGENTE', vigenteHasta: enDias(100), fuente: 'SUSCRIPCION' }).detalle).toContain('por tu renovación anual')
+  })
+
+  it('«en revisión» dice que no hay acceso para análisis nuevos y que los datos siguen disponibles y exportables, sin amenazar nada', () => {
+    const t = textoDeEstado({ vigente: false, motivo: 'EN_REVISION', vigenteHasta: enDias(100), fuente: null })
+    expect(t.titulo).toBe('Tu compra está en revisión')
+    expect(t.tono).toBe('alerta')
+    expect(t.detalle).toContain('no puedes crear análisis nuevos')
+    expect(t.detalle).toContain('siguen disponibles')
+    expect(t.detalle).toContain('exportarlos')
+    expect(t.detalle).not.toMatch(/perder|borrar|eliminar|bloquead|@|http/i)
   })
 
   it('las promesas comunican la renovación como acceso continuo y nunca como requisito para conservar o exportar', () => {

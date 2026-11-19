@@ -88,6 +88,7 @@ export function textoDeEstado(e: Pick<EstadoDerecho, 'vigente' | 'motivo' | 'vig
     SIN_CONFIRMAR: { titulo: 'Falta confirmar tu acceso', detalle: 'Conéctate a internet para confirmarlo. Mientras tanto no puedes crear análisis nuevos, pero todo lo demás sigue igual.', tono: 'alerta' },
     REEMBOLSADO: { titulo: 'Tu compra fue reembolsada', detalle: 'Ya no tienes acceso para crear análisis nuevos. Tus datos y tus análisis guardados siguen disponibles y puedes exportarlos.', tono: 'alerta' },
     SUSPENDIDO: { titulo: 'Tu renovación está suspendida', detalle: 'Google Play suspendió la renovación (por ejemplo, por un pago pendiente). Resuélvelo en Google Play para recuperar el acceso; tus datos no cambian.', tono: 'alerta' },
+    EN_REVISION: { titulo: 'Tu compra está en revisión', detalle: 'Google Play está revisando un cargo de tu compra. Mientras tanto no puedes crear análisis nuevos. Tus datos y tus análisis guardados siguen disponibles y puedes exportarlos.', tono: 'alerta' },
     RELOJ_ATRASADO: { titulo: 'La hora del teléfono no coincide', detalle: 'Revisa la fecha y la hora del teléfono y conéctate a internet para confirmar tu acceso.', tono: 'alerta' },
   }
   return porMotivo[e.motivo]

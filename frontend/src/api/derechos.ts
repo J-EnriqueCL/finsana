@@ -5,7 +5,7 @@ import { get, post } from './http'
  * nada de esto se usa. El derecho solo gobierna crear análisis nuevos con el motor: ver, editar y exportar lo ya creado nunca depende de él.
  */
 
-export type MotivoDerecho = 'VIGENTE' | 'SIN_DERECHO' | 'VENCIDO' | 'SIN_CONFIRMAR' | 'REEMBOLSADO' | 'SUSPENDIDO' | 'RELOJ_ATRASADO'
+export type MotivoDerecho = 'VIGENTE' | 'SIN_DERECHO' | 'VENCIDO' | 'SIN_CONFIRMAR' | 'REEMBOLSADO' | 'SUSPENDIDO' | 'RELOJ_ATRASADO' | 'EN_REVISION'
 export type TipoCompra = 'COMPRA_INICIAL' | 'SUSCRIPCION'
 export type FaseCompra = 'INACTIVO' | 'ESPERANDO_PLAY' | 'VERIFICANDO' | 'COMPLETADA' | 'PROVISIONAL' | 'PENDIENTE' | 'CANCELADA' | 'RECHAZADA' | 'ERROR'
 
