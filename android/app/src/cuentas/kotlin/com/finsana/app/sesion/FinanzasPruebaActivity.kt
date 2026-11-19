@@ -28,6 +28,10 @@ import com.finsana.app.ConfiguracionAcceso
 import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.cuentas.PantallaDeArchivos
 import com.finsana.app.MainActivity
+import com.finsana.app.apariencia.AlmacenEnPreferencias
+import com.finsana.app.apariencia.PreferenciaDeApariencia
+import com.finsana.app.apariencia.PuenteDeApariencia
+import com.finsana.app.apariencia.ScriptDeApariencia
 import com.finsana.app.transporte.ClienteWeb
 import com.finsana.app.transporte.DialogosWeb
 import com.finsana.app.transporte.EjecutorDatos
@@ -152,6 +156,7 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
         // El listener se registra ANTES de cargar la página, solo para el origen local.
         WebViewCompat.addWebMessageListener(webView, "finsanaNativo", setOf(MainActivity.ORIGEN), PuenteDeCuenta(despachador, SesionPrueba.sinCuenta, MainActivity.ORIGEN))
 
+        registrarApariencia(webView)
         inyectarCapacidades(webView, generacionDeEstaPantalla)
         // Alcance B: si la variante tiene complementos de archivos (respaldo, exportación), esta pantalla abre sus selectores.
         complementos = SesionPrueba.complementosDe(generacionDeEstaPantalla)?.also { it.enlazar(this) }
@@ -174,6 +179,18 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
             WebViewCompat.addDocumentStartJavaScript(webView, CapacidadesWeb.script(pospuesta, SesionPrueba.capacidadesExtra()), setOf(MainActivity.ORIGEN))
         } catch (e: UnsupportedOperationException) {
             // soporte retirado en tiempo de ejecución: sin capacidad
+        }
+    }
+
+    /** Alcance C: el mismo canal mínimo de apariencia que `MainActivity` (una palabra en SharedPreferences; el almacenamiento del navegador sigue apagado). */
+    private fun registrarApariencia(webView: WebView) {
+        val preferencia = PreferenciaDeApariencia(AlmacenEnPreferencias(this))
+        WebViewCompat.addWebMessageListener(webView, PuenteDeApariencia.OBJETO_JS, setOf(MainActivity.ORIGEN), PuenteDeApariencia(preferencia, MainActivity.ORIGEN))
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        try {
+            WebViewCompat.addDocumentStartJavaScript(webView, ScriptDeApariencia.script(preferencia.actual()), setOf(MainActivity.ORIGEN))
+        } catch (e: UnsupportedOperationException) {
+            // sin soporte en tiempo de ejecución: la interfaz pide la palabra por el canal al arrancar
         }
     }
 

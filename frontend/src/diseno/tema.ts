@@ -2,8 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 
 /**
  * Tema de la interfaz: «sistema» (sigue al teléfono), «claro» u «oscuro». Es solo presentación: no toca datos ni rutas.
- * La elección se guarda con `localStorage` donde exista (la PWA). Las WebView de la app Android tienen el almacenamiento del navegador
- * apagado a propósito (docs/rediseno.md §5), así que allí la elección vale mientras la app está abierta hasta que se decida cómo persistirla.
+ *
+ * Dónde se recuerda la elección:
+ * - En la app Android, por un canal MÍNIMO y aparte del de datos (`window.finsanaApariencia`): la app guarda UNA palabra en sus preferencias. La
+ *   WebView tiene el almacenamiento del navegador apagado a propósito, y así sigue. La app deja la palabra vigente en `window.finsanaTemaInicial`
+ *   antes de pintar (sin parpadeo); si el WebView no admite ese script, se pide por el canal al arrancar.
+ * - En la PWA y el navegador, con `localStorage`.
  */
 export type Tema = 'sistema' | 'claro' | 'oscuro'
 export const TEMAS: readonly Tema[] = ['sistema', 'claro', 'oscuro']
@@ -19,8 +23,42 @@ export interface Almacen {
   setItem(clave: string, valor: string): void
 }
 
+/** El canal nativo de apariencia: se le manda una palabra («leer», «sistema», «claro» u «oscuro») y responde la palabra guardada. */
+export interface PuenteApariencia {
+  postMessage(mensaje: string): void
+  onmessage: ((evento: { data: unknown }) => void) | null
+}
+
+declare global {
+  interface Window {
+    finsanaApariencia?: PuenteApariencia
+    finsanaTemaInicial?: unknown
+  }
+}
+
 export function normalizarTema(valor: unknown): Tema {
   return valor === 'claro' || valor === 'oscuro' ? valor : 'sistema'
+}
+
+const esTema = (v: unknown): v is Tema => v === 'sistema' || v === 'claro' || v === 'oscuro'
+
+/** El canal nativo, si estamos dentro de la app Android. */
+export function puenteApariencia(): PuenteApariencia | null {
+  try {
+    return typeof window !== 'undefined' && window.finsanaApariencia ? window.finsanaApariencia : null
+  } catch {
+    return null
+  }
+}
+
+/** La palabra que la app dejó en la página antes de pintar, si la dejó. */
+export function temaInicialNativo(): Tema | null {
+  try {
+    const v = typeof window === 'undefined' ? undefined : window.finsanaTemaInicial
+    return esTema(v) ? v : null
+  } catch {
+    return null
+  }
 }
 
 function almacenDelNavegador(): Almacen | null {
@@ -31,7 +69,13 @@ function almacenDelNavegador(): Almacen | null {
   }
 }
 
-export function leerTema(almacen: Almacen | null = almacenDelNavegador()): Tema {
+/** Sin [almacen] explícito: la palabra de la app Android si existe, y si no, el almacenamiento del navegador. */
+export function leerTema(almacen?: Almacen | null): Tema {
+  if (almacen === undefined) {
+    const nativo = temaInicialNativo()
+    if (nativo) return nativo
+    almacen = almacenDelNavegador()
+  }
   try {
     return normalizarTema(almacen?.getItem(CLAVE_TEMA))
   } catch {
@@ -39,9 +83,17 @@ export function leerTema(almacen: Almacen | null = almacenDelNavegador()): Tema 
   }
 }
 
-/** Devuelve `true` si quedó guardado. Un almacén que falla no impide cambiar el tema en pantalla. */
-export function guardarTema(tema: Tema, almacen: Almacen | null = almacenDelNavegador()): boolean {
+/** Devuelve `true` si quedó guardado (o se mandó a la app para guardarlo). Un almacén que falla no impide cambiar el tema en pantalla. */
+export function guardarTema(tema: Tema, almacen?: Almacen | null): boolean {
   try {
+    if (almacen === undefined) {
+      const puente = puenteApariencia()
+      if (puente) {
+        puente.postMessage(tema)
+        return true
+      }
+      almacen = almacenDelNavegador()
+    }
     if (!almacen) return false
     almacen.setItem(CLAVE_TEMA, tema)
     return true
@@ -72,38 +124,73 @@ export function prefiereOscuro(): boolean {
   }
 }
 
+let temaVigente: Tema = 'sistema'
+let elegidoAMano = false
+/** `false` si la app respondió con una palabra distinta de la que se le mandó (no pudo guardarla). */
+let guardadoPorLaApp = true
+
+function avisar() {
+  try {
+    window.dispatchEvent(new Event(EVENTO_TEMA))
+  } catch {
+    /* sin ventana (pruebas) */
+  }
+}
+
 /** Se llama una vez al arrancar, antes de pintar. */
 export function iniciarTema(): Tema {
   const tema = leerTema()
+  temaVigente = tema
   aplicarTema(tema)
   try {
     window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
       aplicarTema(temaVigente)
-      window.dispatchEvent(new Event(EVENTO_TEMA))
+      avisar()
     })
   } catch {
     /* sin matchMedia: no hay cambios del sistema que seguir */
   }
-  temaVigente = tema
+  const puente = puenteApariencia()
+  if (puente) {
+    puente.onmessage = (e) => {
+      const palabra = e.data
+      if (!esTema(palabra)) return
+      if (!elegidoAMano) {
+        // respuesta a «leer» (el WebView no admitió el script inicial): se aplica solo si la persona aún no eligió nada
+        if (palabra !== temaVigente) {
+          temaVigente = palabra
+          aplicarTema(palabra)
+          avisar()
+        }
+      } else {
+        guardadoPorLaApp = palabra === temaVigente
+        avisar()
+      }
+    }
+    if (!temaInicialNativo()) puente.postMessage('leer')
+  }
   return tema
 }
-
-let temaVigente: Tema = 'sistema'
 
 export function useTema(): { tema: Tema; elegir: (t: Tema) => void; persistente: boolean } {
   const [tema, setTema] = useState<Tema>(() => (temaVigente !== 'sistema' ? temaVigente : leerTema()))
   const [persistente, setPersistente] = useState(true)
   useEffect(() => {
-    const alCambiar = () => setTema(temaVigente)
+    const alCambiar = () => {
+      setTema(temaVigente)
+      setPersistente((p) => (puenteApariencia() ? guardadoPorLaApp : p))
+    }
     window.addEventListener(EVENTO_TEMA, alCambiar)
     return () => window.removeEventListener(EVENTO_TEMA, alCambiar)
   }, [])
   const elegir = useCallback((t: Tema) => {
     temaVigente = t
+    elegidoAMano = true
+    guardadoPorLaApp = true
     setPersistente(guardarTema(t))
     aplicarTema(t)
     setTema(t)
-    window.dispatchEvent(new Event(EVENTO_TEMA))
+    avisar()
   }, [])
   return { tema, elegir, persistente }
 }

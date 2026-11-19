@@ -16,6 +16,10 @@ import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.finsana.app.apariencia.AlmacenEnPreferencias
+import com.finsana.app.apariencia.PreferenciaDeApariencia
+import com.finsana.app.apariencia.PuenteDeApariencia
+import com.finsana.app.apariencia.ScriptDeApariencia
 import com.finsana.app.transporte.ClienteWeb
 import com.finsana.app.transporte.DialogosWeb
 import com.finsana.app.transporte.EjecutorDatos
@@ -83,11 +87,28 @@ class MainActivity : Activity(), SelectorArchivos {
             PuenteWeb(Composicion.procesador, EjecutorDatos.hilo, Handler(Looper.getMainLooper()), ORIGEN),
         )
 
+        registrarApariencia(webView)
+
         raiz.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         vista = webView
         registrarRetroceso()
         Composicion.servicios.respaldo.selector = this
         webView.loadUrl("$ORIGEN/index.html")
+    }
+
+    /**
+     * Alcance C: canal MÍNIMO y aparte del de datos que recuerda solo la apariencia (una palabra en SharedPreferences). El almacenamiento del navegador
+     * sigue apagado. SIEMPRE antes de `loadUrl`.
+     */
+    private fun registrarApariencia(webView: WebView) {
+        val preferencia = PreferenciaDeApariencia(AlmacenEnPreferencias(this))
+        WebViewCompat.addWebMessageListener(webView, PuenteDeApariencia.OBJETO_JS, setOf(ORIGEN), PuenteDeApariencia(preferencia, ORIGEN))
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        try {
+            WebViewCompat.addDocumentStartJavaScript(webView, ScriptDeApariencia.script(preferencia.actual()), setOf(ORIGEN))
+        } catch (e: UnsupportedOperationException) {
+            // sin soporte en tiempo de ejecución: la interfaz pide la palabra por el canal al arrancar
+        }
     }
 
     private fun configurar(s: WebSettings) {

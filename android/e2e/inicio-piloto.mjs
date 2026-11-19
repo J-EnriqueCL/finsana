@@ -125,12 +125,34 @@ try {
     await elegirTema('sistema')
   })
 
-  await g.paso('la elección de apariencia no se puede guardar en esta WebView (almacenamiento apagado a propósito): la app lo dice y no se rompe', async () => {
-    const persistente = await p.evaluar("(() => { try { localStorage.setItem('x','1'); localStorage.removeItem('x'); return true } catch { return false } })()")
+  await g.paso('la apariencia PERSISTE al cerrar la app del todo y volver a abrirla (una palabra en las preferencias de la app; el almacenamiento del navegador sigue apagado)', async () => {
+    const palabra = () => (adb('shell', 'run-as', 'com.finsana.app', 'cat', 'shared_prefs/apariencia.xml').match(/<string name="tema">([^<]*)<\/string>/) ?? [])[1]
+    const dom = await p.evaluar("(() => { try { localStorage.setItem('x','1'); return true } catch { return false } })()")
+    afirmar(dom === false, 'el almacenamiento del navegador debe seguir apagado')
+    await p.e2e('click', 'Más')
+    await p.esperarTexto('Apariencia')
     await elegirTema('oscuro')
-    const aviso = await p.evaluar("!!document.querySelector('[data-tema-sin-guardar]')")
-    afirmar(persistente === !aviso, `el aviso de «no se guarda» debe coincidir con la realidad del almacenamiento (almacenamiento=${persistente}, aviso=${aviso})`)
-    console.log(`   (almacenamiento del navegador disponible en esta WebView: ${persistente})`)
+    afirmar(!(await p.evaluar("!!document.querySelector('[data-tema-sin-guardar]')")), 'ya no debe avisar de que no se guarda')
+    afirmar(palabra() === 'oscuro', 'la app debe guardar «oscuro»')
+    const prefs = adb('shell', 'run-as', 'com.finsana.app', 'cat', 'shared_prefs/apariencia.xml')
+    afirmar([...prefs.matchAll(/<(string|int|long|boolean|float|set)\b/g)].length === 1, 'las preferencias deben tener UNA sola entrada: ' + prefs)
+    for (const valor of ['oscuro', 'claro', 'sistema']) {
+      await elegirTema(valor)
+      afirmar(palabra() === valor, `debe guardar «${valor}»`)
+      p.cerrar()
+      reiniciarApp({ limpiarDatos: false })
+      p = await conectar()
+      await p.esperarTexto('Registrar movimiento')
+      const inicial = await p.evaluar('window.finsanaTemaInicial')
+      const attr = await temaAttr()
+      afirmar(inicial === valor, `la palabra inicial debe ser «${valor}»: ${inicial}`)
+      afirmar(attr === (valor === 'sistema' ? null : valor), `debe abrir con el tema «${valor}»: ${attr}`)
+      if (valor === 'oscuro') afirmar((await fondo()) === 'rgb(14, 21, 20)', 'debe abrir oscura')
+      if (valor === 'claro') afirmar((await fondo()) === 'rgb(245, 247, 246)', 'debe abrir clara')
+      await p.e2e('click', 'Más')
+      await p.esperarTexto('Apariencia')
+      afirmar(await p.evaluar(`document.querySelector('input[name=tema][value=${valor}]').checked`), `la opción «${valor}» debe verse elegida`)
+    }
     await elegirTema('sistema')
   })
 

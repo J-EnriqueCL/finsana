@@ -1,6 +1,6 @@
 # FinSana: rediseño visual y de experiencia (alcance C)
 
-Estado: **C0, C1 y C2 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. Pendiente de su decisión: cómo persistir el tema en Android (§5).
+Estado: **C0, C1 y C2 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
 
 ## 1. Qué es y qué no es
 
@@ -53,19 +53,23 @@ No es un cambio de datos, de motor, de rutas ni de política de derechos.
 - **Gráficas:** colores desde tokens, así que se adaptan al tema. Sin animaciones por omisión y con `prefers-reduced-motion` respetado.
 - **Movimiento:** solo transiciones cortas de color y opacidad. Se desactivan con `prefers-reduced-motion`.
 
-### Persistencia del tema en la app Android (decisión pendiente)
+### Persistencia del tema en la app Android (resuelta: canal nativo mínimo)
 
-Las WebView de las tres variantes tienen `domStorageEnabled = false`, por el principio documentado «el frontend no guarda nada en el navegador», y una prueba (`ParidadWebViewTest`) lo exige. Por eso la elección de tema se guarda con `localStorage` donde existe (la PWA) y **en la app Android no persiste entre aperturas** hasta decidir cómo hacerlo. Se midió en el emulador: en la WebView el almacenamiento no está disponible, la elección vale mientras la app está abierta y la pantalla lo dice («La elección vale mientras la app esté abierta»). Opciones, todas con cambios en Android que no son de presentación:
+Las WebView de las tres variantes tienen `domStorageEnabled = false`, por el principio «el frontend no guarda nada en el navegador», y `ParidadWebViewTest` lo exige. Eso sigue igual. El tema se recuerda por un canal **aparte del de datos**:
 
-1. Activar `domStorageEnabled` en las tres actividades y ajustar la prueba. Es lo más simple. Afloja un principio de privacidad, aunque solo se guardaría una palabra.
-2. Un canal nativo mínimo que guarde esa única preferencia en `SharedPreferences`, sin tocar SQLite. Mantiene el principio y toca el puente.
-3. No persistir en Android: se sigue al sistema en cada apertura.
+- **Canal:** `window.finsanaApariencia`, un segundo `addWebMessageListener` solo para el origen local y el marco principal, solo texto. No pasa por el router, la lista de rutas, SQLite, la sesión ni los derechos.
+- **Protocolo:** la interfaz manda `leer`, `sistema`, `claro` u `oscuro`. La app responde la palabra guardada. Cualquier otro mensaje se ignora.
+- **Qué se guarda:** una sola palabra (`tema`) en las `SharedPreferences` privadas de la app. Nunca datos financieros, identificadores, tokens ni contenido del WebView. No entra en la base, los respaldos ni las exportaciones.
+- **Sin parpadeo:** si el WebView lo admite, la app deja la palabra vigente en `window.finsanaTemaInicial` antes de pintar. Si no, la interfaz la pide con `leer` al arrancar.
+- **Mismo comportamiento en las tres variantes:** lo registran `MainActivity` (personal) y `FinanzasPruebaActivity` (prueba y comercial), con el mismo bloque, y `ParidadDeAparienciaTest` lo exige.
+- **PWA y navegador:** siguen con `localStorage`.
+- **Si la app no pudiera guardar:** la pantalla lo dice («La elección vale mientras la app esté abierta») y nada se rompe.
 
 ## 6. Criterios de aceptación
 
 **C1**
 1. El tema elegido (sistema, claro, oscuro) se aplica al instante y sin recargar. Elegir «sistema» devuelve el comportamiento actual.
-2. Con la preferencia guardada, el tema vuelve al abrir donde hay almacenamiento. En Android depende de la decisión de §5.
+2. Con la preferencia guardada, el tema vuelve al cerrar y reabrir la app: en Android por el canal de §5, y en la PWA con `localStorage`. Se guarda solo la palabra elegida.
 3. Todos los pares de color de texto y fondo de los tokens cumplen WCAG AA (4,5:1 para texto normal y 3:1 para elementos gráficos) en claro y en oscuro, comprobado por una prueba automática.
 4. Los colores de las gráficas salen de tokens y cumplen 3:1 contra la superficie en ambos temas.
 5. Ninguna pantalla cambia de contenido por C1. Solo se añade la sección «Apariencia» en «Más».
@@ -92,7 +96,7 @@ Las WebView de las tres variantes tienen `domStorageEnabled = false`, por el pri
 | Un frontend para tres variantes | Cada bloque se verifica en las tres. |
 | Pruebas atadas a textos y atributos | Se conservan los contratos o se actualizan juntos. |
 | La tendencia pide un mes por cada punto | Seis lecturas locales y solo cuando hay movimientos. Sin red en la app Android, son lecturas a SQLite. |
-| Persistencia del tema en Android | Decisión pendiente (§5). |
+| Persistencia del tema en Android | Resuelta con un canal nativo mínimo (§5). |
 | Peso del APK | Sin fuentes ni librerías nuevas: se reutiliza Recharts, que ya está. |
 
 ## 8. Evidencia de C0 + C1 + C2
@@ -106,11 +110,28 @@ Las WebView de las tres variantes tienen `domStorageEnabled = false`, por el pri
 | Autopruebas personal / prueba / gemelo | 74 / 38 / 8, todas aprobadas |
 | Verificador de APK | 0 fallos |
 | e2e (28 guiones, tres variantes) | todos aprobados; `analisis`, `borrado-cuenta`, `cuestionario-atras` y `modulos-prueba` fallaron una vez por el emulador y pasaron al repetir; `analisis` además recibió el paso nuevo de salud |
-| e2e nuevos | `inicio-piloto` (7 pasos: tendencia, tabla de cifras, orden, sin desbordes a 320, 360 y 412 px, apariencia, sigue al sistema, no persiste en la WebView) y el paso de estado de salud en `analisis` |
+| e2e nuevos | `inicio-piloto` (7 pasos: tendencia, tabla de cifras, orden, sin desbordes a 320, 360 y 412 px, apariencia, sigue al sistema, persistencia tras cerrar y reabrir) y el paso de estado de salud en `analisis` |
 | Mutaciones propias de C1 y C2 | 12 de 12 detectadas |
 | App personal: `git diff` de Android, backend, núcleo, servicio y de `frontend/src/api` y `frontend/src/util` | vacío |
 | Recursos externos | ninguno (sin `src` ni `href` a otros orígenes en el paquete) |
 
 Un fallo real que encontró el e2e: la tendencia no se releía al guardar un movimiento de un mes anterior. Corregido (`tendencia.recargar()`).
 
-Límites: la elección de tema no persiste en Android (§5); el selector nativo de mes de la WebView muestra el nombre del mes en inglés (existente, no de C); el estado de salud solo se comprobó con el motor de la app personal.
+Límites: el selector nativo de mes de la WebView muestra el nombre del mes en inglés (existente, no de C); el estado de salud solo se comprobó con el motor de la app personal.
+
+## 9. Persistencia del tema en Android: evidencia
+
+| Qué | Resultado |
+|---|---|
+| Compilación limpia de las 5 variantes | correcta |
+| Vitest / tsc / servicio con Node | 524 de 524 / sin errores / 62 de 62 (7 pruebas nuevas del canal en la interfaz) |
+| JVM personal / prueba / comercial / gemelo | 101 / 276 / 406 / 403, 0 fallos (10 pruebas de `AparienciaTest` y 6 de `ParidadDeAparienciaTest`) |
+| `ParidadWebViewTest` | sigue pasando; `domStorageEnabled = false` en las dos pantallas |
+| Verificador de APK | 0 fallos, con una comprobación nueva: el canal va en las cuatro variantes |
+| Autopruebas personal / prueba / gemelo | 74 / 38 / 8, todas aprobadas |
+| e2e nuevos | `inicio-piloto` (personal), `tema-prueba` y `tema-comercial`: la elección persiste al cerrar el proceso y reabrir, en claro, oscuro y sistema; también sin red; el almacenamiento del navegador sigue apagado; las preferencias tienen UNA entrada, sin correo, identificadores ni tokens |
+| e2e completo (30 guiones, tres variantes) | todos aprobados; `analisis`, `cuestionario-atras` y `sesion-persistente` fallaron por el emulador o por una carrera del propio guion y pasaron al repetir |
+| Mutaciones del canal | 13 de 13 detectadas |
+| App personal | `MainActivity.kt` solo suma 21 líneas (el registro del canal); `git diff` de backend, núcleo, servicio, `debug`, `release`, `frontend/src/api` y `frontend/src/util` vacío |
+
+Hallazgos de la propia verificación: una mutación (quitar el registro del canal) pasó las pruebas JVM porque una comprobación de orden aceptaba «no está» como «antes»; se endureció y ahora se detecta. Un guion mío tenía una carrera (cambiar de pantalla y rellenar el mes sin esperar); se corrigió.

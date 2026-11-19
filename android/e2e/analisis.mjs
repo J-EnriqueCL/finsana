@@ -109,6 +109,7 @@ try {
   await g.paso('Inicio muestra el estado de salud del último análisis guardado (puntaje, nivel en texto, enlace) y no genera ninguno', async () => {
     await p.e2e('click', 'Inicio')
     await p.esperarTexto('Registrar movimiento')
+    await p.esperarCampo('Mes')
     await p.e2e('llenar', 'Mes', MES)
     const t = await p.esperarTexto('Tu último análisis', 20000)
     afirmar(t.includes('Salud financiera') && t.includes('Riesgo financiero') && t.includes('/ 100'), 'debe mostrar salud y riesgo con su puntaje')
@@ -119,6 +120,7 @@ try {
     await p.e2e('click', 'Más')
     await p.esperarTexto('Herramientas que usas de vez en cuando')
     await p.e2e('click', 'Inicio')
+    await p.esperarCampo('Mes')
     await p.e2e('llenar', 'Mes', MES)
     await p.esperarTexto('Tu último análisis', 20000)
     afirmar((await p.evaluar("document.querySelector('.estado-salud').innerText")) === antes, 'ver Inicio no debe crear ni cambiar análisis')
