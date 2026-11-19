@@ -9,6 +9,7 @@ import { accesoAnalisis } from '../util/perfil'
 import { RUTA_FUNCIONES, funcionesDesactivadas } from '../util/modulos'
 import type { ReactNode } from 'react'
 import { RecordatorioExportacion } from '../components/RecordatorioExportacion'
+import { SelectorDeTema } from '../diseno/componentes'
 
 /** Funciones de uso ocasional, agrupadas con una línea que explica para qué sirve cada una. Las rutas de siempre siguen vigentes. */
 export function Mas() {
@@ -104,6 +105,7 @@ export function MasVista({ perfil, conCapacidad, conDerechos = false, recordator
           />
         )}
       </ul>
+      <SelectorDeTema />
     </section>
   )
 }

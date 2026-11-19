@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import css from '../styles.css?raw'
+
+/**
+ * Contraste WCAG de los tokens de color de `styles.css`, en claro y en oscuro. Lee el archivo real: si alguien cambia un token a algo ilegible, esta
+ * prueba falla. Texto normal: 4,5:1. Elementos gráficos (barras, líneas): 3:1.
+ */
+const canal = (v: number) => {
+  const c = v / 255
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+function luminancia(hex: string): number {
+  const h = hex.replace('#', '')
+  const n = h.length === 3 ? h.split('').map((x) => x + x).join('') : h
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16))
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
+}
+function contraste(a: string, b: string): number {
+  const [x, y] = [luminancia(a), luminancia(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+const hoja = css.replace(/\r\n/g, '\n')
+
+/** El cuerpo de la regla que empieza en [inicio] (hasta su llave de cierre). */
+function cuerpo(inicio: string): string {
+  const i = hoja.indexOf(inicio)
+  if (i < 0) throw new Error('no está el bloque ' + inicio)
+  const abre = hoja.indexOf('{', i)
+  let nivel = 0
+  for (let k = abre; k < hoja.length; k++) {
+    if (hoja[k] === '{') nivel++
+    if (hoja[k] === '}' && --nivel === 0) return hoja.slice(abre + 1, k)
+  }
+  throw new Error('bloque sin cerrar ' + inicio)
+}
+function tokens(bloque: string): Record<string, string> {
+  const t: Record<string, string> = {}
+  for (const m of bloque.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) t[m[1]] = m[2].trim()
+  return t
+}
+
+const claro = tokens(cuerpo('\n:root {'))
+const oscuro = tokens(cuerpo(":root[data-tema='oscuro'] {"))
+const oscuroSistema = tokens(cuerpo(":root:not([data-tema='claro']) {"))
+
+const TEXTO: Array<[string, string]> = [
+  ['--texto', '--fondo'],
+  ['--texto', '--superficie'],
+  ['--suave', '--fondo'],
+  ['--suave', '--superficie'],
+  ['--primario', '--superficie'], // los enlaces
+  ['--primario', '--fondo'],
+  ['--primario-texto', '--primario'], // botones y opción activa
+  ['--ok', '--ok-fondo'],
+  ['--alerta', '--alerta-fondo'],
+  ['--info', '--info-fondo'],
+  ['--peligro', '--superficie'],
+  ['--g-eje', '--superficie'],
+]
+const GRAFICO = ['--g-ingreso', '--g-salida', '--g-resultado']
+
+for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro]] as const) {
+  describe(`contraste WCAG AA, tema ${nombre}`, () => {
+    for (const [a, b] of TEXTO) {
+      it(`${a} sobre ${b} llega a 4,5:1`, () => {
+        expect(t[a], a).toBeTruthy()
+        expect(t[b], b).toBeTruthy()
+        expect(contraste(t[a], t[b])).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    for (const g of GRAFICO) {
+      it(`${g} contra la superficie llega a 3:1`, () => {
+        expect(contraste(t[g], t['--superficie'])).toBeGreaterThanOrEqual(3)
+      })
+    }
+    it('las tres series de la gráfica son colores distintos', () => {
+      expect(new Set(GRAFICO.map((g) => t[g])).size).toBe(GRAFICO.length)
+    })
+  })
+}
+
+describe('tema oscuro', () => {
+  it('el oscuro del sistema y el oscuro elegido a mano tienen EXACTAMENTE los mismos tokens', () => {
+    expect(oscuroSistema).toEqual(oscuro)
+  })
+  it('cubre todos los tokens de color que define el claro', () => {
+    const colores = Object.keys(claro).filter((k) => /^--(fondo|superficie|texto|suave|borde|primario|primario-texto|ok|ok-fondo|alerta|alerta-fondo|peligro|info|info-fondo|g-[a-z]+|sombra)$/.test(k))
+    expect(colores.length).toBeGreaterThan(15)
+    for (const k of colores) expect(oscuro[k], k).toBeTruthy()
+  })
+})
+
+describe('colores fijos de la tarjeta principal', () => {
+  const pares: Array<[string, string, string]> = [
+    ['claro, resultado negativo', '#ffffff', '#92400e'],
+    ['oscuro, resultado positivo', '#052e2a', oscuro['--primario']],
+    ['oscuro, resultado negativo', '#3b2400', '#fbbf24'],
+    ['claro, resultado positivo', claro['--primario-texto'], claro['--primario']],
+  ]
+  for (const [nombre, texto, fondo] of pares) {
+    it(`${nombre}: 4,5:1`, () => {
+      expect(contraste(texto, fondo)).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+  it('esos colores siguen escritos en la hoja de estilos', () => {
+    for (const hex of ['#92400e', '#052e2a', '#3b2400', '#fbbf24']) expect(hoja).toContain(hex)
+  })
+})

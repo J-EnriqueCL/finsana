@@ -1,5 +1,6 @@
 /* FinSana: estilos responsive, primero celular. Sin librerías de UI. */
 :root {
+  /* Color (tema claro). El tema oscuro redefine estos mismos tokens más abajo. */
   --fondo: #f5f7f6;
   --superficie: #ffffff;
   --texto: #14201e;
@@ -14,13 +15,66 @@
   --peligro: #b91c1c;
   --info-fondo: #e0f2fe;
   --info: #075985;
+  /* Gráficas: salen de aquí para adaptarse al tema (3:1 como mínimo contra la superficie). */
+  --g-ingreso: #047857;
+  --g-salida: #b45309;
+  --g-resultado: #1d4ed8;
+  --g-rejilla: #d5dedb;
+  --g-eje: #5b6b68;
+  /* Forma y espacio */
   --radio: 14px;
+  --radio-grande: 20px;
   --alto-barra: 72px;
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --sombra: 0 1px 2px rgba(15, 40, 32, 0.06), 0 4px 14px rgba(15, 40, 32, 0.05);
+  /* Tipografía: pila del sistema (sin fuentes externas), escala y pesos */
+  --t-xs: 0.8rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.125rem;
+  --t-lg: 1.35rem;
+  --t-xl: 1.7rem;
+  --t-cifra: 2.6rem;
+  --peso-medio: 600;
+  --peso-fuerte: 700;
+  --peso-negrita: 800;
+  /* Movimiento: corto y solo de color y opacidad; se apaga con prefers-reduced-motion */
+  --mov: 140ms;
   color-scheme: light dark;
 }
-
+:root[data-tema='claro'] {
+  color-scheme: light;
+}
+:root[data-tema='oscuro'] {
+  color-scheme: dark;
+  --fondo: #0e1514;
+  --superficie: #17211f;
+  --texto: #e7efed;
+  --suave: #9db0ac;
+  --borde: #2a3a37;
+  --primario: #34d399;
+  --primario-texto: #052e2a;
+  --ok: #86efac;
+  --ok-fondo: #14391f;
+  --alerta: #fcd34d;
+  --alerta-fondo: #3d2f0b;
+  --peligro: #fca5a5;
+  --info-fondo: #0c2a3a;
+  --info: #7dd3fc;
+  --g-ingreso: #34d399;
+  --g-salida: #fbbf24;
+  --g-resultado: #93c5fd;
+  --g-rejilla: #2a3a37;
+  --g-eje: #9db0ac;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema='claro']) {
     --fondo: #0e1514;
     --superficie: #17211f;
     --texto: #e7efed;
@@ -35,6 +89,12 @@
     --peligro: #fca5a5;
     --info-fondo: #0c2a3a;
     --info: #7dd3fc;
+    --g-ingreso: #34d399;
+    --g-salida: #fbbf24;
+    --g-resultado: #93c5fd;
+    --g-rejilla: #2a3a37;
+    --g-eje: #9db0ac;
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -280,8 +340,12 @@ small {
 .caja p {
   margin: 0.25rem 0;
 }
+:root[data-tema='oscuro'] .caja.error {
+  background: #450a0a;
+  color: #fecaca;
+}
 @media (prefers-color-scheme: dark) {
-  .caja.error {
+  :root:not([data-tema='claro']) .caja.error {
     background: #450a0a;
     color: #fecaca;
   }
@@ -530,9 +594,6 @@ button.enlace.peligro {
 }
 
 /* ================================================================== rediseño: navegación, Inicio y componentes compartidos */
-:root {
-  --sombra: 0 1px 2px rgba(15, 40, 32, 0.06), 0 4px 14px rgba(15, 40, 32, 0.05);
-}
 body {
   overflow-x: hidden; /* nunca desplazamiento horizontal de la página */
 }
@@ -656,11 +717,18 @@ body {
   font-size: 0.95rem;
   opacity: 0.95;
 }
+:root[data-tema='oscuro'] .hero {
+  color: #052e2a;
+}
+:root[data-tema='oscuro'] .hero.negativo {
+  background: #fbbf24;
+  color: #3b2400;
+}
 @media (prefers-color-scheme: dark) {
-  .hero {
+  :root:not([data-tema='claro']) .hero {
     color: #052e2a;
   }
-  .hero.negativo {
+  :root:not([data-tema='claro']) .hero.negativo {
     background: #fbbf24;
     color: #3b2400;
   }
@@ -1177,4 +1245,190 @@ fieldset.campo legend {
 }
 [data-recomendaciones] > [data-zona] {
   margin-bottom: 0.75rem;
+}
+
+/* ================================================================== alcance C: sistema de diseño (C1) y piloto de Inicio (C2) */
+/* Cifras alineadas: los importes se leen en columna y no «bailan» al cambiar. */
+.hero-cifra,
+.mini-cifra,
+.reciente-importe,
+.estado-salud-puntaje,
+.cifra-clave-valor,
+.tabla .num,
+.puntaje {
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+:focus-visible {
+  outline: 3px solid var(--primario);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.menu a,
+button,
+.boton {
+  transition: background-color var(--mov), color var(--mov), border-color var(--mov), opacity var(--mov);
+}
+
+/* Tarjeta base */
+.tarjeta-base {
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: var(--e-4);
+  margin: var(--e-4) 0;
+}
+.tarjeta-base-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--e-2);
+  margin-bottom: var(--e-2);
+}
+.tarjeta-base-cabecera h2 {
+  margin: 0;
+  font-size: var(--t-md);
+}
+.tarjeta-base-cabecera a {
+  font-size: var(--t-sm);
+  font-weight: var(--peso-medio);
+}
+
+/* Etiqueta con tono: color de fondo + texto (+ icono en ok y alerta); nunca solo color */
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: var(--t-sm);
+  font-weight: var(--peso-fuerte);
+  white-space: nowrap;
+}
+.etiqueta .icono {
+  width: 16px;
+  height: 16px;
+}
+.etiqueta-ok {
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+.etiqueta-alerta {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+.etiqueta-info {
+  background: var(--info-fondo);
+  color: var(--info);
+}
+.etiqueta-neutro {
+  background: var(--fondo);
+  color: var(--suave);
+  border: 1px solid var(--borde);
+}
+
+/* Cifra con rótulo */
+.cifra-clave {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.cifra-clave-rotulo {
+  display: block;
+  font-size: var(--t-sm);
+  color: var(--suave);
+  font-weight: var(--peso-medio);
+}
+.cifra-clave-valor {
+  font-size: var(--t-lg);
+  font-weight: var(--peso-fuerte);
+}
+
+/* Elección de apariencia */
+.selector-tema {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  margin: var(--e-5) 0 0;
+  padding: var(--e-3) var(--e-4) var(--e-4);
+}
+.selector-tema legend {
+  font-weight: var(--peso-fuerte);
+  padding: 0 var(--e-2);
+}
+.selector-tema-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+.selector-tema-opciones label {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 44px;
+  padding: 0 var(--e-4);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.selector-tema-opciones label.activa {
+  border-color: var(--primario);
+  background: var(--primario);
+  color: var(--primario-texto);
+  font-weight: var(--peso-fuerte);
+}
+.selector-tema-opciones input {
+  accent-color: var(--primario);
+}
+
+/* Inicio: estado de salud y tendencia */
+.estado-salud-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-2) 0;
+}
+.estado-salud-fila + .estado-salud-fila {
+  border-top: 1px solid var(--borde);
+}
+.estado-salud-puntaje {
+  display: block;
+  font-size: var(--t-lg);
+  font-weight: var(--peso-fuerte);
+}
+.grafica-tendencia .leyenda {
+  display: flex;
+  gap: var(--e-4);
+  list-style: none;
+  padding: 0;
+  margin: var(--e-2) 0 0;
+  font-size: var(--t-sm);
+  color: var(--suave);
+}
+.grafica-tendencia .muestra {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: var(--e-1);
+  vertical-align: -1px;
+}
+.grafica-tendencia .muestra.linea {
+  height: 3px;
+  vertical-align: 3px;
 }

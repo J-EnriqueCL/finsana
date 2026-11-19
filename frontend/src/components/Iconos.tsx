@@ -87,3 +87,9 @@ export const IconoSiguiente = () => (
     <path d="m9 6 6 6-6 6" />
   </Icono>
 )
+
+export const IconoCheck = () => (
+  <Icono>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icono>
+)
