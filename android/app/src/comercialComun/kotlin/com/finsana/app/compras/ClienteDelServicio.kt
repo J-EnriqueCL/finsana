@@ -30,13 +30,36 @@ class ClienteDelServicio(
     /** El derecho YA confirmado de la cuenta (para restaurar sin compras locales, por ejemplo en un teléfono nuevo). */
     fun consultar(): ResultadoDelServicio = llamar("consultar", "{}")
 
-    private fun llamar(funcion: String, cuerpo: String): ResultadoDelServicio {
-        val primera = intentar(funcion, cuerpo, renovar = false)
-        return if (primera === ResultadoDelServicio.SinSesion) intentar(funcion, cuerpo, renovar = true) else primera
+    /**
+     * Borra la cuenta de Supabase de la persona y sus filas de derechos (función `borrar-cuenta`, D18). NO cancela la suscripción de Google Play (se cancela
+     * aparte) y no toca datos financieros: no los tiene. Un 401 se reintenta una vez con un acceso renovado, como las demás llamadas.
+     */
+    fun borrarCuenta(): ResultadoDeBorrado {
+        val r = enviarConReintento("borrar-cuenta", "{}")
+        return when (r) {
+            RespuestaDelServicio.SinSesion -> ResultadoDeBorrado.SinSesion
+            RespuestaDelServicio.SinRed -> ResultadoDeBorrado.NoDisponible
+            is RespuestaDelServicio.Http -> when (r.estado) {
+                200, 204 -> ResultadoDeBorrado.Borrada
+                400, 403, 404, 409 -> ResultadoDeBorrado.Rechazada(r.estado, codigoDe(r.cuerpo))
+                else -> ResultadoDeBorrado.NoDisponible // 5xx (incluido «no se pudo borrar») y 429: no se sabe si se borró; la app no cambia nada
+            }
+        }
     }
 
-    private fun intentar(funcion: String, cuerpo: String, renovar: Boolean): ResultadoDelServicio {
-        val token = acceso(renovar) ?: return ResultadoDelServicio.SinSesion
+    private sealed interface RespuestaDelServicio {
+        object SinSesion : RespuestaDelServicio
+        object SinRed : RespuestaDelServicio
+        class Http(val estado: Int, val cuerpo: String) : RespuestaDelServicio
+    }
+
+    private fun enviarConReintento(funcion: String, cuerpo: String): RespuestaDelServicio {
+        val primera = enviar(funcion, cuerpo, renovar = false)
+        return if (primera === RespuestaDelServicio.SinSesion) enviar(funcion, cuerpo, renovar = true) else primera
+    }
+
+    private fun enviar(funcion: String, cuerpo: String, renovar: Boolean): RespuestaDelServicio {
+        val token = acceso(renovar) ?: return RespuestaDelServicio.SinSesion
         val respuesta = try {
             transporte.enviar(
                 SolicitudHttp(
@@ -46,13 +69,18 @@ class ClienteDelServicio(
                 ),
             )
         } catch (e: IOException) {
-            return ResultadoDelServicio.NoDisponible
+            return RespuestaDelServicio.SinRed
         }
-        return when (respuesta.estado) {
-            200 -> interpretar(respuesta.cuerpo)
+        return if (respuesta.estado == 401) RespuestaDelServicio.SinSesion else RespuestaDelServicio.Http(respuesta.estado, respuesta.cuerpo)
+    }
+
+    private fun llamar(funcion: String, cuerpo: String): ResultadoDelServicio = when (val r = enviarConReintento(funcion, cuerpo)) {
+        RespuestaDelServicio.SinSesion -> ResultadoDelServicio.SinSesion
+        RespuestaDelServicio.SinRed -> ResultadoDelServicio.NoDisponible
+        is RespuestaDelServicio.Http -> when (r.estado) {
+            200 -> interpretar(r.cuerpo)
             202 -> ResultadoDelServicio.Pendiente
-            401 -> ResultadoDelServicio.SinSesion
-            400, 403, 404, 409 -> ResultadoDelServicio.Rechazada(respuesta.estado, codigoDe(respuesta.cuerpo))
+            400, 403, 404, 409 -> ResultadoDelServicio.Rechazada(r.estado, codigoDe(r.cuerpo))
             else -> ResultadoDelServicio.NoDisponible // 429, 5xx y cualquier otra cosa: no es un rechazo
         }
     }

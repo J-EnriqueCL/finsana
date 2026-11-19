@@ -12,6 +12,9 @@ import com.finsana.app.datos.Almacen
 import com.finsana.app.datos.ConexionSqlite
 import com.finsana.app.datos.TransaccionesLocales
 import com.finsana.app.compras.AlmacenDeOferta
+import com.finsana.app.compras.BorradoDeCuenta
+import com.finsana.app.compras.DatosLocalesDeCuenta
+import com.finsana.app.compras.rutasDeCuenta
 import com.finsana.app.compras.ClienteDeCompras
 import com.finsana.app.compras.ClienteDelServicio
 import com.finsana.app.compras.ServicioDeCompras
@@ -62,11 +65,20 @@ open class ComplementosComerciales(
 
     private val puertaDeDerecho = PuertaDeDerecho(derecho, reloj)
 
+    private val clienteDelServicio = ClienteDelServicio(compras.urlBase, compras.claveApi, compras.transporte(), compras.acceso)
+
     private val servicioDeCompras = ServicioDeCompras(
         compras.cliente,
-        ClienteDelServicio(compras.urlBase, compras.claveApi, compras.transporte(), compras.acceso),
+        clienteDelServicio,
         derecho, compras.validador, reloj, IdentificadorDeCuenta.ofuscado(cuenta), Executors.newSingleThreadExecutor { Thread(it, "finsana-compras").also { h -> h.isDaemon = true } },
     )
+    /** Borrado de la cuenta (criterio 20): tras confirmarlo el servicio, cierra la sesión y borra lo local solo si la persona lo eligió. */
+    private val borradoDeCuenta = BorradoDeCuenta(clienteDelServicio) { borrarDatos ->
+        val nombre = cuenta.nombreDeBase()
+        val bases = contexto.getDatabasePath(nombre).parentFile
+        SesionPrueba.cerrarPorBorradoDeCuenta(AVISO_TRAS_BORRAR, if (borrarDatos && bases != null) ({ DatosLocalesDeCuenta.borrar(bases, carpeta, cuenta.huella, nombre); Unit }) else null)
+    }
+
     private val oferta = AlmacenDeOferta(File(carpeta, "oferta"), cuenta, reloj)
 
     private var respaldoDeLaCuenta: com.finsana.app.respaldo.ServicioRespaldo? = null
@@ -79,7 +91,8 @@ open class ComplementosComerciales(
     override val archivos: EntradaSalidaArchivos = ArchivosAndroid(contexto.contentResolver)
     override val rutas: List<Ruta> = rutasExportacion(exportacion) +
         rutasDerecho(puertaDeDerecho) { extrasDeDerecho(servicioDeCompras, oferta) { puertaDeDerecho.estado().vigente } } +
-        rutasDeCompras(servicioDeCompras, oferta) { pantalla?.actividad }
+        rutasDeCompras(servicioDeCompras, oferta) { pantalla?.actividad } +
+        rutasDeCuenta(borradoDeCuenta)
     override val puerta: PuertaDeAnalisis = puertaDeDerecho
 
     @Volatile
@@ -134,6 +147,8 @@ open class ComplementosComerciales(
         const val CODIGO_RESPALDO_ABRIR = 4102
         const val CODIGO_EXPORTACION_GUARDAR = 4103
         const val CODIGO_EXPORTACION_ABRIR = 4104
+        const val AVISO_TRAS_BORRAR =
+            "Tu cuenta de FinSana se eliminó. Si tenías una renovación anual, se cancela aparte desde Google Play. Tus datos en este teléfono no se tocaron salvo que hayas elegido borrarlos."
     }
 }
 

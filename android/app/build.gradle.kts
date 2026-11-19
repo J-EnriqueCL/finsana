@@ -221,6 +221,11 @@ dependencies {
     // que AGP usa por defecto.
     testImplementation("junit:junit:4.13.2")
 
+    // Simulaciones (mockk, la misma versión que el backend) SOLO para las pruebas de las variantes comerciales: la prueba de equivalencia del análisis (criterio 2) arma el
+    // servicio real del análisis con sus colaboradores simulados. No entra en ningún APK ni en las pruebas de la app personal ni de `prueba`.
+    "testComercialImplementation"("io.mockk:mockk:1.14.11")
+    "testComercialDepuracionImplementation"("io.mockk:mockk:1.14.11")
+
     // «Continuar con Google» (SOLO variante `prueba`; debug y release no las incluyen). Versiones ESTABLES verificadas en Google Maven:
     // androidx.credentials 1.6.0 (la 1.7 está en alfa) y googleid 1.2.1. Se usan los métodos con callback (getCredentialAsync), sin coroutines.
     "pruebaImplementation"("androidx.credentials:credentials:1.6.0")

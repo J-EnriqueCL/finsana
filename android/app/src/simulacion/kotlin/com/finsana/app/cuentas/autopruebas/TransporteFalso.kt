@@ -76,6 +76,7 @@ object TransporteFalso : TransporteHttp {
             solicitud.metodo == "GET" && ruta == "auth/v1/user" -> usuario(solicitud)
             solicitud.metodo == "POST" && ruta == "functions/v1/verificar" -> verificarCompra(solicitud)
             solicitud.metodo == "POST" && ruta == "functions/v1/consultar" -> consultarDerecho(solicitud)
+            solicitud.metodo == "POST" && ruta == "functions/v1/borrar-cuenta" -> borrarCuenta(solicitud)
             solicitud.metodo == "POST" && ruta == "auth/v1/logout" -> RespuestaHttp(204, "")
             else -> RespuestaHttp(404, "{}")
         }
@@ -85,6 +86,7 @@ object TransporteFalso : TransporteHttp {
         val cuerpo = Json.leer(s.cuerpo ?: "{}") as? Map<*, *>
         val u = buscar(cuerpo?.get("email"), cuerpo?.get("password"))
             ?: return RespuestaHttp(400, """{"error_code":"invalid_credentials"}""")
+        if (u.uidLogin in cuentasBorradas) return RespuestaHttp(400, """{"error_code":"invalid_credentials"}""") // la cuenta ya no existe
         val token = "tok-simulado-${++contador}"
         sesiones[token] = u
         return RespuestaHttp(
@@ -98,7 +100,7 @@ object TransporteFalso : TransporteHttp {
         if (sinRed) throw IOException("sin red (simulada)")
         val refresco = (Json.leer(s.cuerpo ?: "{}") as? Map<*, *>)?.get("refresh_token") as? String
         val uid = refresco?.removePrefix("refresco-")?.substringBeforeLast("-")?.takeIf { refresco.startsWith("refresco-") && it.isNotEmpty() }
-        if (revocarRefrescos || uid == null || refresco in refrescosUsados) return RespuestaHttp(400, """{"error_code":"refresh_token_not_found"}""")
+        if (revocarRefrescos || uid == null || refresco in refrescosUsados || uid in cuentasBorradas) return RespuestaHttp(400, """{"error_code":"refresh_token_not_found"}""")
         refrescosUsados += refresco!!
         val u = Usuario("renovado@ejemplo.test", "-", uid, uid)
         val acceso = "tok-simulado-${++contador}"
@@ -144,6 +146,25 @@ object TransporteFalso : TransporteHttp {
         if (servicioCaido) throw IOException("el servicio no responde (simulado)")
         val cuenta = cuentaDe(s) ?: return RespuestaHttp(401, """{"codigo":"NO_AUTENTICADO"}""")
         return RespuestaHttp(200, derechoJson(cuenta))
+    }
+
+    /** Cuentas cuyo borrado pidió la app (solo la huella del UID no hace falta: aquí se guarda el UID simulado, nunca un correo). */
+    val cuentasBorradas = CopyOnWriteArrayList<String>()
+
+    /** Simula que el borrado de cuenta falla en el servidor (502 `NO_SE_PUDO_BORRAR`). */
+    @Volatile
+    var fallaElBorrado = false
+
+    private fun borrarCuenta(s: SolicitudHttp): RespuestaHttp {
+        if (servicioCaido) throw IOException("el servicio no responde (simulado)")
+        val cuenta = cuentaDe(s) ?: return RespuestaHttp(401, """{"codigo":"NO_AUTENTICADO"}""")
+        if (fallaElBorrado) return RespuestaHttp(502, """{"codigo":"NO_SE_PUDO_BORRAR"}""")
+        derechosPorCuenta.remove(cuenta)
+        comprasAtadas.entries.removeIf { it.value == cuenta }
+        cuentasBorradas += cuenta
+        // la cuenta de Supabase deja de existir: sus sesiones y tokens de renovación dejan de valer
+        sesiones.entries.removeIf { it.value.uidUsuario == cuenta || it.value.uidLogin == cuenta }
+        return RespuestaHttp(204, "")
     }
 
     private fun usuario(s: SolicitudHttp): RespuestaHttp {

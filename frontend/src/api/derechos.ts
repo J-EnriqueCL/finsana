@@ -35,3 +35,10 @@ export const comprar = (tipo: TipoCompra) => post<{ compra: EstadoDerecho['compr
 export const restaurar = () => post<{ compra: EstadoDerecho['compra'] }>('/derecho/restaurar')
 /** «Más tarde» de la oferta: no vuelve en una semana y no se pierde nada. */
 export const posponerOferta = () => post<void>('/derecho/oferta/posponer')
+
+/**
+ * Borra la cuenta de FinSana (criterio 20): el servicio elimina la cuenta de Supabase y su derecho, y la app cierra la sesión. `borrarDatosLocales` es una elección
+ * EXPLÍCITA de la persona (nunca por omisión): solo con `true` se borran también los datos financieros de este teléfono. NO cancela la suscripción de Google Play.
+ */
+export const borrarCuenta = (borrarDatosLocales: boolean) =>
+  post<{ borrada: boolean; datosLocales: 'BORRADOS' | 'CONSERVADOS' }>('/cuenta/borrar', { confirmar: true, borrarDatosLocales })

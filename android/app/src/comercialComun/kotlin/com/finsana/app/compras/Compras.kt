@@ -104,3 +104,16 @@ sealed interface ResultadoDelServicio {
     /** No hay una sesión de Supabase utilizable para llamar al servicio. */
     object SinSesion : ResultadoDelServicio
 }
+
+/** Lo que responde el servicio al borrar la cuenta de Supabase. */
+sealed interface ResultadoDeBorrado {
+    object Borrada : ResultadoDeBorrado
+
+    /** El servicio la rechazó ([codigo] es fijo). */
+    class Rechazada(val estado: Int, val codigo: String) : ResultadoDeBorrado
+
+    /** Red, 5xx o límite: no se sabe si se borró, así que la app NO cambia nada y se puede reintentar. */
+    object NoDisponible : ResultadoDeBorrado
+
+    object SinSesion : ResultadoDeBorrado
+}

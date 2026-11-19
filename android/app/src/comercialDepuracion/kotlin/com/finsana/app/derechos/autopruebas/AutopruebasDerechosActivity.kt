@@ -37,6 +37,7 @@ import java.util.Base64
  *  - sin extra: ejecuta los casos y escribe `files/autopruebas-derechos.txt`;
  *  - `transporte-falso`: instala el Supabase SIMULADO (para las pruebas de interfaz);
  *  - `conceder-derecho` (extra `uid`, `confirmadoHaceDias` opcional): escribe un derecho VIGENTE de la compra inicial para esa cuenta, en el almacén real de la app;
+ *  - `estado-borrado` (extra `uid`): escribe `files/estado-borrado.txt` con lo que queda de esa cuenta (archivos, cuentas borradas en el servicio simulado, sesión guardada);
  *  - `retirar-derecho` (extra `uid`): borra el archivo del derecho de esa cuenta.
  */
 class AutopruebasDerechosActivity : Activity() {
@@ -59,6 +60,8 @@ class AutopruebasDerechosActivity : Activity() {
                 TransporteFalso.sinRed = intent.getStringExtra("red") == "off" // simula que no hay red para la renovación de la sesión
                 TransporteFalso.revocarRefrescos = intent.getStringExtra("revocar") == "on" // simula que el servidor revoca los tokens de renovación
                 TransporteFalso.servicioCaido = false
+                TransporteFalso.fallaElBorrado = false
+                TransporteFalso.cuentasBorradas.clear()
                 ClienteDeComprasFalso.reiniciar()
                 Log.i(ETIQUETA, "Transporte de Supabase simulado instalado")
                 finish()
@@ -79,12 +82,26 @@ class AutopruebasDerechosActivity : Activity() {
                 intent.getStringExtra("compras")?.let { ClienteDeComprasFalso.modo = ClienteDeComprasFalso.Modo.valueOf(it) }
                 intent.getStringExtra("servicio")?.let { TransporteFalso.servicioCaido = it == "caido" }
                 intent.getStringExtra("play")?.let { ClienteDeComprasFalso.sinPlay = it == "off" }
+                intent.getStringExtra("borrado")?.let { TransporteFalso.fallaElBorrado = it == "falla" }
                 Log.i(ETIQUETA, "Compras simuladas configuradas")
                 finish()
                 return
             }
             "registro-compras" -> {
                 File(filesDir, "registro-compras.txt").writeText(ClienteDeComprasFalso.registro.joinToString("\n"), Charsets.UTF_8)
+                finish()
+                return
+            }
+            "estado-borrado" -> {
+                // Qué queda de una cuenta tras pedir su borrado: solo existencias (sin UID ni contenido), para el e2e. Extra `uid`.
+                val id = CuentaId.de(checkNotNull(intent.getStringExtra("uid")))
+                val base = getDatabasePath(id.nombreDeBase()).parentFile?.listFiles()?.count { it.name.startsWith(id.nombreDeBase()) } ?: 0
+                val suyos = File(filesDir, "cuenta").walkTopDown().count { it.isFile && it.name.contains(id.huella) }
+                val g = SesionPersistente(applicationContext).leer()
+                File(filesDir, "estado-borrado.txt").writeText(
+                    listOf("borradasEnElServicio=${TransporteFalso.cuentasBorradas.size}", "archivosDeBase=$base", "archivosDeLaCuenta=$suyos", "sesionGuardada=${g != null}").joinToString("\n"),
+                    Charsets.UTF_8,
+                )
                 finish()
                 return
             }

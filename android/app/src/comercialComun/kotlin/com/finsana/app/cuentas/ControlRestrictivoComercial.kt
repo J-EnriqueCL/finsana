@@ -39,6 +39,8 @@ object ControlRestrictivoComercial {
         "GET" to "/derecho",
         // S8: comprar y restaurar con Google Play; la oferta tras el cuestionario se pospone sin perder nada.
         "POST" to "/derecho/comprar", "POST" to "/derecho/restaurar", "POST" to "/derecho/oferta/posponer",
+        // Criterio 20: borrado de la cuenta (la confirmación explícita y la elección sobre los datos locales las exige la propia ruta).
+        "POST" to "/cuenta/borrar",
     )
 
     /** Rutas del router que NO se permiten a propósito. */

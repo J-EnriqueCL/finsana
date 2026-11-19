@@ -7,9 +7,9 @@ import { compraEnCurso, consultarSiHayCapacidad } from '../api/derechos'
 import { AvisoDeDerecho, AvisoDeDerechoVista } from '../components/AvisoDeDerecho'
 import { AvisosDeAcceso, AvisosDeAccesoVista } from '../components/AvisosDeAcceso'
 import { MasVista } from '../pages/Mas'
-import { MiAcceso, MiAccesoVista } from '../pages/MiAcceso'
+import { BorrarCuentaVista, MiAcceso, MiAccesoVista } from '../pages/MiAcceso'
 import {
-  GARANTIA_DE_DATOS, PROMESA_DE_RENOVACION, QUE_INCLUYE_LA_COMPRA, avisoDeCaducidad, diasRestantes, mensajeDeCompra, precioDe, textoDeEstado,
+  BORRAR_CUENTA_ADVERTENCIA_DATOS, BORRAR_CUENTA_QUE_HACE, BORRAR_CUENTA_RESTAURAR, CUENTA_BORRADA, GARANTIA_DE_DATOS, PROMESA_DE_RENOVACION, QUE_INCLUYE_LA_COMPRA, avisoDeCaducidad, diasRestantes, mensajeDeCompra, precioDe, textoDeEstado,
 } from './derechos'
 
 const AHORA = new Date('2026-11-18T12:00:00Z')
@@ -103,7 +103,7 @@ describe('derechos: textos y reglas', () => {
 })
 
 describe('Mi acceso', () => {
-  const vista = (e: EstadoDerecho, ocupado = false) => html(createElement(MiAccesoVista, { estado: e, ahora: AHORA, ocupado, alComprar: nada, alRestaurar: nada }))
+  const vista = (e: EstadoDerecho, ocupado = false) => html(createElement(MiAccesoVista, { estado: e, ahora: AHORA, ocupado, alComprar: nada, alRestaurar: nada, alBorrarCuenta: nada }))
 
   it('muestra la garantía de los datos, la compra, la renovación y la restauración', () => {
     const h = vista(estado())
@@ -208,5 +208,64 @@ describe('avisos de acceso (Inicio y Analizar)', () => {
     expect(con).toContain('Mi acceso')
     expect(sin).not.toContain('/mi-acceso')
     expect(html(createElement(MasVista, { perfil: null, conCapacidad: false }))).not.toContain('/mi-acceso')
+  })
+})
+
+describe('Borrar mi cuenta (criterio 20)', () => {
+  const borrar = (c: Partial<Parameters<typeof BorrarCuentaVista>[0]> = {}) =>
+    html(createElement(BorrarCuentaVista, { confirmando: false, borrarDatos: false, ocupado: false, borrada: false, alPedir: nada, alCancelar: nada, alElegir: nada, alConfirmar: nada, ...c }))
+
+  /** La etiqueta de una de las dos opciones (sin depender del orden de los atributos). */
+  const opcion = (h: string, cual: string) => h.match(new RegExp('<input[^>]*data-datos="' + cual + '"[^>]*>'))?.[0] ?? ''
+
+  it('«Mi acceso» ofrece borrar la cuenta y avisa de que la suscripción de Google Play se cancela aparte', () => {
+    const h = html(createElement(MiAccesoVista, { estado: estado(), ahora: AHORA, ocupado: false, alComprar: nada, alRestaurar: nada, alBorrarCuenta: nada }))
+    expect(h).toContain('data-borrar-cuenta')
+    expect(h).toContain('data-accion="borrar-cuenta"')
+    expect(h).toContain(BORRAR_CUENTA_QUE_HACE)
+    expect(BORRAR_CUENTA_QUE_HACE).toContain('No cancela tu renovación de Google Play')
+    expect(BORRAR_CUENTA_QUE_HACE).toContain('se cancela aparte')
+    expect(h).toContain(BORRAR_CUENTA_RESTAURAR)
+  })
+
+  it('el primer paso solo pide borrar: no hay confirmación ni se ofrece borrar nada todavía', () => {
+    const h = borrar()
+    expect(h).toContain('data-accion="borrar-cuenta"')
+    expect(h).not.toContain('data-accion="confirmar-borrado"')
+    expect(h).not.toContain('data-confirmar-borrado')
+  })
+
+  it('la confirmación explícita pide elegir qué pasa con los datos, y por omisión se CONSERVAN', () => {
+    const h = borrar({ confirmando: true })
+    expect(h).toContain('data-accion="confirmar-borrado"')
+    expect(h).toContain('data-accion="cancelar-borrado"')
+    expect(h).toMatch(/data-datos="conservar"/)
+    expect(opcion(h, 'conservar')).toContain('checked=""')
+    expect(opcion(h, 'borrar')).not.toContain('checked=""')
+    expect(h).not.toContain('data-advertencia-datos')
+    expect(h).not.toContain(BORRAR_CUENTA_ADVERTENCIA_DATOS)
+  })
+
+  it('elegir borrar los datos locales lo advierte con claridad (no se puede deshacer)', () => {
+    const h = borrar({ confirmando: true, borrarDatos: true })
+    expect(opcion(h, 'borrar')).toContain('checked=""')
+    expect(opcion(h, 'conservar')).not.toContain('checked=""')
+    expect(h).toContain('data-advertencia-datos')
+    expect(BORRAR_CUENTA_ADVERTENCIA_DATOS).toContain('No se puede deshacer')
+  })
+
+  it('mientras trabaja se deshabilita, y al terminar solo dice que la cuenta se eliminó', () => {
+    expect(borrar({ confirmando: true, ocupado: true })).toMatch(/<fieldset[^>]*disabled=""/)
+    expect(borrar({ ocupado: true })).toMatch(/<button[^>]*disabled=""[^>]*data-accion="borrar-cuenta"/)
+    const h = borrar({ confirmando: true, borrada: true })
+    expect(h).toContain(CUENTA_BORRADA)
+    expect(h).not.toContain('data-accion="confirmar-borrado"')
+    expect(h).not.toContain('data-accion="borrar-cuenta"')
+  })
+
+  it('ningún texto del borrado condiciona la exportación ni lo ya creado a nada', () => {
+    const h = borrar({ confirmando: true })
+    expect(h).toContain('podrás exportarlos')
+    expect(h).not.toMatch(/necesari[oa] para (conservar|exportar)/i)
   })
 })

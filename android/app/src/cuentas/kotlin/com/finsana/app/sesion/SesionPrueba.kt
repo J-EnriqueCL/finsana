@@ -53,6 +53,22 @@ object SesionPrueba {
     @Volatile
     private var avisoTrasCierre: String? = null
 
+    /**
+     * Borrado de cuenta (alcance B, criterio 20): el servicio ya borró la cuenta de Supabase. Cierra la sesión (el token guardado se borra al EMPEZAR el cierre) y deja
+     * [aviso] en la pantalla de acceso. [trasCerrar] (hilo de datos, con la cuenta YA cerrada) es opcional: la comercial lo usa para borrar los datos locales SOLO si la
+     * persona lo eligió. En `prueba` nadie lo llama.
+     */
+    fun cerrarPorBorradoDeCuenta(aviso: String, trasCerrar: (() -> Unit)?) {
+        manejador.post {
+            avisoTrasCierre = aviso
+            tareaTrasCierre = trasCerrar
+            controlador.cerrarSesion()
+        }
+    }
+
+    @Volatile
+    private var tareaTrasCierre: (() -> Unit)? = null
+
     private val hiloSesion by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "finsana-sesion").also { h -> h.isDaemon = true } } }
 
     /**
@@ -203,6 +219,10 @@ object SesionPrueba {
                 } finally {
                     estadoDeApertura = null
                     complementosActuales = null
+                }
+                tareaTrasCierre?.let { tarea ->
+                    tareaTrasCierre = null
+                    runCatching { tarea() } // la cuenta ya está cerrada: nada puede operar sobre sus archivos
                 }
                 manejador.post(alTerminar)
             }

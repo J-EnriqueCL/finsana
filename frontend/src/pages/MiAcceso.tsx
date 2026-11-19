@@ -5,7 +5,7 @@ import type { EstadoDerecho, TipoCompra } from '../api/derechos'
 import { ApiError } from '../api/http'
 import { Aviso, CajaError, Cargando, aApiError } from '../components/ui'
 import {
-  GARANTIA_DE_DATOS, NOTA_DE_PRECIO, NOTA_DE_RESTAURAR, PROMESA_DE_RENOVACION, QUE_INCLUYE_LA_COMPRA,
+  BORRAR_CUENTA_ADVERTENCIA_DATOS, BORRAR_CUENTA_QUE_HACE, BORRAR_CUENTA_RESTAURAR, BORRAR_CUENTA_TUS_DATOS, CUENTA_BORRADA, GARANTIA_DE_DATOS, NOTA_DE_PRECIO, NOTA_DE_RESTAURAR, PROMESA_DE_RENOVACION, QUE_INCLUYE_LA_COMPRA,
   avisoDeCaducidad, mensajeDeCompra, precioDe, textoDeEstado,
 } from '../util/derechos'
 
@@ -17,6 +17,7 @@ export function MiAcceso() {
   const [estado, setEstado] = useState<EstadoDerecho | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [borrada, setBorrada] = useState(false)
   const activo = useRef(true)
 
   const consultar = useCallback(async () => {
@@ -57,6 +58,20 @@ export function MiAcceso() {
     }
   }
 
+  /** Borrar la cuenta no vuelve a consultar el estado: la sesión se cierra y la pantalla se retira. */
+  async function borrarCuenta(borrarDatos: boolean) {
+    setError(null)
+    setOcupado(true)
+    try {
+      await dr.borrarCuenta(borrarDatos)
+      if (activo.current) setBorrada(true)
+    } catch (err) {
+      if (activo.current) setError(aApiError(err))
+    } finally {
+      if (activo.current) setOcupado(false)
+    }
+  }
+
   if (!estado) return error ? <CajaError error={error} alReintentar={() => void consultar()} /> : <Cargando />
   return (
     <>
@@ -67,6 +82,8 @@ export function MiAcceso() {
         ocupado={ocupado}
         alComprar={(t) => void accion(() => dr.comprar(t))}
         alRestaurar={() => void accion(dr.restaurar)}
+        borrada={borrada}
+        alBorrarCuenta={(d) => void borrarCuenta(d)}
       />
     </>
   )
@@ -74,8 +91,16 @@ export function MiAcceso() {
 
 /** Presentación pura (sin red): se prueba con HTML estático. */
 export function MiAccesoVista({
-  estado, ahora, ocupado, alComprar, alRestaurar,
-}: { estado: EstadoDerecho; ahora: Date; ocupado: boolean; alComprar: (t: TipoCompra) => void; alRestaurar: () => void }) {
+  estado, ahora, ocupado, alComprar, alRestaurar, borrada = false, alBorrarCuenta,
+}: {
+  estado: EstadoDerecho
+  ahora: Date
+  ocupado: boolean
+  alComprar: (t: TipoCompra) => void
+  alRestaurar: () => void
+  borrada?: boolean
+  alBorrarCuenta: (borrarDatosLocales: boolean) => void
+}) {
   const texto = textoDeEstado(estado)
   const caducidad = avisoDeCaducidad(estado, ahora)
   const mensaje = mensajeDeCompra(estado.compra.fase, estado.compra.codigo)
@@ -142,9 +167,87 @@ export function MiAccesoVista({
         </p>
       </div>
 
+      <BorrarCuenta ocupado={ocupado || bloqueado} borrada={borrada} alBorrar={alBorrarCuenta} />
+
       <p className="nota">
         Tus datos se exportan desde <Link to="/respaldo">Respaldo</Link>, siempre y sin costo.
       </p>
     </section>
+  )
+}
+
+/** «Borrar mi cuenta»: confirmación explícita en dos pasos y elección expresa sobre los datos de este teléfono (por omisión se conservan). */
+export function BorrarCuenta({ ocupado, borrada, alBorrar }: { ocupado: boolean; borrada: boolean; alBorrar: (borrarDatosLocales: boolean) => void }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [borrarDatos, setBorrarDatos] = useState(false)
+  return (
+    <BorrarCuentaVista
+      confirmando={confirmando}
+      borrarDatos={borrarDatos}
+      ocupado={ocupado}
+      borrada={borrada}
+      alPedir={() => setConfirmando(true)}
+      alCancelar={() => setConfirmando(false)}
+      alElegir={setBorrarDatos}
+      alConfirmar={() => alBorrar(borrarDatos)}
+    />
+  )
+}
+
+/** Presentación pura (sin estado): se prueba con HTML estático. */
+export function BorrarCuentaVista({
+  confirmando, borrarDatos, ocupado, borrada, alPedir, alCancelar, alElegir, alConfirmar,
+}: {
+  confirmando: boolean
+  borrarDatos: boolean
+  ocupado: boolean
+  borrada: boolean
+  alPedir: () => void
+  alCancelar: () => void
+  alElegir: (borrarDatosLocales: boolean) => void
+  alConfirmar: () => void
+}) {
+  return (
+    <div className="tarjeta" data-borrar-cuenta>
+      <h2>Borrar mi cuenta</h2>
+      <p>{BORRAR_CUENTA_QUE_HACE}</p>
+      <p>{BORRAR_CUENTA_RESTAURAR}</p>
+      {borrada ? (
+        <p className="caja ok" aria-live="polite" data-cuenta-borrada>
+          {CUENTA_BORRADA}
+        </p>
+      ) : !confirmando ? (
+        <p className="acciones">
+          <button type="button" className="secundario" disabled={ocupado} data-accion="borrar-cuenta" onClick={alPedir}>
+            Borrar mi cuenta…
+          </button>
+        </p>
+      ) : (
+        <fieldset data-confirmar-borrado disabled={ocupado}>
+          <legend>¿Qué pasa con tus datos de este teléfono?</legend>
+          <p className="nota">{BORRAR_CUENTA_TUS_DATOS}</p>
+          <label>
+            <input type="radio" name="datos-locales" checked={!borrarDatos} data-datos="conservar" onChange={() => alElegir(false)} /> Conservar mis datos en este teléfono
+          </label>
+          <br />
+          <label>
+            <input type="radio" name="datos-locales" checked={borrarDatos} data-datos="borrar" onChange={() => alElegir(true)} /> Borrar también mis datos de este teléfono
+          </label>
+          {borrarDatos && (
+            <p className="caja alerta" data-advertencia-datos>
+              {BORRAR_CUENTA_ADVERTENCIA_DATOS}
+            </p>
+          )}
+          <p className="acciones">
+            <button type="button" className="peligro" data-accion="confirmar-borrado" onClick={alConfirmar}>
+              Sí, borrar mi cuenta
+            </button>{' '}
+            <button type="button" className="secundario" data-accion="cancelar-borrado" onClick={alCancelar}>
+              Cancelar
+            </button>
+          </p>
+        </fieldset>
+      )}
+    </div>
   )
 }

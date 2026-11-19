@@ -16,6 +16,20 @@ export const QUE_INCLUYE_LA_COMPRA =
 export const PROMESA_DE_RENOVACION =
   'La renovación anual (opcional) da acceso continuo a análisis nuevos, actualizaciones y soporte por correo con respuesta en días hábiles. Nunca es necesaria para conservar, ver, editar ni exportar los datos que ya creaste.'
 
+export const BORRAR_CUENTA_QUE_HACE =
+  'Elimina tu cuenta de FinSana y tu acceso en nuestro servicio. No cancela tu renovación de Google Play: si tienes una, se cancela aparte desde Google Play, en «Pagos y suscripciones».'
+
+export const BORRAR_CUENTA_TUS_DATOS =
+  'Tus datos financieros están solo en este teléfono. Por omisión se conservan: podrás exportarlos. Solo se borran si tú lo eliges aquí.'
+
+export const BORRAR_CUENTA_RESTAURAR =
+  'Si ya compraste, tu compra sigue siendo tuya: con una cuenta nueva podrás usar «Restaurar mis compras» sin pagar otra vez.'
+
+export const BORRAR_CUENTA_ADVERTENCIA_DATOS =
+  'Se borrarán de este teléfono tus movimientos, deudas, activos, pasivos, periodos y análisis. No se puede deshacer. Si no los exportaste, se perderán.'
+
+export const CUENTA_BORRADA = 'Tu cuenta se eliminó y se está cerrando tu sesión.'
+
 export const NOTA_DE_PRECIO = 'El precio y la moneda los muestra Google Play al comprar.'
 
 export const NOTA_DE_RESTAURAR =

@@ -349,3 +349,43 @@ Todo a confirmar y casi todo con trámites, costo o espera, por lo que conviene 
 
 S0 quedó cerrado con la aprobación de este documento y las resoluciones de §9. Las confirmaciones de §6 se hacen antes del
 bloque que cada una bloquea, no antes de S1. S1 se autoriza por separado.
+
+---
+
+## 11. Cierre de S10 (regresión final del alcance B)
+
+Resultado sobre el árbol final (sin push, sin cambios remotos). S10 añadió dos correcciones: el **borrado de cuenta** (criterio 20: `POST /cuenta/borrar` solo en la comercial con capacidad `derechos`, sección en «Mi acceso» con confirmación, aviso de que Google Play se cancela aparte, datos locales solo si la persona lo elige, cierre de sesión y borrado del token) y la **prueba de equivalencia del análisis** (criterio 2).
+
+### Suites
+| Suite | Resultado |
+|---|---|
+| Compilación limpia de las 5 variantes + APK | correcta |
+| Vitest / `tsc -b` | 451 de 451 / sin errores |
+| JVM personal (debug) / prueba / comercial / gemelo de depuración | 91 / 260 / 390 / 387, 0 fallos |
+| Servicio de derechos (Node) | 62 de 62 |
+| Autopruebas en emulador: personal / prueba / gemelo | 74 de 74 / 38 de 38 / 8 de 8 |
+| e2e (29 guiones sobre los APK finales) | todos aprobados; `cuestionario-atras`, `inicio` y `modulos-personal` fallaron una vez por la interfaz del emulador y pasaron al repetir; ver límites |
+| Verificador de APK | 0 fallos |
+| Mutaciones S1 a S10 (incluidas Z13 y Z15) | todas detectadas; el árbol quedó idéntico antes y después |
+
+### Criterios y evidencia
+| # | Evidencia | Alcance |
+|---|---|---|
+| 1 | `PuertaDeDerechoTest`; e2e `comercial-depuracion`, `libre-sin-red` (403 `DERECHO_REQUERIDO`, lo demás libre) | local |
+| 2 | `EquivalenciaDeAnalisisTest` (servicio real, mismos datos, cuerpos iguales personal y comercial; con la puerta cerrada no se toca nada); mutaciones Q1 y Q2 | local |
+| 3, 4, 5, 6, 7 | `DerechoTest` y `CicloDeVidaTest` (compra, 365 días, gracia de 7 días, cancelación, reembolso); mutaciones M24 a M27, Q3 | local, con reloj simulado |
+| 8 | `CicloDeVidaTest` (teléfono nuevo, otra cuenta de Google, también sin red); Q5 | local con servicio simulado |
+| 9 | `ComprasTest`, pruebas del servicio (huella de compra clave primaria); X2, X3, X11, Z2 | local; el servicio real no se ha desplegado |
+| 10 | `privacidad.test.ts`, `ClienteDelServicio` sin correo en `ComprasTest` y `BorradoDeCuentaTest`; X14, X15, Z6, B6 | local, por inspección de código y pruebas; no hay tráfico real |
+| 11 | `AlmacenDeSesionTest`; e2e `sesion-persistente` y `libre-sin-red` (el token no está en la base financiera, la exportación ni el respaldo, con sesión guardada); Y1 a Y13 | local |
+| 12, 13 | `AlmacenDeDerechoTest` (firma y ancla); `allowBackup=false` y reglas de extracción; M28 a M31 | local |
+| 14 | `ExportacionTest`; e2e `libre-sin-red` (modo avión real, servicio caído, Play apagado, cero llamadas de red); EL1 | local |
+| 15, 16, 17 | Pruebas de `RecordatorioExportacion`; Vitest `derechos.test.ts`; e2e `compra-comercial`; W1 a W7, E4 | local |
+| 18, 19 | Verificador de APK, `git diff` vacío de `main`, `debug`, `release`, `test`, `backend` y `nucleo`; M4, M5, M7, M13, M38, R3 | local |
+| 20 | `BorradoDeCuentaTest`, Vitest, e2e `borrado-cuenta`; B1 a B13, EB1 a EB5, F1 a F5 | local con servicio simulado |
+
+### Qué está verificado localmente y qué requiere algo más
+- **Verificado localmente:** toda la lógica de derecho, la puerta, el almacén firmado, la sesión persistente, la exportación sin derecho ni red, el borrado de cuenta, la separación de variantes y la privacidad por inspección de código.
+- **Requiere despliegue o credenciales:** el servicio de derechos real (Supabase de producción, `borrar-cuenta`, notificaciones de Google), la clave de licencia de Play (`play.licenseKey`), la firma comercial, y la ejecución de las funciones en Deno y Supabase.
+- **Requiere cuenta de Play:** `ClienteDePlayBilling` solo compila y nunca se ejecutó contra Google Play real; compra, renovación, cancelación y reembolso reales; la cancelación de la suscripción tras borrar la cuenta se hace en Google Play.
+- **Límites declarados:** la comprobación `release` de datos del build anterior no se pudo repetir (cambia la firma entre debug y release; el resto del guion pasó: no depurable, sin red, sin puerto de depuración); `restaurar-v3` exige un respaldo como argumento y no forma parte de la batería; la revocación explícita en servidor de compras fallidas y la revisión de contracargos siguen pendientes; la librería Billing añade `com.android.vending.BILLING` y `ACCESS_NETWORK_STATE` a la comercial (sin permisos biométricos nuevos); `SesionPrueba.kt`, compartido con `prueba`, recibió una función y un gancho que allí no se usan; los textos son provisionales.
