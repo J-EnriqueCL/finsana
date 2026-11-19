@@ -1540,3 +1540,108 @@ button,
   min-height: 32px;
 }
 
+/* ================================================================== alcance C: flujo de Analizar (C4) */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.progreso {
+  margin: var(--e-3) 0 var(--e-1);
+}
+.progreso-texto {
+  color: var(--texto);
+  margin: 0 0 var(--e-2);
+  font-weight: var(--peso-fuerte);
+  font-size: var(--t-md);
+}
+.progreso-barra {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--borde);
+  overflow: hidden;
+}
+.progreso-barra span {
+  display: block;
+  height: 100%;
+  background: var(--primario);
+  border-radius: 999px;
+  transition: width var(--mov);
+}
+.paso {
+  border-radius: var(--radio);
+}
+.paso.visto {
+  color: var(--ok);
+}
+.paso.visto .paso-numero {
+  background: var(--ok-fondo);
+  border-color: var(--ok);
+}
+.paso-numero .icono {
+  width: 16px;
+  height: 16px;
+}
+.ayuda-breve {
+  margin: var(--e-2) 0 var(--e-3);
+  font-size: var(--t-sm);
+  color: var(--suave);
+}
+.ayuda-breve summary {
+  cursor: pointer;
+  min-height: 32px;
+  color: var(--primario);
+  font-weight: var(--peso-medio);
+}
+.ayuda-breve p {
+  margin: var(--e-1) 0 0;
+}
+.grupo-campos {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  margin: var(--e-4) 0;
+  padding: var(--e-1) var(--e-4) var(--e-3);
+  min-width: 0;
+}
+.grupo-campos legend {
+  padding: 0 var(--e-2);
+  font-weight: var(--peso-fuerte);
+  font-size: var(--t-md);
+}
+.asistente .tarjeta {
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  padding: var(--e-4);
+}
+.asistente .acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin-top: var(--e-4);
+}
+@media (max-width: 479px) {
+  .asistente .acciones button,
+  .asistente .acciones .boton {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}
+.operaciones > li {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-left-width: 4px;
+  border-radius: var(--radio);
+  padding: var(--e-3) var(--e-4);
+}
+.operaciones > li strong:first-child {
+  font-size: var(--t-md);
+}
+.conclusion-corta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}

@@ -205,6 +205,7 @@ try {
     await p.evaluar("window.location.hash = '#/analizar?mes=2026-10'")
     const t = await p.esperarTexto('Aún no tienes acceso para crear análisis nuevos', 15000)
     afirmar(t.includes('Puedes seguir registrando, cerrando el mes y declarando tus saldos'), 'debe aclarar que lo demás sigue libre')
+    afirmar(await p.evaluar("(() => { const a = document.querySelector('[data-sin-derecho]'), b = document.querySelector('.progreso'); return !!a && !!b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 })()"), 'el aviso del derecho debe ir ANTES del avance del asistente')
     const a = await pedir('POST', '/api/v1/periodos/2026-10/analisis')
     afirmar(a.estado === 403 && a.cuerpo.codigo === 'DERECHO_REQUERIDO', 'sin acceso debe ser 403: ' + JSON.stringify(a))
   })

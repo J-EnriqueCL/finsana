@@ -106,6 +106,9 @@ try {
     await irAAnalizar(M2)
     const t = await p.esperarTexto('Que haya movimientos no significa que estén todos')
     afirmar(t.includes('2 movimientos'), `se esperaban 2 movimientos: ${t.slice(0, 300)}`)
+    const prog1 = await p.evaluar("(() => { const b = document.querySelector('.progreso-barra'); return { ahora: b && b.getAttribute('aria-valuenow'), max: b && b.getAttribute('aria-valuemax'), texto: document.querySelector('.progreso-texto').textContent, vistos: document.querySelectorAll('.pasos .paso.visto').length, actual: document.querySelectorAll('.pasos .paso[aria-current=step]').length } })()")
+    afirmar(prog1.ahora === '1' && prog1.max === '4' && prog1.texto === 'Paso 1 de 4 · Movimientos' && prog1.vistos === 0 && prog1.actual === 1, 'progreso del paso 1: ' + JSON.stringify(prog1))
+    afirmar(await p.evaluar("!!document.querySelector('.ayuda-breve summary')"), 'el paso 1 debe tener su ayuda breve')
     await sinDesborde('paso 1')
   })
 
@@ -113,6 +116,12 @@ try {
     await sig()
     const t = await p.esperarTexto('Datos al cierre de')
     afirmar(t.includes(`${M2.slice(5)}`) || t.includes('Datos al cierre'), 'debe mostrar la fecha de cierre')
+    const prog2 = await p.evaluar("(() => { const b = document.querySelector('.progreso-barra'); return { ahora: b && b.getAttribute('aria-valuenow'), max: b && b.getAttribute('aria-valuemax'), texto: document.querySelector('.progreso-texto').textContent, vistos: document.querySelectorAll('.pasos .paso.visto').length, actual: document.querySelectorAll('.pasos .paso[aria-current=step]').length } })()")
+    afirmar(prog2.ahora === '2' && prog2.max === '4' && prog2.texto === 'Paso 2 de 4 · Datos al cierre' && prog2.vistos === 1 && prog2.actual === 1, 'progreso del paso 2: ' + JSON.stringify(prog2))
+    const grupos = await p.evaluar("[...document.querySelectorAll('fieldset.grupo-campos legend')].map((l) => l.textContent)")
+    afirmar(JSON.stringify(grupos) === JSON.stringify(['Lo que tenías', 'Lo que debías']), 'el paso 2 debe agrupar los campos: ' + JSON.stringify(grupos))
+    afirmar((await p.evaluar("document.querySelectorAll('fieldset.grupo-campos input').length")) >= 7, 'los siete campos deben seguir ahí')
+    afirmar(await p.evaluar("!!document.querySelector('.ayuda-breve summary')"), 'el paso 2 debe tener su ayuda breve')
     // Con campos vacíos no se puede seguir y se dice qué falta (un opcional vacío no se toma como cero).
     afirmar(await p.evaluar("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Siguiente').disabled"), 'Siguiente debe estar desactivado')
     afirmar((await p.e2e('texto')).includes('Para seguir falta'), 'debe explicar qué falta')
@@ -133,6 +142,8 @@ try {
   await g.paso('paso 3: sugerencia de gastos básicos del mes, cero exige confirmación explícita', async () => {
     await sig()
     const t = await p.esperarTexto('Tus gastos básicos')
+    const prog3 = await p.evaluar("(() => { const b = document.querySelector('.progreso-barra'); return { ahora: b && b.getAttribute('aria-valuenow'), max: b && b.getAttribute('aria-valuemax'), texto: document.querySelector('.progreso-texto').textContent, vistos: document.querySelectorAll('.pasos .paso.visto').length, actual: document.querySelectorAll('.pasos .paso[aria-current=step]').length } })()")
+    afirmar(prog3.ahora === '3' && prog3.max === '4' && prog3.texto === 'Paso 3 de 4 · Gastos básicos' && prog3.vistos === 2 && prog3.actual === 1, 'progreso del paso 3: ' + JSON.stringify(prog3))
     afirmar(t.includes('No hay gastos básicos registrados'), 'en este mes solo hay entretenimiento: no hay gastos básicos que sugerir')
     afirmar(t.includes('no significa que no los tengas'), 'sin movimientos básicos no se asume que no existan')
     await p.e2e('llenar', 'Gasto básico mensual habitual', '0')
@@ -151,6 +162,8 @@ try {
   await g.paso('paso 4: guardar, cerrar (con confirmación) y analizar son tres acciones separadas', async () => {
     await sig()
     const t = await p.esperarTexto('Revisar y analizar')
+    const prog4 = await p.evaluar("(() => { const b = document.querySelector('.progreso-barra'); return { ahora: b && b.getAttribute('aria-valuenow'), max: b && b.getAttribute('aria-valuemax'), texto: document.querySelector('.progreso-texto').textContent, vistos: document.querySelectorAll('.pasos .paso.visto').length, actual: document.querySelectorAll('.pasos .paso[aria-current=step]').length } })()")
+    afirmar(prog4.ahora === '4' && prog4.max === '4' && prog4.texto === 'Paso 4 de 4 · Revisar y analizar' && prog4.vistos === 3 && prog4.actual === 1, 'progreso del paso 4: ' + JSON.stringify(prog4))
     afirmar(t.includes('Tu estimación: 800.00 al mes (sin guardar)'), `resumen de la fuente: ${t.slice(0, 500)}`)
     afirmar(await p.evaluar("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Cerrar ') && b.textContent.includes('…')).disabled"), 'no se puede cerrar antes de guardar')
     await p.e2e('click', 'Guardar datos')
@@ -161,6 +174,7 @@ try {
     await p.e2e('click', 'Generar análisis')
     const r = await p.esperarTexto('Resultado de', 20000)
     afirmar(r.includes('Salud financiera:') && r.includes('no es una probabilidad'), 'el resultado explica sin presentar el riesgo como probabilidad')
+    afirmar(await p.evaluar("!!document.querySelector('.resultado .conclusion-corta .etiqueta')"), 'el resultado debe abrir con su conclusión llana y la etiqueta de niveles')
     await sinDesborde('paso 4')
     await p.captura(path.join(salida, 'analizar-resultado.png'))
   })

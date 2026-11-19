@@ -1,6 +1,6 @@
 # FinSana: rediseño visual y de experiencia (alcance C)
 
-Estado: **C0, C1 y C2 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
+Estado: **C0, C1, C2, C3 y C4 entregados** (en local, sin push). C3 en adelante, solo con autorización expresa. La persistencia del tema en Android quedó resuelta con un canal nativo mínimo (§5, §9).
 
 ## 1. Qué es y qué no es
 
@@ -40,7 +40,7 @@ No es un cambio de datos, de motor, de rutas ni de política de derechos.
 | C0 | Este documento | entregado |
 | C1 | Sistema de diseño: tokens, tipografía, componentes base, elección manual de tema. Sin cambiar pantallas, salvo la sección «Apariencia» en «Más» | entregado |
 | C2 | Piloto de Inicio | entregado |
-| C3 + C4 | Resultado del análisis y flujo de Analizar | pendiente de autorización |
+| C3 + C4 | Resultado del análisis y flujo de Analizar | entregado |
 | C5 + C6 | Movimientos, Mis cuentas (con composición de patrimonio) y onboarding | pendiente |
 | C7 | Pantallas restantes, regresión final y cierre | pendiente |
 
@@ -135,3 +135,34 @@ Límites: el selector nativo de mes de la WebView muestra el nombre del mes en i
 | App personal | `MainActivity.kt` solo suma 21 líneas (el registro del canal); `git diff` de backend, núcleo, servicio, `debug`, `release`, `frontend/src/api` y `frontend/src/util` vacío |
 
 Hallazgos de la propia verificación: una mutación (quitar el registro del canal) pasó las pruebas JVM porque una comprobación de orden aceptaba «no está» como «antes»; se endureció y ahora se detecta. Un guion mío tenía una carrera (cambiar de pantalla y rellenar el mes sin esperar); se corrigió.
+
+## 10. C3 + C4: resultado del análisis y flujo de Analizar
+
+### Qué cambió
+- **Resultado del análisis (C3):** abre con una conclusión en lenguaje llano («Salud buena y riesgo medio. Según el modelo, en octubre de 2026 tu situación financiera está en un buen nivel y el riesgo es medio»). Después van los indicadores de salud y riesgo (puntaje, barra, nivel en una etiqueta con texto y una frase de qué mide), el aviso de que el riesgo no es una calificación crediticia, las recomendaciones y el detalle. Los datos técnicos del modelo pasaron a una «Ficha técnica» plegada.
+- **Flujo de Analizar (C4):** se conservan los cuatro pasos. Se añadió «Paso N de 4», una barra de avance accesible, los pasos vistos marcados con icono y texto, los campos del paso 2 agrupados en «Lo que tenías» y «Lo que debías», una ayuda breve plegada en los pasos 1, 2 y 3, y la conclusión llana en el resultado. El aviso del derecho sigue antes de empezar.
+- **Nada de lógica:** no hay cambios en datos, rutas, derechos, motor ni Android. La conclusión solo traduce los dos niveles y el indicador de alertas que ya trae el análisis; no lee ni calcula ninguna cifra.
+
+### Textos nuevos pendientes de su aprobación
+No son textos legales ni de derechos, pero son redacción nueva. Provisionales hasta que la apruebe:
+- Conclusión: «Según el modelo, en {mes} tu situación financiera está en un nivel {crítico, bajo, intermedio, buen, excelente} y el riesgo es {bajo, medio, alto}.» y «Hay alertas que conviene revisar.»
+- Ayudas de los indicadores: «Qué tan sólida se ve tu situación con lo que registraste. Más alto es mejor.» y «Qué tan expuesta se ve tu situación. Más bajo es mejor.»
+- Ayudas del asistente: «¿Por qué lo preguntamos?», «¿Para qué piden estos datos?» y «¿Por qué piden los gastos básicos?», con su frase.
+- Títulos de grupo: «Lo que tenías» y «Lo que debías».
+Sin cambios: el aviso del riesgo, el aviso del derecho y todos los textos de los pasos que ya existían.
+
+### Evidencia
+| Qué | Resultado |
+|---|---|
+| Compilación limpia de las 5 variantes | correcta |
+| Vitest / tsc / servicio con Node | 546 de 546 (29 pruebas nuevas) / sin errores / 62 de 62 |
+| JVM personal / prueba / comercial / gemelo | 101 / 276 / 406 / 403, 0 fallos (sin cambios de Kotlin) |
+| Contraste WCAG AA en claro y oscuro | las pruebas de contraste siguen aprobadas; todo lo nuevo usa los mismos tokens |
+| Verificador de APK | 0 fallos |
+| Autopruebas personal / prueba / gemelo | 74 / 38 / 8, todas aprobadas |
+| e2e completo (30 guiones, tres variantes) | todos aprobados; `cuestionario-atras` falla con el emulador encendido muchas horas y pasa tras reiniciarlo en frío |
+| e2e nuevos y ampliados | `analisis` (orden conclusión, indicadores, aviso del riesgo, recomendaciones, detalle y ficha; claro y oscuro), `analizar` (avance, pasos vistos, grupos, ayudas y conclusión del resultado) y `compra-comercial` (el aviso del derecho va antes del avance) |
+| Mutaciones propias de C3 y C4 | 11 de 11 detectadas (una por fallo de compilación) |
+| App personal | `git diff` de Android, backend, núcleo, servicio de derechos, `frontend/src/api` y `frontend/src/util` vacío |
+
+Límites: la «Ficha técnica» sigue mostrando el modelo y la huella tal cual; el selector nativo de mes de la WebView sigue en inglés (no es de este alcance); y en la app personal, sin la capacidad de personalización, la lista de recomendaciones vacía sigue vacía como siempre.

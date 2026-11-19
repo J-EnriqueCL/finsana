@@ -6,6 +6,9 @@ import type { Analisis, Movimiento, RequisitosAnalisis } from '../api/tipos'
 import { MotivosPendientes } from '../components/MotivosPendientes'
 import { Aviso, Cargando, CajaError, Campo, SelectorMes, aApiError } from '../components/ui'
 import { AvisoDeDerecho } from '../components/AvisoDeDerecho'
+import { IconoCheck } from '../components/Iconos'
+import { Etiqueta } from '../diseno/componentes'
+import { conclusionDelAnalisis } from '../diseno/conclusion'
 import { useCatalogo, useMesSeleccionado } from '../hooks'
 import {
   borradorInicial, cambiosFrente, conValores, estadoEstimado, hayQueGuardar, solicitudDe, sugerenciaDeSeleccion, totalBienes, usaPromedio,
@@ -19,6 +22,62 @@ import { fraseFallo, fueRechazada, type DestinoAccion, type Operacion } from '..
 const borradores = new Map<string, Borrador>()
 
 const PASOS = ['Movimientos', 'Datos al cierre', 'Gastos básicos', 'Revisar y analizar']
+
+/** Una ayuda corta y plegada: está a un toque, pero no le gana espacio a lo que se está pidiendo. */
+export function AyudaBreve({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <details className="ayuda-breve">
+      <summary>{titulo}</summary>
+      <p>{children}</p>
+    </details>
+  )
+}
+
+/**
+ * El avance del asistente: «Paso N de 4», una barra, y los cuatro pasos como botones (se puede ir a cualquiera). Los pasos anteriores al actual se marcan
+ * como vistos con un icono y con texto, no solo con color. Es solo presentación: no decide qué paso toca ni qué falta.
+ */
+export function ProgresoDelAsistente({ paso, irA }: { paso: number; irA: (n: number) => void }) {
+  const nombre = PASOS[paso - 1]
+  return (
+    <>
+      <div className="progreso">
+        <p className="progreso-texto" aria-live="polite">
+          Paso {paso} de {PASOS.length} · {nombre}
+        </p>
+        <div
+          className="progreso-barra"
+          role="progressbar"
+          aria-label="Avance del asistente"
+          aria-valuemin={1}
+          aria-valuemax={PASOS.length}
+          aria-valuenow={paso}
+          aria-valuetext={`Paso ${paso} de ${PASOS.length}: ${nombre}`}
+        >
+          <span style={{ width: `${(paso / PASOS.length) * 100}%` }} />
+        </div>
+      </div>
+      <nav className="pasos" aria-label="Pasos para analizar">
+        {PASOS.map((n, i) => {
+          const visto = paso > i + 1
+          return (
+            <button
+              key={n}
+              type="button"
+              className={`paso ${paso === i + 1 ? 'actual' : ''} ${visto ? 'visto' : ''}`}
+              aria-current={paso === i + 1 ? 'step' : undefined}
+              onClick={() => irA(i + 1)}
+            >
+              <span className="paso-numero">{visto ? <IconoCheck /> : i + 1}</span>
+              <span className="paso-nombre">{n}</span>
+              {visto && <span className="solo-lectores"> (visto)</span>}
+            </button>
+          )
+        })}
+      </nav>
+    </>
+  )
+}
 
 type FaseOp = 'EN_CURSO' | 'ERROR' | 'HECHO'
 interface EstadoOp {
@@ -113,20 +172,7 @@ function Asistente({ mes, mesActual, fechaNegocio, cambiarMes }: { mes: string; 
     <section className="asistente">
       {encabezado}
       <AvisoDeDerecho />
-      <nav className="pasos" aria-label="Pasos para analizar">
-        {PASOS.map((nombre, i) => (
-          <button
-            key={nombre}
-            type="button"
-            className={`paso ${paso === i + 1 ? 'actual' : ''}`}
-            aria-current={paso === i + 1 ? 'step' : undefined}
-            onClick={() => irA(i + 1)}
-          >
-            <span className="paso-numero">{i + 1}</span>
-            <span className="paso-nombre">{nombre}</span>
-          </button>
-        ))}
-      </nav>
+      <ProgresoDelAsistente paso={paso} irA={irA} />
 
       {paso === 1 && <PasoMovimientos r={r} mes={mes} siguiente={() => irA(2)} />}
       {paso === 2 && (
@@ -190,6 +236,7 @@ function PasoMovimientos({ r, mes, siguiente }: { r: RequisitosAnalisis; mes: st
   return (
     <div className="tarjeta">
       <h2>¿Ya registraste todo lo de {mostrarMes(mes)}?</h2>
+      <AyudaBreve titulo="¿Por qué lo preguntamos?">El análisis solo mira lo que registraste. Si falta algo, el resultado puede verse mejor o peor que tu situación real.</AyudaBreve>
       {m.cantidad === 0 ? (
         <Aviso tono="alerta">
           {mostrarMes(mes)} no tiene movimientos registrados. Sin dinero que entra no se puede calcular el análisis. Si sí tuviste ingresos y gastos, regístralos
@@ -285,6 +332,7 @@ function PasoDatos({
     <div className="tarjeta">
       <h2>Datos al cierre de {mostrarFecha(r.fechaSaldoEsperada)}</h2>
       <p>Cuéntanos cómo estabas el último día de {mostrarMes(mes)}. Si algo no lo tienes, márcalo: así sabemos que no es un olvido.</p>
+      <AyudaBreve titulo="¿Para qué piden estos datos?">Para comparar lo que tenías con lo que debías el último día del mes. Si no tienes algo, márcalo en lugar de dejarlo en blanco.</AyudaBreve>
 
       {r.saldos && !r.saldos.requiereReconfirmacion && (
         <Aviso tono="ok">
@@ -323,6 +371,8 @@ function PasoDatos({
       )}
       <CajaError error={errorHoy} />
 
+      <fieldset className="grupo-campos">
+      <legend>Lo que tenías</legend>
       <CampoMonto
         etiqueta="¿Cuánto dinero tenías disponible?"
         ayuda="Efectivo y cuentas a las que puedes llegar rápido."
@@ -349,6 +399,9 @@ function PasoDatos({
         campo={b.otros}
         alCambiar={(c) => setBorrador({ ...b, otros: c })}
       />
+      </fieldset>
+      <fieldset className="grupo-campos">
+      <legend>Lo que debías</legend>
       <CampoOpcional
         etiqueta="¿Cuánto debías en total?"
         ayuda="Tarjetas, préstamos, hipoteca…"
@@ -370,6 +423,7 @@ function PasoDatos({
         campo={b.cuotas}
         alCambiar={(c) => setBorrador({ ...b, cuotas: c })}
       />
+      </fieldset>
 
       {valores && total !== null && (
         <p className="composicion" aria-live="polite">
@@ -450,6 +504,7 @@ function PasoGastos({
   return (
     <div className="tarjeta">
       <h2>Tus gastos básicos</h2>
+      <AyudaBreve titulo="¿Por qué piden los gastos básicos?">Sirven para estimar cuántos meses podría cubrir tu reserva de emergencia.</AyudaBreve>
       <p>
         Para saber cuántos meses te dura tu reserva, el modelo necesita cuánto necesitas al mes para lo básico. No usamos un promedio porque los tres meses
         anteriores no están todos cerrados ({meses.join(', ')}).
@@ -838,12 +893,23 @@ function EstadoOperacion({ op, estado, hecho, textoHecho }: { op: Operacion; est
   )
 }
 
+/** La conclusión llana del análisis recién generado: una etiqueta con los niveles del motor y una frase. No calcula nada. */
+function ConclusionCorta({ a, mes }: { a: Analisis; mes: string }) {
+  const c = conclusionDelAnalisis(a, mes)
+  return (
+    <p className="conclusion-corta" data-conclusion={c.tono}>
+      <Etiqueta tono={c.tono}>{c.titulo}</Etiqueta> <span>{c.texto}</span>
+    </p>
+  )
+}
+
 /** Resultado en lenguaje sencillo; el detalle completo (fórmulas, reglas activadas) está en la pantalla del análisis. */
 function ResultadoCompacto({ a, mes }: { a: Analisis; mes: string }): ReactNode {
   const ind = a.indicadores
   return (
     <div className="resultado">
       <h3>Resultado de {mostrarMes(mes)}</h3>
+      <ConclusionCorta a={a} mes={mes} />
       <p>
         Salud financiera: <strong>{etiqueta(a.resultado.salud.nivel)}</strong> ({mostrarImporte(a.resultado.salud.puntaje)} de 100). Riesgo:{' '}
         <strong>{etiqueta(a.resultado.riesgo.nivel)}</strong> ({mostrarImporte(a.resultado.riesgo.puntaje)} de 100).
