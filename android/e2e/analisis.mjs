@@ -71,6 +71,18 @@ try {
     }
     afirmar(t.includes('60.00') && t.includes('50.00'), 'la tasa de excedente (60.00) y su valor evaluado recortado (50.00) deben verse')
     afirmar(t.includes('6,000.00'), 'el excedente (6,000.00) debe verse')
+    const orden = await p.evaluar("(() => { const y = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : -1 }; const h2 = (t) => { const e = [...document.querySelectorAll('h2')].find((x) => x.textContent.trim() === t); return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : -1 }; return [y('.conclusion'), y('.medidor'), y('.aviso-riesgo'), h2('Recomendaciones'), h2('Reglas activadas del motor'), y('.ficha-tecnica')] })()")
+    afirmar(orden.every((n) => n >= 0) && orden.every((n, i) => i === 0 || n >= orden[i - 1]), 'orden: conclusión, indicadores, aviso del riesgo, recomendaciones, detalle, ficha: ' + JSON.stringify(orden))
+    afirmar(t.includes('no es una probabilidad de impago ni una calificación crediticia') || t.includes('ni una calificación crediticia'), 'el aviso del riesgo debe seguir completo')
+    afirmar(await p.evaluar("document.querySelectorAll('.medidor .etiqueta').length === 2"), 'cada indicador debe llevar su nivel en una etiqueta de texto')
+    afirmar(await p.evaluar("document.querySelector('.conclusion h2').textContent.length > 5"), 'debe haber una conclusión en lenguaje llano')
+    await p.enviar('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+    await dormir(400)
+    afirmar((await p.evaluar('getComputedStyle(document.body).backgroundColor')) === 'rgb(14, 21, 20)', 'el detalle debe verse en oscuro')
+    await p.captura(path.join(salida, 'analisis-detalle-oscuro.png'))
+    await p.enviar('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] })
+    await dormir(300)
+    await p.captura(path.join(salida, 'analisis-detalle-claro.png'))
     await p.captura(path.join(salida, 'analisis-detalle.png'))
   })
 

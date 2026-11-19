@@ -1432,3 +1432,111 @@ button,
   height: 3px;
   vertical-align: 3px;
 }
+
+/* ================================================================== alcance C: resultado del análisis (C3) */
+.conclusion {
+  display: flex;
+  gap: var(--e-3);
+  align-items: flex-start;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-left-width: 6px;
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  padding: var(--e-4);
+  margin: var(--e-4) 0;
+}
+.conclusion h2 {
+  margin: 0 0 var(--e-1);
+  font-size: var(--t-lg);
+}
+.conclusion p {
+  margin: 0;
+}
+.conclusion .conclusion-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+}
+.conclusion .conclusion-icono:empty {
+  display: none;
+}
+.conclusion .icono {
+  width: 22px;
+  height: 22px;
+}
+.conclusion-ok {
+  border-left-color: var(--ok);
+}
+.conclusion-ok .conclusion-icono {
+  background: var(--ok-fondo);
+  color: var(--ok);
+}
+.conclusion-info {
+  border-left-color: var(--info);
+}
+.conclusion-alerta {
+  border-left-color: var(--alerta);
+}
+.conclusion-alerta .conclusion-icono {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+.medidor .puntaje {
+  font-variant-numeric: tabular-nums;
+}
+.medidor .barra-medidor {
+  border: 1px solid var(--borde);
+}
+.escala-medidor {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-xs);
+  color: var(--suave);
+  margin: calc(var(--e-2) * -0.5) 0 var(--e-2);
+}
+.medidor-nivel {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  margin: var(--e-2) 0 var(--e-1);
+}
+.medidor .nota {
+  margin: 0;
+}
+.aviso-riesgo {
+  border-left: 3px solid var(--borde);
+  padding-left: var(--e-3);
+}
+.recomendacion {
+  box-shadow: var(--sombra);
+}
+.recomendacion .fila-principal strong {
+  font-size: var(--t-base);
+}
+.recomendacion p {
+  margin: var(--e-2) 0 0;
+}
+.recomendacion details {
+  margin-top: var(--e-2);
+  font-size: var(--t-sm);
+}
+.recomendacion summary {
+  cursor: pointer;
+  color: var(--primario);
+  font-weight: var(--peso-medio);
+  min-height: 32px;
+}
+.ficha-tecnica {
+  margin: var(--e-5) 0 var(--e-2);
+  font-size: var(--t-sm);
+  color: var(--suave);
+}
+.ficha-tecnica summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+

@@ -4,6 +4,10 @@ import * as svc from '../api/servicios'
 import type { Analisis, NivelExplicacion, Recomendacion, VistaPreferida } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Dato, MostrarIndicador, useCarga } from '../components/ui'
 import { usePerfilPersonalizado } from '../hooks'
+import { Etiqueta, type Tono } from '../diseno/componentes'
+import { conclusionDelAnalisis } from '../diseno/conclusion'
+import { tonoDeRiesgo, tonoDeSalud } from '../diseno/presentacion'
+import { IconoAviso, IconoCheck } from '../components/Iconos'
 import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { presentarRecomendaciones } from '../util/recomendaciones'
 
@@ -28,7 +32,8 @@ export function AnalisisDetalle() {
   )
 }
 
-function Medidor({ titulo, puntaje, nivel, inverso }: { titulo: string; puntaje: string; nivel: string; inverso?: boolean }) {
+/** Un indicador del motor: puntaje, barra con su marca, nivel en texto con su tono y una frase de qué mide. El nivel y el puntaje son los del motor. */
+function Medidor({ titulo, puntaje, nivel, tono, ayuda, inverso }: { titulo: string; puntaje: string; nivel: string; tono: Tono; ayuda: string; inverso?: boolean }) {
   const n = Math.max(0, Math.min(100, Number(puntaje)))
   return (
     <div className="tarjeta medidor">
@@ -43,10 +48,31 @@ function Medidor({ titulo, puntaje, nivel, inverso }: { titulo: string; puntaje:
       >
         <span style={{ left: `${n}%` }} />
       </div>
-      <p>
-        Nivel: <strong>{etiqueta(nivel)}</strong>
+      <div className="escala-medidor" aria-hidden="true">
+        <span>0</span>
+        <span>100</span>
+      </div>
+      <p className="medidor-nivel">
+        Nivel: <Etiqueta tono={tono}>{etiqueta(nivel)}</Etiqueta>
       </p>
+      <p className="nota">{ayuda}</p>
     </div>
+  )
+}
+
+/** La conclusión en lenguaje llano: una frase hecha con los niveles del motor. No calcula ni aconseja nada que el motor no haya dicho. */
+function ConclusionDelAnalisis({ a }: { a: Analisis }) {
+  const c = conclusionDelAnalisis(a, a.periodo)
+  return (
+    <section className={`conclusion conclusion-${c.tono}`} aria-labelledby="conclusion-titulo" data-conclusion={c.tono}>
+      <p className="conclusion-icono" aria-hidden="true">
+        {c.tono === 'ok' ? <IconoCheck /> : c.tono === 'alerta' ? <IconoAviso /> : null}
+      </p>
+      <div>
+        <h2 id="conclusion-titulo">{c.titulo}</h2>
+        <p>{c.texto}</p>
+      </div>
+    </section>
   )
 }
 
@@ -58,7 +84,7 @@ function FilaRecomendacion({ rec }: { rec: Recomendacion }) {
         <strong>
           {rec.prioridad}. {rec.titulo}
         </strong>
-        <span className={`chip ${rec.tipo === 'ALERTA' ? 'alerta' : ''}`}>{etiqueta(rec.tipo)}</span>
+        <Etiqueta tono={rec.tipo === 'ALERTA' ? 'alerta' : rec.tipo === 'ACCION' ? 'info' : 'neutro'}>{etiqueta(rec.tipo)}</Etiqueta>
       </div>
       <p>{rec.explicacion}</p>
       {Object.keys(rec.evidencia).length > 0 && (
@@ -178,15 +204,29 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
         Análisis #{a.id} · {mostrarMes(a.periodo)}
       </h1>
       <p className="nota">
-        Calculado el {mostrarInstante(a.creadoEn)}. Es una fotografía inmutable: no cambia si después editas movimientos o saldos. Modelo{' '}
-        <code>{a.versionModelo}</code> · huella FCL <code>{a.huellaModelo.slice(0, 12)}…</code>
+        Calculado el {mostrarInstante(a.creadoEn)}. Es una fotografía inmutable: no cambia si después editas movimientos o saldos.
       </p>
 
+      <ConclusionDelAnalisis a={a} />
+
       <div className="rejilla dos">
-        <Medidor titulo="Salud financiera" puntaje={a.resultado.salud.puntaje} nivel={a.resultado.salud.nivel} />
-        <Medidor titulo="Riesgo financiero" puntaje={a.resultado.riesgo.puntaje} nivel={a.resultado.riesgo.nivel} inverso />
+        <Medidor
+          titulo="Salud financiera"
+          puntaje={a.resultado.salud.puntaje}
+          nivel={a.resultado.salud.nivel}
+          tono={tonoDeSalud(a.resultado.salud.nivel)}
+          ayuda="Qué tan sólida se ve tu situación con lo que registraste. Más alto es mejor."
+        />
+        <Medidor
+          titulo="Riesgo financiero"
+          puntaje={a.resultado.riesgo.puntaje}
+          nivel={a.resultado.riesgo.nivel}
+          tono={tonoDeRiesgo(a.resultado.riesgo.nivel)}
+          ayuda="Qué tan expuesta se ve tu situación. Más bajo es mejor."
+          inverso
+        />
       </div>
-      <p className="nota">
+      <p className="nota aviso-riesgo">
         El riesgo <strong>no</strong> es una probabilidad de impago ni una calificación crediticia. Los niveles usan cortes fijos del proyecto,
         no una escala validada.
       </p>
@@ -289,6 +329,13 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
           <li key={i}>{l}</li>
         ))}
       </ul>
+
+      <details className="ficha-tecnica">
+        <summary>Ficha técnica</summary>
+        <p className="nota">
+          Modelo <code>{a.versionModelo}</code> · huella FCL <code>{a.huellaModelo.slice(0, 12)}…</code>
+        </p>
+      </details>
     </>
   )
 }
