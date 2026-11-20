@@ -96,6 +96,22 @@ for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro], ['oscuro del si
   })
 }
 
+/** Los colores de tipo de activo (dona «Lo que tienes», Alcance E segunda tanda): 3:1 contra la superficie y distintos entre sí, en claro y en oscuro. */
+const ACTIVOS = ['liquido', 'inversion', 'inmueble', 'vehiculo', 'otro'].map((c) => `--c-activo-${c}`)
+for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro], ['oscuro del sistema', oscuroSistema]] as const) {
+  describe(`colores de tipo de activo, tema ${nombre}`, () => {
+    for (const c of ACTIVOS) {
+      it(`${c} contra la superficie llega a 3:1`, () => {
+        expect(t[c], c).toBeTruthy()
+        expect(contraste(t[c], t['--superficie'])).toBeGreaterThanOrEqual(3)
+      })
+    }
+    it('los cinco colores son distintos', () => {
+      expect(new Set(ACTIVOS.map((c) => t[c])).size).toBe(ACTIVOS.length)
+    })
+  })
+}
+
 describe('tema oscuro', () => {
   it('el oscuro del sistema y el oscuro elegido a mano tienen EXACTAMENTE los mismos tokens', () => {
     expect(oscuroSistema).toEqual(oscuro)

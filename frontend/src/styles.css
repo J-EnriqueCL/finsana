@@ -32,6 +32,12 @@
   --c-otros-gastos: #475569;
   --c-deuda: #a16207;
   --c-otras: #6b7280;
+  /* Tipos de activo (dona «Lo que tienes»): la misma paleta que las categorías de gasto. */
+  --c-activo-liquido: #4d7c0f;
+  --c-activo-inversion: #1d4ed8;
+  --c-activo-inmueble: #7e22ce;
+  --c-activo-vehiculo: #c2410c;
+  --c-activo-otro: #475569;
   /* Forma y espacio */
   --radio: 14px;
   --radio-grande: 20px;
@@ -94,6 +100,11 @@
   --c-otros-gastos: #94a3b8;
   --c-deuda: #fde047;
   --c-otras: #9ca3af;
+  --c-activo-liquido: #bef264;
+  --c-activo-inversion: #93c5fd;
+  --c-activo-inmueble: #d8b4fe;
+  --c-activo-vehiculo: #fb923c;
+  --c-activo-otro: #94a3b8;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 @media (prefers-color-scheme: dark) {
@@ -127,6 +138,11 @@
     --c-otros-gastos: #94a3b8;
     --c-deuda: #fde047;
     --c-otras: #9ca3af;
+    --c-activo-liquido: #bef264;
+    --c-activo-inversion: #93c5fd;
+    --c-activo-inmueble: #d8b4fe;
+    --c-activo-vehiculo: #fb923c;
+    --c-activo-otro: #94a3b8;
     --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
   }
 }
@@ -2027,7 +2043,7 @@ input[type='checkbox'] {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 0 28%;
+  padding: 0 16%;
   pointer-events: none;
 }
 .dona-centro small {
@@ -2036,7 +2052,16 @@ input[type='checkbox'] {
 .dona-centro strong {
   font-size: var(--t-md);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap; /* un importe nunca se parte en dos renglones: se achica */
+}
+.dona-centro strong.tam-1 {
+  font-size: 0.95rem;
+}
+.dona-centro strong.tam-2 {
+  font-size: 0.8rem;
+}
+.dona-centro strong.tam-3 {
+  font-size: 0.68rem;
 }
 .dona-leyenda {
   list-style: none;
