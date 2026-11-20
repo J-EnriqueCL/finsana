@@ -1,4 +1,4 @@
-# Alcance E: pulido de interfaz, experiencia y visualización (primera tanda)
+# Alcance E: pulido de interfaz, experiencia y visualización (tandas 1 y 2)
 
 Primera tanda del alcance E (2026-11-19). Solo capa visual, de interacción y de visualización: no toca la lógica de datos, el motor, el derecho de compra ni el backend, y no cambia ni una línea de Kotlin. El alcance D sigue pospuesto. Las reglas que no cambian siguen vigentes (los datos financieros nunca salen del teléfono; la exportación y la lectura son libres sin derecho, sin red y sin Google; el derecho solo gobierna crear análisis nuevos; no se inventan recomendaciones que el motor no genera; no hay notificaciones del sistema; no hay series históricas por categoría).
 
@@ -8,7 +8,7 @@ Antecedentes: la auditoría y la revisión visual previa (capturas en el emulado
 
 | Bloque | Qué hace | Dónde |
 |---|---|---|
-| (a) Dona «¿A dónde fue tu dinero este mes?» | Reparte las **salidas** del mes (gastos por categoría y **pagos de deuda como porción aparte**). Máximo 5 porciones con nombre más «Otras» (siempre al final), de mayor a menor, con importe y porcentaje escritos, interacción táctil (tocar una fila o la porción dibujada la resalta y muestra su detalle; «Otras» dice qué incluye) y alternativa en texto con todas las cifras. Los ingresos nunca entran. | `diseno/pastel.ts`, `components/DonaDeSalidas.tsx`, Inicio |
+| (a) Dona «¿A dónde fue tu dinero este mes?» | Reparte las **salidas** del mes (gastos por categoría y **pagos de deuda como porción aparte**). Máximo 5 porciones con nombre más «Otras» (siempre al final), de mayor a menor, con importe y porcentaje escritos, interacción táctil (tocar una fila o la porción dibujada la resalta y muestra su detalle; «Otras» dice qué incluye) y alternativa en texto con todas las cifras. Los ingresos nunca entran. | `diseno/pastel.ts`, `components/DonaDePorciones.tsx`, Inicio |
 | (b) «Siguiente paso» | Una sola sugerencia según el estado real del mes: seguir registrando, cerrar el mes y declarar saldos, completar lo que falta (con el mensaje de la capa de datos), analizar, o ver el análisis ya guardado. Más un aviso al guardar un movimiento que se quita solo. | `util/siguientePaso.ts`, Inicio |
 | (c) Explicaciones sencillas | «¿Qué significa?» en salud, riesgo, tasa de excedente, carga de deuda y cobertura de emergencia; «¿Por qué me dicen esto?» en cada recomendación (con nombres sencillos de los datos). Son **definiciones** tomadas de cómo calcula el núcleo, no consejos. | `util/glosario.ts`, `components/Explicacion.tsx` |
 | (d) Correcciones visuales aprobadas | Botón flotante compacto y con margen; gráfica de barras de categorías retirada (mezclaba ingresos y gastos); «Yo» sustituido por icono con «Mi perfil»; objetivos táctiles de 44 px; filas de movimientos sin repetir «Pago de deuda» y con el color de su categoría; doble punto de «a.m..» corregido; secciones técnicas del análisis plegadas con resumen de dos líneas; «Análisis difuso» pasa a «Análisis». | varios |
@@ -61,3 +61,34 @@ Ningún texto legal ni de derechos cambió. Los textos de guía y recomendación
 - **Segunda pasada de capturas** (Mi acceso de la comercial y el acceso nativo de `prueba`): para cuando se toquen esas pantallas.
 - **Fuera de alcance:** recomendaciones nuevas (el motor es la única fuente), notificaciones y series históricas por categoría.
 - El «Siguiente paso: Analiza {mes}» no consulta el derecho de compra: en la comercial, quien no tenga derecho verá la pantalla de acceso normal al intentar crear el análisis (lo que ya ocurría).
+
+---
+
+## 7. Segunda tanda (2026-11-20): P4, dona de activos por tipo en «Mis cuentas»
+
+Reemplaza las barras de «Lo que tienes» por una dona de los **activos registrados, agrupados por tipo**. Mismas reglas de diseño y de cuadre que la dona de salidas; el mismo componente (`DonaDePorciones`) sirve a las dos.
+
+| Regla | Cómo queda |
+|---|---|
+| Fuente | La **lista de activos** (`GET /activos`), no los saldos declarados. El importe de cada tipo es la suma exacta, en centavos enteros, de sus activos. |
+| Porciones | Dinero, Inversiones, Inmuebles, Vehículos y Otros bienes, de mayor a menor, con importe y porcentaje escritos (suman 100; «<1 %» si es menos del uno por ciento). Máximo 5 con nombre más «Otras» al final (con los cinco tipos de hoy «Otras» nunca hace falta, pero la regla vale si aparece un tipo nuevo). |
+| Cuadre | Si las porciones no suman exactamente `activosTotales` (lo que la capa de datos dice que tienes), **no se dibuja** y queda el panorama de siempre. Un valor negativo o ilegible tampoco se acepta. |
+| Colores | Cada tipo tiene siempre el suyo (tokens `--c-activo-*`), de la misma paleta que las categorías de la dona de salidas (liquido = educación, inversión = vivienda, inmueble = servicios, vehículo = alimentación, otro = otros gastos), en claro y en oscuro, con 3:1 contra la superficie y distintos entre sí. |
+| Interacción y accesibilidad | Tocar una fila o la porción dibujada la resalta y muestra «{Tipo}: {importe}, {n} % de lo que tienes.»; volver a tocar la suelta; alternativa en texto con todas las cifras; sin animaciones; objetivos de 44 px. |
+| Con Inversiones apagado en el perfil | Se queda el panorama de siempre (barras, que ocultan esa fila) y **no se pide** la lista de activos de más: no se muestra un tipo que la persona apagó. |
+| «Lo que debes» | Conserva sus barras (la dona de deudas, P5, queda para después). |
+| Reserva de emergencia | La nota «Dentro del dinero hay … marcados como reserva de emergencia» se conserva. |
+
+Detalle técnico y cambios de contrato:
+
+- **El total del centro se achica según su largo** (`tam-0` a `tam-3`) y nunca se parte en dos renglones: la revisión visual encontró que «1,611,000.00» se partía en «1,611,000.0 / 0». Ahora un total de `100,001,611,999.99` cabe en un renglón dentro del hueco. Esto también aplica a la dona de salidas (el hueco ahora deja un 16 % de margen en lugar del 28 %).
+- **El panorama ya no es solo «lo que entrega la posición»:** la dona agrupa los activos por tipo (suma por tipo). Es presentación de la lista que ya existía; la cifra total sigue siendo la de la capa de datos y la dona solo se dibuja si coincide con ella.
+- **Se retiran de «Lo que tienes»** las filas de barras «Todo lo que tienes», «Dinero» e «Inversiones» (su cifra pasa al centro de la dona y a cada renglón de la leyenda). Los guiones e2e que las leían (`movimientos-cuentas-c5`) se actualizaron a propósito.
+- **Alternativa con datos incompletos:** si la lista de activos no se puede leer, o no cuadra, el panorama muestra las barras de siempre.
+
+### Pruebas de la segunda tanda
+
+- **Vitest:** 689 pruebas (654 antes, +35): reparto por tipo, suma exacta en centavos, orden, porcentajes, «Otras», cuadre, negativos, módulo apagado, colores coherentes con la dona de salidas, contraste de los cinco colores en claro y en oscuro, total del centro, detalle por dona.
+- **e2e:** guion nuevo `alcance-e-p4` con 9 pasos (dona sin barras de activos, leyenda ordenada y que suma 100, interacción táctil, colores y tema, actualización al guardar, total enorme, 320/360/412 px y 44 px, lectura libre). `modulos-prueba` ganó una aserción (con Inversiones apagado: barras, sin dona y sin pedir la lista de activos).
+- **JVM:** sin cambios de Kotlin (101 / 276 / 429 / 426, 0 fallos). **Verificador de APK:** 0 fallos.
+- **Mutaciones:** 14 sobre el frontend, todas detectadas por Vitest (dos sobrevivieron al principio, un valor negativo que cuadra por casualidad y el «de qué» del detalle, y se reforzaron las pruebas). 5 más sobre la interfaz real: 3 las detecta `alcance-e-p4`/`modulos-prueba` (Mis cuentas sin dona, tocar la porción sin efecto, pedir la lista de activos con Inversiones apagado); las otras 2 (el total que vuelve a partirse y la dona con Inversiones apagado) son equivalentes en la pantalla real —con el tamaño achicado el número cabe igual, y una segunda guarda ya evita la dona— y las detecta Vitest. Dos variantes no compilaban por tipos y se reescribieron.
