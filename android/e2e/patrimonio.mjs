@@ -13,7 +13,7 @@ try {
     p = await conectar()
     await p.esperarTexto('Registrar movimiento')
     const t = await p.e2e('texto')
-    afirmar(t.includes('Yo'), 'no aparece el usuario local')
+    afirmar(t.includes('Mi perfil'), 'no aparece el acceso a Mi perfil (antes, el nombre local «Yo»; Alcance E)')
     afirmar(!t.includes('Salir'), 'no debe haber botón Salir en la app')
     afirmar(!t.includes('Iniciar sesión'), 'no debe pedir inicio de sesión')
   })

@@ -73,7 +73,8 @@ try {
 
   await g.paso('un ingreso: tarjeta «Resultado del mes» con «Hasta ahora», ingresos, salidas y recientes', async () => {
     await registrar({ tipo: 'INGRESO', monto: '15000.10', categoria: 'SALARIO' })
-    const t = await p.esperarTexto('Resultado del mes')
+    await p.esperarTexto('Resultado del mes')
+    const t = await p.esperarTexto('Movimientos recientes') // la lista llega después del resumen
     for (const frase of ['15,000.10', 'Hasta ahora', 'Ingresos menos gastos y pagos de deuda registrados', 'Salidas', 'Gastos y pagos de deuda', 'Movimientos recientes', 'Ver todos']) {
       afirmar(t.includes(frase), `falta «${frase}»`)
     }

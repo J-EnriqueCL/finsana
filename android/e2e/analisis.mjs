@@ -65,7 +65,12 @@ try {
   await g.paso('Análisis: calcula el análisis del mes cerrado y muestra el detalle completo', async () => {
     await abrirMes('Análisis', 'Calcular el análisis de')
     await p.e2e('click', 'Calcular análisis')
-    const t = await p.esperarTexto('Reglas activadas del motor', 30000)
+    await p.esperarTexto('Reglas activadas del motor', 30000)
+    // Alcance E: las secciones técnicas llegan plegadas (con resumen); para leer su contenido se abren, como lo haría la persona.
+    afirmar(await p.evaluar("document.querySelectorAll('details.seccion-tecnica:not([open])').length === 3"), 'las tres secciones técnicas deben llegar plegadas')
+    await p.evaluar("document.querySelectorAll('details.seccion-tecnica').forEach((d) => { d.open = true })")
+    await dormir(300)
+    const t = await p.e2e('texto')
     for (const parte of ['Recomendaciones', 'Indicadores que entraron al motor', 'Datos usados', 'Limitaciones']) {
       afirmar(t.includes(parte), `falta la sección «${parte}»`)
     }
@@ -103,7 +108,10 @@ try {
     await abrirMes('Análisis', 'Historial de')
     await p.esperarTexto('Análisis #1')
     await p.e2e('clickContiene', 'Análisis #1')
-    const t = await p.esperarTexto('Reglas activadas del motor')
+    await p.esperarTexto('Reglas activadas del motor')
+    await p.evaluar("document.querySelectorAll('details.seccion-tecnica').forEach((d) => { d.open = true })") // Alcance E: llegan plegadas
+    await dormir(300)
+    const t = await p.e2e('texto')
     afirmar(t.includes('Recomendaciones') && t.includes('60.00'), 'el detalle guardado debe conservarse íntegro')
   })
 
