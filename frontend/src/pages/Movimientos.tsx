@@ -7,7 +7,8 @@ import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
 import { etiqueta, mostrarFecha, mostrarImporte, mostrarMes } from '../util/formato'
 import { fechaDeAyer } from '../diseno/presentacion'
-import { IconoIngreso, IconoSalida } from '../components/Iconos'
+import { IconoDeMovimiento } from '../components/IconoDeMovimiento'
+import { detalleDeMovimiento, tituloDeMovimiento } from '../util/movimientoFila'
 
 const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
 
@@ -171,8 +172,8 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
                   <li className="fila fila-movimiento">
                     <div className="fila-principal">
                       <strong className="fila-titulo">
-                        <span className={`fila-icono ${m.tipo === 'INGRESO' ? 'ingreso' : 'salida'}`}>{m.tipo === 'INGRESO' ? <IconoIngreso /> : <IconoSalida />}</span>
-                        {etiqueta(m.categoria ?? m.tipo)}
+                        <IconoDeMovimiento m={m} clase="fila-icono" />
+                        {tituloDeMovimiento(m)}
                       </strong>
                       <span className={`importe ${m.tipo === 'INGRESO' ? 'positivo' : 'negativo'}`}>
                         {m.tipo === 'INGRESO' ? '+' : '−'}
@@ -181,8 +182,7 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
                     </div>
                     <div className="fila-secundaria">
                       <span>
-                        {mostrarFecha(m.fecha)} · {etiqueta(m.tipo)}
-                        {m.concepto ? ` · ${m.concepto}` : ''}
+                        {detalleDeMovimiento(m).join(' · ')}
                       </span>
                       <span className="acciones">
                         <button type="button" className="enlace" onClick={() => setFormulario({ abierto: true, movimiento: m })}>

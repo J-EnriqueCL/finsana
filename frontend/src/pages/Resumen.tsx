@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as svc from '../api/servicios'
-import type { Movimiento, ResumenPeriodo } from '../api/tipos'
+import type { Movimiento, Periodo, ResumenPeriodo } from '../api/tipos'
+import type { ApiError } from '../api/http'
 import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { Hoja } from '../components/Hoja'
 import { IconoAviso, IconoIngreso, IconoMasMovimiento, IconoSalida, IconoSiguiente } from '../components/Iconos'
 import { Cargando, CajaError, Dato, MostrarIndicador, SelectorMes, useCarga } from '../components/ui'
 import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
-import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { conPunto, etiqueta, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { AVISO_RESULTADO_NEGATIVO, EXPLICACION_RESULTADO, claseCifra, esHastaAhora, esNegativo } from '../util/inicio'
 import { atajoDeEnfoque } from '../util/modulos'
 import { RecordatorioExportacion } from '../components/RecordatorioExportacion'
@@ -16,8 +17,14 @@ import { EstadoDeSalud, TendenciaReciente } from '../components/BloquesDeInicio'
 import { mesesDeLaTendencia, puntosDeTendencia } from '../diseno/presentacion'
 import { accesoAnalisis } from '../util/perfil'
 import type { CategoriaTotal, Perfil, VistaPreferida } from '../api/tipos'
+import { Tarjeta } from '../diseno/componentes'
+import { pastelDeSalidas } from '../diseno/pastel'
+import { siguientePaso } from '../util/siguientePaso'
+import { QueSignifica } from '../components/Explicacion'
+import { IconoDeMovimiento } from '../components/IconoDeMovimiento'
+import { detalleDeMovimiento, tituloDeMovimiento } from '../util/movimientoFila'
 
-const GraficaCategorias = lazy(() => import('../components/GraficaCategorias'))
+const DonaDeSalidas = lazy(() => import('../components/DonaDeSalidas'))
 
 /**
  * Inicio: lo esencial del mes (resultado, ingresos y salidas, movimientos recientes) y una acción muy visible para registrar.
@@ -52,8 +59,38 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
   const verSalud = conMovimientos && !cargandoPerfil && !(perfil !== null && !perfil.moduloAnalisis)
   const ultimoAnalisis = useCarga(async () => (verSalud ? ((await svc.analisisDelPeriodo(mes, 0, 1)).elementos[0] ?? null) : null), [mes, verSalud])
 
+  // Siguiente paso: según el estado REAL del periodo (cierre y suficiencia) y el último análisis guardado. Solo lecturas que la app ya hacía.
+  const periodo = useCarga(() => (conMovimientos ? svc.periodo(mes) : Promise.resolve(null)), [mes, conMovimientos])
+  const analisisListo = !verSalud || !ultimoAnalisis.cargando
+  const paso = useMemo(
+    () =>
+      r && periodo.datos && analisisListo
+        ? siguientePaso({
+            mes,
+            fechaNegocio,
+            movimientos: r.cantidadMovimientos,
+            estado: r.estado,
+            periodo: periodo.datos,
+            analisisGuardadoId: ultimoAnalisis.datos?.id ?? null,
+            analisisDisponible: accesoAnalisis(perfil).disponible,
+          })
+        : null,
+    [r, periodo.datos, analisisListo, mes, fechaNegocio, ultimoAnalisis.datos, perfil],
+  )
+  // ¿A dónde fue tu dinero?: las salidas del mes repartidas. Si las porciones no cuadran con las salidas totales no se dibuja.
+  const pastel = useMemo(() => (r ? pastelDeSalidas(r.porCategoria, r.pagosDeudaReales, r.egresosTotales) : null), [r])
+  // Mensaje contextual tras guardar un movimiento: se quita solo.
+  const [guardado, setGuardado] = useState(false)
+  useEffect(() => {
+    if (!guardado) return
+    const t = setTimeout(() => setGuardado(false), 6000)
+    return () => clearTimeout(t)
+  }, [guardado])
+  useEffect(() => setGuardado(false), [mes])
+
   function alGuardar() {
     setRegistrando(false)
+    setGuardado(true)
     resumen.recargar()
     recientes.recargar()
     tendencia.recargar() // el movimiento puede ser de un mes anterior: la tendencia se vuelve a leer
@@ -104,6 +141,34 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         </>
       )}
 
+      {guardado && (
+        <p className="caja ok" role="status" data-guardado>
+          Listo, guardamos tu movimiento y el resumen ya lo incluye.
+        </p>
+      )}
+      {paso && (
+        <section className="tarjeta-base siguiente-paso" data-paso={paso.id} aria-labelledby="siguiente-paso-titulo">
+          <p className="cifra-clave-rotulo">Siguiente paso</p>
+          <h2 id="siguiente-paso-titulo">{paso.titulo}</h2>
+          <p>{paso.texto}</p>
+          {paso.accion && (
+            <Link className="boton" to={paso.accion.ruta}>
+              {paso.accion.texto}
+            </Link>
+          )}
+        </section>
+      )}
+      {pastel && (
+        <Tarjeta titulo="¿A dónde fue tu dinero este mes?" clase="dona-tarjeta">
+          <p className="nota">
+            Tus salidas del mes{esHastaAhora(r?.estado ?? '') ? ' (hasta ahora)' : ''}: gastos por categoría y pagos de deuda. Los ingresos no aparecen aquí.
+          </p>
+          <Suspense fallback={<Cargando />}>
+            <DonaDeSalidas pastel={pastel} />
+          </Suspense>
+        </Tarjeta>
+      )}
+
       {conMovimientos && <EstadoDeSalud mes={mes} analisis={ultimoAnalisis.datos} />}
       {conMovimientos && <TendenciaReciente puntos={tendencia.datos} />}
 
@@ -124,7 +189,7 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
       )}
       <CajaError error={recientes.error} alReintentar={recientes.recargar} />
 
-      {r && !sinMovimientos && <DetalleDelMes mes={mes} r={r} perfil={perfil} />}
+      {r && !sinMovimientos && <DetalleDelMes mes={mes} r={r} perfil={perfil} periodo={periodo.datos} errorPeriodo={periodo.error} />}
 
       {r && <AccesoAnalizar mes={mes} perfil={perfil} />}
 
@@ -233,13 +298,10 @@ function FilaReciente({ m }: { m: Movimiento }) {
   const ingreso = m.tipo === 'INGRESO'
   return (
     <li className="reciente">
-      <span className={`reciente-icono ${ingreso ? 'ingreso' : 'salida'}`}>{ingreso ? <IconoIngreso /> : <IconoSalida />}</span>
+      <IconoDeMovimiento m={m} clase="reciente-icono" />
       <span className="reciente-texto">
-        <strong>{etiqueta(m.categoria ?? m.tipo)}</strong>
-        <small>
-          {mostrarFecha(m.fecha)} · {etiqueta(m.tipo)}
-          {m.concepto ? ` · ${m.concepto}` : ''}
-        </small>
+        <strong>{tituloDeMovimiento(m)}</strong>
+        <small>{detalleDeMovimiento(m).join(' · ')}</small>
       </span>
       <span className="reciente-importe">
         {ingreso ? '+' : '−'}
@@ -250,12 +312,12 @@ function FilaReciente({ m }: { m: Movimiento }) {
 }
 
 /** Desglose y cierre/análisis del mes, plegados: se piden y se dibujan solo si la persona los abre. */
-function DetalleDelMes({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null }) {
+function DetalleDelMes({ mes, r, perfil, periodo, errorPeriodo }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null; periodo: Periodo | null; errorPeriodo: ApiError | null }) {
   const [abierto, setAbierto] = useState(false)
   return (
     <details className="detalles" onToggle={(e) => setAbierto((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>Ver detalle del mes</summary>
-      {abierto && <ContenidoDetalle mes={mes} r={r} perfil={perfil} />}
+      {abierto && <ContenidoDetalle mes={mes} r={r} perfil={perfil} periodo={periodo} errorPeriodo={errorPeriodo} />}
     </details>
   )
 }
@@ -296,8 +358,7 @@ export function TablaPorCategoria({ categorias, vista }: { categorias: Categoria
   )
 }
 
-function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null }) {
-  const periodo = useCarga(() => svc.periodo(mes), [mes])
+function ContenidoDetalle({ mes, r, perfil, periodo, errorPeriodo }: { mes: string; r: ResumenPeriodo; perfil: Perfil | null; periodo: Periodo | null; errorPeriodo: ApiError | null }) {
   const ultimo = useCarga(() => svc.analisisDelPeriodo(mes, 0, 1), [mes])
   const a = ultimo.datos?.elementos[0]
 
@@ -313,13 +374,10 @@ function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; 
               valor={<MostrarIndicador valor={r.tasaExcedente.valor} motivo={r.tasaExcedente.motivo} mensaje={r.tasaExcedente.mensaje} sufijo=" %" />}
             />
           </div>
-          <p className="nota">La tasa es el porcentaje de tus ingresos registrados que queda después de las salidas del mes.</p>
+          <QueSignifica clave="tasaExcedente" resumen="¿Qué es la tasa de excedente?" />
           {r.porCategoria.length > 0 && (
             <>
               <h3>Por categoría</h3>
-              <Suspense fallback={<Cargando />}>
-                <GraficaCategorias categorias={r.porCategoria} />
-              </Suspense>
               <TablaPorCategoria categorias={r.porCategoria} vista={perfil?.vista ?? null} />
             </>
           )}
@@ -327,18 +385,18 @@ function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; 
       )}
 
       <h3>Cierre y análisis</h3>
-      {periodo.datos && (
+      {periodo && (
         <p>
-          El mes está <strong>{etiqueta(periodo.datos.estado).toLowerCase()}</strong>.{' '}
-          {periodo.datos.suficiencia.suficiente
+          El mes está <strong>{etiqueta(periodo.estado).toLowerCase()}</strong>.{' '}
+          {periodo.suficiencia.suficiente
             ? 'Tiene lo necesario para un análisis definitivo.'
             : 'Para un análisis definitivo todavía falta:'}
         </p>
       )}
-      {periodo.datos && !periodo.datos.suficiencia.suficiente && (
+      {periodo && !periodo.suficiencia.suficiente && (
         <>
           <ul>
-            {periodo.datos.suficiencia.motivos.map((m) => (
+            {periodo.suficiencia.motivos.map((m) => (
               <li key={m.codigo}>{m.mensaje}</li>
             ))}
           </ul>
@@ -349,7 +407,7 @@ function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; 
           </p>
         </>
       )}
-      <CajaError error={periodo.error} />
+      <CajaError error={errorPeriodo} />
       {perfil !== null && !perfil.moduloAnalisis ? (
         <p data-analisis-apagado>
           Análisis de mi situación está desactivado en tu perfil. <Link to="/analisis">Ver análisis guardados</Link> · <Link to="/mi-perfil">Mi perfil</Link>
@@ -358,7 +416,7 @@ function ContenidoDetalle({ mes, r, perfil }: { mes: string; r: ResumenPeriodo; 
         <p>
           Último análisis: salud <strong>{mostrarImporte(a.resultado.salud.puntaje)}</strong> ({etiqueta(a.resultado.salud.nivel)}), riesgo{' '}
           <strong>{mostrarImporte(a.resultado.riesgo.puntaje)}</strong> ({etiqueta(a.resultado.riesgo.nivel)}), calculado el{' '}
-          {mostrarInstante(a.creadoEn)}. <Link to={`/analisis/${a.id}`}>Ver análisis</Link>
+          {conPunto(mostrarInstante(a.creadoEn))} <Link to={`/analisis/${a.id}`}>Ver análisis</Link>
         </p>
       ) : (
         !ultimo.cargando && <p>Este mes no tiene análisis todavía.</p>
