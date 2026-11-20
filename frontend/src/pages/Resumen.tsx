@@ -24,7 +24,7 @@ import { QueSignifica } from '../components/Explicacion'
 import { IconoDeMovimiento } from '../components/IconoDeMovimiento'
 import { detalleDeMovimiento, tituloDeMovimiento } from '../util/movimientoFila'
 
-const DonaDeSalidas = lazy(() => import('../components/DonaDeSalidas'))
+const DonaDePorciones = lazy(() => import('../components/DonaDePorciones'))
 
 /**
  * Inicio: lo esencial del mes (resultado, ingresos y salidas, movimientos recientes) y una acción muy visible para registrar.
@@ -164,7 +164,7 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
             Tus salidas del mes{esHastaAhora(r?.estado ?? '') ? ' (hasta ahora)' : ''}: gastos por categoría y pagos de deuda. Los ingresos no aparecen aquí.
           </p>
           <Suspense fallback={<Cargando />}>
-            <DonaDeSalidas pastel={pastel} />
+            <DonaDePorciones pastel={pastel} />
           </Suspense>
         </Tarjeta>
       )}

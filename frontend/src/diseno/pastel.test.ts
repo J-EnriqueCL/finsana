@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { CategoriaTotal } from '../api/tipos'
-import DonaDeSalidas from '../components/DonaDeSalidas'
+import DonaDePorciones from '../components/DonaDePorciones'
 import { mostrarImporte } from '../util/formato'
 import {
   MAX_PORCIONES,
@@ -157,7 +157,7 @@ describe('dona de salidas: la alternativa en texto y la leyenda', () => {
   })
 
   it('el componente: la imagen tiene su texto, la leyenda lleva nombre, importe y porcentaje de cada porción, y nada está elegido al inicio', () => {
-    const h = renderToStaticMarkup(createElement(DonaDeSalidas, { pastel: pastel() }))
+    const h = renderToStaticMarkup(createElement(DonaDePorciones, { pastel: pastel() }))
     expect(h).toContain('role="img"')
     expect(h).toContain('aria-label="Salidas del mes 9,650.00, repartidas así: ')
     for (const x of pastel().porciones) {
@@ -172,7 +172,7 @@ describe('dona de salidas: la alternativa en texto y la leyenda', () => {
   })
 
   it('cada fila de la leyenda es un botón (se toca) y los colores salen de los tokens del tema', () => {
-    const h = renderToStaticMarkup(createElement(DonaDeSalidas, { pastel: pastel() }))
+    const h = renderToStaticMarkup(createElement(DonaDePorciones, { pastel: pastel() }))
     expect(h.match(/<button type="button"/g)?.length).toBe(pastel().porciones.length)
     expect(h).toContain('var(--c-vivienda)')
     expect(h).toContain('var(--c-deuda)')
