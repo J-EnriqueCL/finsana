@@ -42,7 +42,7 @@ function Historial({ mes, setMes }: { mes: string; setMes: (m: string) => void }
   return (
     <section>
       <div className="encabezado">
-        <h1>Análisis difuso</h1>
+        <h1>Análisis</h1>
         <SelectorMes
           valor={mes}
           alCambiar={(m) => {

@@ -27,6 +27,13 @@ export function mostrarInstante(instante: string): string {
   return Number.isNaN(d.getTime()) ? instante : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+/**
+ * El texto con un punto final solo si todavía no lo tiene. La hora en español termina en «a.m.» o «p.m.»: poner otro punto detrás daba «a.m..».
+ */
+export function conPunto(texto: string): string {
+  return texto.endsWith('.') ? texto : `${texto}.`
+}
+
 const NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 export function mostrarMes(mes: Mes): string {

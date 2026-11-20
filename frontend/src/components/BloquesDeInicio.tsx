@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Analisis, AnalisisResumen } from '../api/tipos'
 import { Etiqueta, Tarjeta } from '../diseno/componentes'
 import { hayTendencia, tonoDeRiesgo, tonoDeSalud, type PuntoDeTendencia } from '../diseno/presentacion'
-import { etiqueta, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { conPunto, etiqueta, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { Cargando } from './ui'
 
 const TendenciaDelMes = lazy(() => import('./TendenciaDelMes'))
@@ -40,7 +40,7 @@ export function EstadoDeSalud({ mes, analisis }: { mes: string; analisis: Ultimo
         <Etiqueta tono={tonoDeRiesgo(riesgo.nivel)}>{etiqueta(riesgo.nivel)}</Etiqueta>
       </div>
       <p className="nota">
-        Análisis de {mostrarMes(mes)}, calculado el {mostrarInstante(analisis.creadoEn)}.
+        Análisis de {mostrarMes(mes)}, calculado el {conPunto(mostrarInstante(analisis.creadoEn))}
       </p>
     </Tarjeta>
   )

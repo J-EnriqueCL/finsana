@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytesUtf8, mesDe, normalizarImporte, normalizarTasa, ultimoDiaDelMes, listaDeMeses, mesAnterior } from './formato'
+import { bytesUtf8, conPunto, mesDe, normalizarImporte, normalizarTasa, ultimoDiaDelMes, listaDeMeses, mesAnterior } from './formato'
 
 // NO EJECUTADAS todavía: en la máquina de desarrollo no hay Node (ver docs/ESTADO.md, sección 5d).
 
@@ -35,5 +35,13 @@ describe('formato', () => {
     expect(mesAnterior('2026-01')).toBe('2025-12')
     expect(listaDeMeses(['2026-07', '2026-08', '2026-09'])).toBe('julio, agosto y septiembre')
     expect(listaDeMeses(['2026-07'])).toBe('julio')
+  })
+})
+
+describe("conPunto", () => {
+  it("añade el punto final solo si falta: la hora «a.m.» ya lo trae", () => {
+    expect(conPunto("20 nov 2026, 1:46 a.m.")).toBe("20 nov 2026, 1:46 a.m.")
+    expect(conPunto("20 nov 2026, 13:46")).toBe("20 nov 2026, 13:46.")
+    expect(conPunto("Listo")).toBe("Listo.")
   })
 })

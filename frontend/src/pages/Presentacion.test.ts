@@ -58,7 +58,7 @@ describe('recomendaciones SIN capacidad (sin estilo): la lista de siempre', () =
   })
 
   it('cada recomendación conserva su evidencia plegada', () => {
-    expect(lista(CASOS['alertas y acciones'], null)).toContain('<summary>Datos que la justifican</summary>')
+    expect(lista(CASOS['alertas y acciones'], null)).toContain('<summary>¿Por qué me dicen esto?</summary>')
   })
 })
 
@@ -69,7 +69,7 @@ describe('«Destacar una acción»', () => {
     const x = h('alertas y acciones')
     expect(zona(x, 'alertas')).toContain('1. Título 1')
     expect(zona(x, 'alertas')).toContain('2. Título 2')
-    expect(zona(x, 'alertas')).toContain('Datos que la justifican') // evidencia plegada, como hoy
+    expect(zona(x, 'alertas')).toContain('¿Por qué me dicen esto?') // evidencia plegada, como hoy
     expect(zona(x, 'alertas')).not.toMatch(/^<details/) // abiertas: no van dentro de un pliegue
     expect(zona(x, 'destacada')).toContain('Empieza por aquí')
     expect(zona(x, 'destacada')).toContain('3. Título 3')
@@ -229,8 +229,9 @@ describe('detalle del análisis: vista', () => {
     expect(detalle('SENCILLA', null)).not.toContain('Empieza por aquí')
   })
 
-  it('Seccion sin vista no añade pliegues; con vista, sí', () => {
-    expect(html(createElement(Seccion, { titulo: 'T', vista: null, children: createElement('p', null, 'x') }))).toBe('<h2>T</h2><p>x</p>')
+  it('Seccion sin vista queda plegada con su resumen (Alcance E); con vista, como en B4b', () => {
+    expect(html(createElement(Seccion, { titulo: 'T', vista: null, children: createElement('p', null, 'x') }))).toBe('<details class="seccion-tecnica" data-seccion-tecnica="T"><summary><h2>T</h2></summary><p>x</p></details>')
+    expect(html(createElement(Seccion, { titulo: 'T', vista: null, resumen: ['Uno.', 'Dos.'], children: createElement('p', null, 'x') }))).toContain('<small>Uno.</small><small>Dos.</small>')
     expect(html(createElement(Seccion, { titulo: 'T', vista: 'SENCILLA', children: createElement('p', null, 'x') }))).toContain('<details')
   })
 })

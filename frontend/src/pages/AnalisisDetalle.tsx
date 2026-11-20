@@ -8,8 +8,10 @@ import { Etiqueta, type Tono } from '../diseno/componentes'
 import { conclusionDelAnalisis } from '../diseno/conclusion'
 import { tonoDeRiesgo, tonoDeSalud } from '../diseno/presentacion'
 import { IconoAviso, IconoCheck } from '../components/Iconos'
-import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { conPunto, etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { presentarRecomendaciones } from '../util/recomendaciones'
+import { PorQueMeLoDicen, QueSignifica } from '../components/Explicacion'
+import { CLAVE_POR_VARIABLE_FCL, nombreDelDato } from '../util/glosario'
 
 export function AnalisisDetalle() {
   const { id } = useParams()
@@ -22,7 +24,7 @@ export function AnalisisDetalle() {
   return (
     <section>
       <p>
-        <Link to="/analisis">← Volver a análisis</Link>
+        <Link className="volver" to="/analisis">← Volver a análisis</Link>
       </p>
       {(analisis.cargando || cargandoPerfil) && <Cargando />}
       <CajaError error={analisis.error} alReintentar={analisis.recargar} />
@@ -33,7 +35,7 @@ export function AnalisisDetalle() {
 }
 
 /** Un indicador del motor: puntaje, barra con su marca, nivel en texto con su tono y una frase de qué mide. El nivel y el puntaje son los del motor. */
-function Medidor({ titulo, puntaje, nivel, tono, ayuda, inverso }: { titulo: string; puntaje: string; nivel: string; tono: Tono; ayuda: string; inverso?: boolean }) {
+function Medidor({ clave, titulo, puntaje, nivel, tono, ayuda, inverso }: { clave: string; titulo: string; puntaje: string; nivel: string; tono: Tono; ayuda: string; inverso?: boolean }) {
   const n = Math.max(0, Math.min(100, Number(puntaje)))
   return (
     <div className="tarjeta medidor">
@@ -56,6 +58,7 @@ function Medidor({ titulo, puntaje, nivel, tono, ayuda, inverso }: { titulo: str
         Nivel: <Etiqueta tono={tono}>{etiqueta(nivel)}</Etiqueta>
       </p>
       <p className="nota">{ayuda}</p>
+      <QueSignifica clave={clave} />
     </div>
   )
 }
@@ -88,16 +91,16 @@ function FilaRecomendacion({ rec }: { rec: Recomendacion }) {
       </div>
       <p>{rec.explicacion}</p>
       {Object.keys(rec.evidencia).length > 0 && (
-        <details>
-          <summary>Datos que la justifican</summary>
+        <PorQueMeLoDicen>
+          <p>Esta recomendación sale de las reglas del análisis aplicadas a los datos de tu mes. Estos son los datos que la justifican:</p>
           <ul>
             {Object.entries(rec.evidencia).map(([k, v]) => (
               <li key={k}>
-                <code>{k}</code>: {v}
+                {nombreDelDato(k)}: {v}
               </li>
             ))}
           </ul>
-        </details>
+        </PorQueMeLoDicen>
       )}
     </li>
   )
@@ -172,16 +175,20 @@ export function Recomendaciones({ recomendaciones, estilo }: { recomendaciones: 
 }
 
 /**
- * Una sección del análisis. Sin vista (sin capacidad o sin perfil) es el encabezado y el contenido de siempre. Con vista (B4b): plegada en «Sencilla» y abierta
- * en «Detallada». No se quita ningún dato: el contenido está siempre, plegado o no.
+ * Una sección técnica del análisis. Sin vista (sin capacidad o sin perfil) queda plegada con un resumen de dos líneas (Alcance E). Con vista (B4b): plegada en
+ * «Sencilla» y abierta en «Detallada». No se quita ningún dato: el contenido está siempre, plegado o no.
  */
-export function Seccion({ titulo, vista, children }: { titulo: string; vista: VistaPreferida | null; children: ReactNode }) {
+export function Seccion({ titulo, vista, resumen, children }: { titulo: string; vista: VistaPreferida | null; resumen?: string[]; children: ReactNode }) {
   if (vista === null) {
+    // Sin vista elegida las secciones técnicas quedan plegadas, con un resumen de dos líneas a la vista; el contenido completo está a un toque.
     return (
-      <>
-        <h2>{titulo}</h2>
+      <details className="seccion-tecnica" data-seccion-tecnica={titulo}>
+        <summary>
+          <h2>{titulo}</h2>
+          {resumen?.map((linea) => <small key={linea}>{linea}</small>)}
+        </summary>
         {children}
-      </>
+      </details>
     )
   }
   return (
@@ -204,13 +211,14 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
         Análisis #{a.id} · {mostrarMes(a.periodo)}
       </h1>
       <p className="nota">
-        Calculado el {mostrarInstante(a.creadoEn)}. Es una fotografía inmutable: no cambia si después editas movimientos o saldos.
+        Calculado el {conPunto(mostrarInstante(a.creadoEn))} Es una fotografía inmutable: no cambia si después editas movimientos o saldos.
       </p>
 
       <ConclusionDelAnalisis a={a} />
 
       <div className="rejilla dos">
         <Medidor
+          clave="salud"
           titulo="Salud financiera"
           puntaje={a.resultado.salud.puntaje}
           nivel={a.resultado.salud.nivel}
@@ -218,6 +226,7 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
           ayuda="Qué tan sólida se ve tu situación con lo que registraste. Más alto es mejor."
         />
         <Medidor
+          clave="riesgo"
           titulo="Riesgo financiero"
           puntaje={a.resultado.riesgo.puntaje}
           nivel={a.resultado.riesgo.nivel}
@@ -236,7 +245,7 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
       <p className="nota">Educativas y generales. No son asesoría financiera personalizada.</p>
       <Recomendaciones recomendaciones={a.recomendaciones} estilo={estilo} />
 
-      <Seccion titulo="Indicadores que entraron al motor" vista={vista}>
+      <Seccion titulo="Indicadores que entraron al motor" vista={vista} resumen={resumenIndicadores(a)}>
       <table className="tabla">
         <thead>
           <tr>
@@ -255,6 +264,7 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
                 <small>
                   Universo del modelo [{mostrarImporte(i.universoMinimo)}, {mostrarImporte(i.universoMaximo)}]. {i.nota}
                 </small>
+                <QueSignifica clave={CLAVE_POR_VARIABLE_FCL[i.variableFcl] ?? ''} />
               </td>
               <td className="num">{mostrarImporte(i.valorOriginal)}</td>
               <td className="num">{mostrarImporte(i.valorEvaluado)}</td>
@@ -269,10 +279,10 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
       </p>
       </Seccion>
 
-      <Seccion titulo="Datos usados" vista={vista}>
+      <Seccion titulo="Datos usados" vista={vista} resumen={resumenDatos(a)}>
       <p className="nota">
         Saldos al {mostrarFecha(a.datos.saldos.fechaSaldo)} ({etiqueta(a.datos.saldos.procedencia)}, capturados el {mostrarInstante(a.datos.saldos.capturadoEn)}). Mes
-        cerrado el {mostrarInstante(a.datos.periodoCerradoEn)}.
+        cerrado el {conPunto(mostrarInstante(a.datos.periodoCerradoEn))}
       </p>
       <div className="rejilla">
         <Dato etiqueta="Ingresos netos" valor={mostrarImporte(f.ingresosNetos)} />
@@ -293,7 +303,7 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
       </p>
       </Seccion>
 
-      <Seccion titulo="Reglas activadas del motor" vista={vista}>
+      <Seccion titulo="Reglas activadas del motor" vista={vista} resumen={resumenReglas(a)}>
       {a.explicacion.trazaInferencia ? (
         <>
           <p className="nota">
@@ -338,4 +348,31 @@ export function Contenido({ a, vista = null, estilo = null }: { a: Analisis; vis
       </details>
     </>
   )
+}
+
+/** Las dos líneas de resumen de cada sección técnica. Solo repiten lo que la sección muestra; no calculan nada nuevo. */
+function resumenIndicadores(a: Analisis): string[] {
+  const n = a.explicacion.porIndicadores.length
+  const recortados = a.explicacion.porIndicadores.filter((i) => i.recortado).length
+  return [
+    `Los ${n} valores con los que el motor calculó tu salud y tu riesgo.`,
+    recortados === 0
+      ? 'Ninguno se salió del rango del modelo.'
+      : recortados === 1
+        ? '1 se salió del rango del modelo y se ajustó a su límite.'
+        : `${recortados} se salieron del rango del modelo y se ajustaron a su límite.`,
+  ]
+}
+
+function resumenDatos(a: Analisis): string[] {
+  const f = a.datos.flujo
+  const p = a.datos.patrimonio
+  return [`Saldos al ${mostrarFecha(a.datos.saldos.fechaSaldo)} y movimientos de ${mostrarMes(a.periodo)}.`, `Excedente ${mostrarImporte(f.excedente)} · patrimonio ${mostrarImporte(p.patrimonio)}.`]
+}
+
+function resumenReglas(a: Analisis): string[] {
+  const t = a.explicacion.trazaInferencia
+  if (!t) return ['La traza del motor no está disponible para este análisis.']
+  const n = t.reglas.length
+  return [`${n} ${n === 1 ? 'regla se activó' : 'reglas se activaron'} en el cálculo.`, 'Cada una con su grado de activación, de 0 a 1.']
 }

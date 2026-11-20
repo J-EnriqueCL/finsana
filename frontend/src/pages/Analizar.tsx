@@ -15,7 +15,7 @@ import {
   valoresDe, valoresDePosicion, type Borrador, type CampoOpc,
 } from '../util/asistente'
 import { esCero, esPositivo, sumar } from '../util/importes'
-import { etiqueta, listaDeMeses, mesAnterior, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
+import { conPunto, etiqueta, listaDeMeses, mesAnterior, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
 import { fraseFallo, fueRechazada, type DestinoAccion, type Operacion } from '../util/mensajes'
 
 /** Borradores del asistente, solo en la memoria de la aplicación: sobreviven a la navegación normal, no a cerrar la app. */
@@ -336,7 +336,7 @@ function PasoDatos({
 
       {r.saldos && !r.saldos.requiereReconfirmacion && (
         <Aviso tono="ok">
-          Ya declaraste estos datos el {mostrarInstante(r.saldos.capturadoEn)}. Si cambias algo, se reemplazarán cuando elijas guardar en el último paso.
+          Ya declaraste estos datos el {conPunto(mostrarInstante(r.saldos.capturadoEn))} Si cambias algo, se reemplazarán cuando elijas guardar en el último paso.
         </Aviso>
       )}
       {r.saldos?.requiereReconfirmacion && (
@@ -786,7 +786,7 @@ function PasoRevisar(p: PropsRevisar) {
       <ol className="operaciones">
         <li>
           <strong>1. Guardar los datos</strong>
-          <EstadoOperacion op="guardar" estado={ops.guardar} hecho={!pendiente} textoHecho={r.saldos ? `Guardado el ${mostrarInstante(r.saldos.capturadoEn)}.` : 'Guardado.'} />
+          <EstadoOperacion op="guardar" estado={ops.guardar} hecho={!pendiente} textoHecho={r.saldos ? `Guardado el ${conPunto(mostrarInstante(r.saldos.capturadoEn))}` : 'Guardado.'} />
           {pendiente && (
             <p className="acciones">
               <button type="button" disabled={!solicitud || ops.guardar?.fase === 'EN_CURSO'} onClick={() => void guardar()}>
@@ -803,7 +803,7 @@ function PasoRevisar(p: PropsRevisar) {
         <li>
           <strong>2. Cerrar {mostrarMes(mes)}</strong>
           {r.estado === 'CERRADO' ? (
-            <p className="hecho">Cerrado{r.cerradoEn ? ` el ${mostrarInstante(r.cerradoEn)}` : ''}. Corregir los datos al cierre no necesita reabrirlo; corregir movimientos sí.</p>
+            <p className="hecho">Cerrado{r.cerradoEn ? ` el ${conPunto(mostrarInstante(r.cerradoEn))}` : '.'} Corregir los datos al cierre no necesita reabrirlo; corregir movimientos sí.</p>
           ) : (
             <>
               <EstadoOperacion op="cerrar" estado={ops.cerrar} hecho={false} textoHecho="" />

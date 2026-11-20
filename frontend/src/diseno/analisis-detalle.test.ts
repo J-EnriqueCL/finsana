@@ -100,7 +100,7 @@ describe('resultado del análisis (C3): lo que no cambia', () => {
       expect(h).toContain(`Explicación ${c}`)
     }
     expect(h).toContain('1. Título A')
-    expect(h).toContain('Datos que la justifican')
+    expect(h).toContain('¿Por qué me dicen esto?')
     expect(h).toMatch(/etiqueta-alerta[\s\S]*?Alerta/)
     expect(h).toContain('class="fila recomendacion alerta"')
   })
