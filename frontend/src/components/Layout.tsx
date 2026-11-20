@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { IconoCuentas, IconoInicio, IconoMas, IconoMovimientos } from './Iconos'
+import { IconoCuentas, IconoInicio, IconoMas, IconoMovimientos, IconoPerfil } from './Iconos'
 import { useSesion } from '../auth/AuthContext'
 import { CajaError, aApiError, useEnLinea } from './ui'
 import { ApiError } from '../api/http'
 import { esNativo } from '../api/transporte'
 import { AvisoActualizacion } from '../pwa/AvisoActualizacion'
+import { useAltoDeBarra } from '../diseno/barraInferior'
 
 /** Navegación corta: lo de todos los días a la vista y lo ocasional agrupado en «Más». Las rutas de siempre siguen existiendo. */
 const ENLACES: Array<{ ruta: string; texto: string; icono: ReactNode; rutasPropias?: string[] }> = [
@@ -23,6 +24,8 @@ export function Layout() {
   const nativo = esNativo()
   const ubicacion = useLocation()
   const [error, setError] = useState<ApiError | null>(null)
+  const barraInferior = useRef<HTMLElement>(null)
+  useAltoDeBarra(barraInferior) // el botón flotante y el margen siguen el alto real de la barra (letra grande del sistema)
 
   async function salir() {
     setError(null)
@@ -37,7 +40,7 @@ export function Layout() {
     <div className="marco">
       <header className="barra">
         <strong className="marca">FinSana</strong>
-        <nav className="menu" aria-label="Principal">
+        <nav ref={barraInferior} className="menu" aria-label="Principal">
           {ENLACES.map(({ ruta, texto, icono, rutasPropias }) => {
             const p = ubicacion.pathname
             const activo = rutasPropias ? rutasPropias.some((x) => p.startsWith(x)) : ruta === '/' ? p === '/' : p.startsWith(ruta)
@@ -50,11 +53,19 @@ export function Layout() {
           })}
         </nav>
         <div className="usuario">
-          <span title={usuario?.email}>{usuario?.nombre}</span>
-          {!nativo && (
-            <button type="button" className="secundario" onClick={salir}>
-              Salir
-            </button>
+          {nativo ? (
+            // En el teléfono no hay otra cuenta: en lugar del nombre local («Yo») se ofrece lo que sí sirve, ir a Mi perfil.
+            <Link to="/mi-perfil" className="perfil-enlace">
+              <IconoPerfil />
+              <span>Mi perfil</span>
+            </Link>
+          ) : (
+            <>
+              <span title={usuario?.email}>{usuario?.nombre}</span>
+              <button type="button" className="secundario" onClick={salir}>
+                Salir
+              </button>
+            </>
           )}
         </div>
       </header>
