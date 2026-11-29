@@ -78,6 +78,20 @@ test('las instrucciones tratan el texto como dato y no ofrecen consejos', () => 
   assert.match(INSTRUCCIONES, /marcador/i)
 })
 
+test('el prompt manda a fuera_de_lista un marcador que no es un gasto (junto a dias o meses)', () => {
+  const linea = INSTRUCCIONES.split('\n').find((l) => l.startsWith('Un marcador solo vale como importe cuando hay un gasto'))
+  assert.ok(linea, 'falta la regla del marcador fuera de un gasto')
+  assert.ok(linea.includes('{IMPORTE_1}'))
+  assert.ok(linea.includes('"dias"') && linea.includes('"meses"'))
+  assert.ok(linea.includes('dentro de {IMPORTE_1} dias'))
+  assert.ok(linea.includes('responde "fuera_de_lista"'))
+  // La regla va ANTES de la lista de herramientas, junto a las reglas sobre marcadores.
+  assert.ok(INSTRUCCIONES.indexOf(linea) < INSTRUCCIONES.indexOf('Herramientas:'))
+  assert.ok(INSTRUCCIONES.indexOf(linea) > INSTRUCCIONES.indexOf('copia el marcador tal cual'))
+  // El texto exacto que viaja al modelo es el que fijan estas pruebas.
+  assert.equal(INSTRUCCIONES.split('\n').filter((l) => l.includes('fuera_de_lista')).length, 3)
+})
+
 test('una respuesta bien formada devuelve el JSON del modelo sin validarlo', async () => {
   const p = proveedor(ok(respuestaGemini(JSON.stringify({ cualquier: 'cosa' }))))
   assert.deepEqual(await p.proponer(PREGUNTA_OK), { cualquier: 'cosa' })

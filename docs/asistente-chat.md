@@ -334,3 +334,8 @@ Lo que **no** se hizo ni se comprobó:
 - Los precios de Gemini no se verificaron en páginas oficiales. El dato de los proyectos gratuitos de Supabase (pausa tras una semana, 2 proyectos activos, 1 día de registros) lo verificó el
   usuario en la página oficial de precios el 2026-11-29; Claude no lo repitió.
 - No hay cliente en la app (Etapa 4), ni sabor universitario, ni proyecto de Supabase elegido.
+
+**Actualización (2026-11-29, commit aparte):** se añadió una regla al prompt (`prompt.ts`): si un marcador `{IMPORTE_n}` aparece donde no hay un gasto, por ejemplo junto a «días» o «meses»
+(«dentro de {IMPORTE_1} días»), el modelo debe responder `fuera_de_lista`. Es la mitigación del caso «dentro de 100 días» (§14, corrección). Una prueba en `gemini.test.ts` fija el texto de la regla y su
+posición; al quitar la regla esa prueba falla (comprobado). Ahora son **108 pruebas, 108 pasan**. El prompt sigue siendo texto provisional y **no se ha probado con un modelo real**: que el modelo
+obedezca la regla solo se sabe en la 3b.
