@@ -17,6 +17,7 @@ export interface TextosDeLaDona {
 
 export const TEXTOS_DE_SALIDAS: TextosDeLaDona = { clave: 'salidas', centro: 'Salidas del mes', encabezado: 'Salidas del mes', deQue: 'tus salidas del mes' }
 export const TEXTOS_DE_ACTIVOS: TextosDeLaDona = { clave: 'activos', centro: 'Todo lo que tienes', encabezado: 'Todo lo que tienes', deQue: 'lo que tienes' }
+export const TEXTOS_DE_DEUDAS: TextosDeLaDona = { clave: 'deudas', centro: 'Todo lo que debes', encabezado: 'Todo lo que debes', deQue: 'lo que debes' }
 
 /**
  * Una dona de porciones («¿A dónde fue tu dinero este mes?» en Inicio, «Lo que tienes» en Mis cuentas). Se carga solo cuando hay qué dibujar (así las pantallas

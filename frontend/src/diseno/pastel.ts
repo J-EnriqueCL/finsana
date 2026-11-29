@@ -1,4 +1,4 @@
-import type { Activo, CategoriaTotal } from '../api/tipos'
+import type { Activo, CategoriaTotal, Deuda, Pasivo } from '../api/tipos'
 import { aCentavos, deCentavos } from '../util/importes'
 import { etiqueta } from '../util/formato'
 
@@ -36,6 +36,13 @@ export type ColorDePorcion =
   | 'activo-inmueble'
   | 'activo-vehiculo'
   | 'activo-otro'
+  | 'deuda-tarjeta'
+  | 'deuda-prestamo'
+  | 'deuda-hipoteca'
+  | 'deuda-vehicular'
+  | 'deuda-educativa'
+  | 'deuda-otra'
+  | 'deuda-pasivos'
 const COLOR_POR_CATEGORIA: Record<string, ColorDePorcion> = {
   VIVIENDA: 'vivienda',
   ALIMENTACION: 'alimentacion',
@@ -53,8 +60,23 @@ const COLOR_POR_TIPO_DE_ACTIVO: Record<string, ColorDePorcion> = {
   VEHICULO: 'activo-vehiculo',
   OTRO: 'activo-otro',
 }
+const COLOR_POR_TIPO_DE_DEUDA: Record<string, ColorDePorcion> = {
+  TARJETA_CREDITO: 'deuda-tarjeta',
+  PRESTAMO_PERSONAL: 'deuda-prestamo',
+  HIPOTECARIA: 'deuda-hipoteca',
+  VEHICULAR: 'deuda-vehicular',
+  EDUCATIVA: 'deuda-educativa',
+  OTRA: 'deuda-otra',
+}
 export const TOKENS_DE_COLOR: readonly ColorDePorcion[] = [...new Set(Object.values(COLOR_POR_CATEGORIA)), 'deuda', 'otras']
 export const TOKENS_DE_ACTIVO: readonly ColorDePorcion[] = Object.values(COLOR_POR_TIPO_DE_ACTIVO)
+/** Los siete colores de «Lo que debes»: seis tipos de deuda y «Otros pasivos». */
+export const TOKENS_DE_DEUDA: readonly ColorDePorcion[] = [...Object.values(COLOR_POR_TIPO_DE_DEUDA), 'deuda-pasivos']
+
+/** El color de un tipo de deuda (tokens `--c-deuda-*`, ninguno rojo y ninguno igual a los de activos); un tipo que no se conoce usa el de «Otras». */
+export function colorDeTipoDeDeuda(tipo: string | null | undefined): ColorDePorcion {
+  return (tipo && COLOR_POR_TIPO_DE_DEUDA[tipo]) || 'otras'
+}
 
 /** El color de un tipo de activo. Misma paleta que la dona de salidas (ver los tokens `--c-activo-*`); un tipo que no se conoce usa el de «Otras». */
 export function colorDeActivo(tipo: string | null | undefined): ColorDePorcion {
@@ -252,4 +274,91 @@ export function pastelDeActivos(activos: readonly Pick<Activo, 'tipo' | 'valor'>
 export function pastelDelPanorama(activos: readonly Pick<Activo, 'tipo' | 'valor'>[] | null, activosTotales: string | null, inversionesActivas: boolean): Pastel | null {
   if (!inversionesActivas || activos === null || activosTotales === null) return null
   return pastelDeActivos(activos, activosTotales)
+}
+
+/**
+ * Datos de la dona «Lo que debes» de «Mis cuentas» (P5): las deudas ACTIVAS agrupadas por TIPO, más «Otros pasivos» como porción aparte. Usa las listas de deudas y de
+ * pasivos. Mismas reglas que las otras donas: «Otros pasivos» siempre lleva nombre propio y cuenta dentro del máximo (nunca se esconde en «Otras»); máximo
+ * `MAX_PORCIONES` porciones con nombre más «Otras» al final; de mayor a menor; porcentajes enteros que suman 100; y si las porciones no suman exactamente
+ * `pasivosTotales` (lo que la capa de datos dice que debes), NO se dibuja (`null`). No se muestran los nombres de las deudas (son texto libre), solo su tipo.
+ */
+const NOMBRE_DE_TIPO_DE_DEUDA: Record<string, string> = {
+  TARJETA_CREDITO: 'Tarjeta de crédito',
+  PRESTAMO_PERSONAL: 'Préstamo personal',
+  HIPOTECARIA: 'Hipotecaria',
+  VEHICULAR: 'Vehicular',
+  EDUCATIVA: 'Educativa',
+  OTRA: 'Otras deudas',
+}
+const CLAVE_DE_OTROS_PASIVOS = 'OTROS_PASIVOS'
+
+export function pastelDeDeudas(
+  deudas: readonly Pick<Deuda, 'tipo' | 'saldoActual' | 'activa'>[],
+  pasivos: readonly Pick<Pasivo, 'monto'>[],
+  pasivosTotales: string,
+): Pastel | null {
+  const total = aCentavos(pasivosTotales)
+  if (total === null || total <= 0n) return null
+  const porTipo = new Map<string, bigint>()
+  for (const d of deudas) {
+    if (d.activa === false) continue // la posición solo cuenta las deudas activas
+    const c = aCentavos(d.saldoActual)
+    if (c === null || c < 0n) return null
+    porTipo.set(d.tipo, (porTipo.get(d.tipo) ?? 0n) + c)
+  }
+  let otros = 0n
+  for (const p of pasivos) {
+    const c = aCentavos(p.monto)
+    if (c === null || c < 0n) return null
+    otros += c
+  }
+  const tipos: Candidata[] = [...porTipo.entries()]
+    .filter(([, c]) => c > 0n)
+    .map(([tipo, centavos]) => ({ clave: tipo, nombre: NOMBRE_DE_TIPO_DE_DEUDA[tipo] ?? conMayuscula(etiqueta(tipo)), tipo: 'CATEGORIA', centavos, importe: deCentavos(centavos) }))
+  if (tipos.reduce((s, c) => s + c.centavos, 0n) + otros !== total) return null
+
+  const hayOtros = otros > 0n
+  tipos.sort(mayorPrimero)
+  const conNombre = Math.max(0, MAX_PORCIONES - (hayOtros ? 1 : 0))
+  const visibles = tipos.slice(0, conNombre)
+  const resto = tipos.slice(conNombre)
+  const candidatas: Candidata[] = [...visibles]
+  if (hayOtros) candidatas.push({ clave: CLAVE_DE_OTROS_PASIVOS, nombre: 'Otros pasivos', tipo: 'CATEGORIA', centavos: otros, importe: deCentavos(otros) })
+  candidatas.sort(mayorPrimero)
+
+  const porciones: Porcion[] = candidatas.map((c) => ({
+    clave: c.clave,
+    nombre: c.nombre,
+    tipo: 'CATEGORIA',
+    importe: c.importe,
+    centavos: c.centavos,
+    porcentaje: 0,
+    porcentajeTexto: '',
+    color: c.clave === CLAVE_DE_OTROS_PASIVOS ? 'deuda-pasivos' : colorDeTipoDeDeuda(c.clave),
+    incluye: [],
+  }))
+  if (resto.length > 0) {
+    const centavos = resto.reduce((s, c) => s + c.centavos, 0n)
+    porciones.push({ clave: 'OTRAS', nombre: 'Otras', tipo: 'OTRAS', importe: deCentavos(centavos), centavos, porcentaje: 0, porcentajeTexto: '', color: 'otras', incluye: resto.map((c) => ({ nombre: c.nombre, importe: c.importe })) })
+  }
+  const pct = porcentajesQueSuman100(porciones.map((p) => p.centavos))
+  porciones.forEach((p, i) => {
+    p.porcentaje = pct[i]
+    p.porcentajeTexto = textoDePorcentaje(pct[i])
+  })
+  return { total: pasivosTotales, porciones }
+}
+
+/**
+ * ¿Hay dona de deudas para «Mis cuentas»? Solo si ya se leyeron las dos listas y la posición, y las porciones cuadran con lo que debes. Con Deudas apagado en el
+ * perfil NO: queda el panorama de siempre y no se piden las listas (no se muestra lo que la persona apagó).
+ */
+export function pastelDelPanoramaDeDeudas(
+  deudas: readonly Pick<Deuda, 'tipo' | 'saldoActual' | 'activa'>[] | null,
+  pasivos: readonly Pick<Pasivo, 'monto'>[] | null,
+  pasivosTotales: string | null,
+  deudasActivas: boolean,
+): Pastel | null {
+  if (!deudasActivas || deudas === null || pasivos === null || pasivosTotales === null) return null
+  return pastelDeDeudas(deudas, pasivos, pasivosTotales)
 }

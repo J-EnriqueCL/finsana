@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import * as svc from '../api/servicios'
 import type { Perfil } from '../api/tipos'
 import { Tarjeta } from '../diseno/componentes'
-import { pastelDelPanorama, type Pastel } from '../diseno/pastel'
+import { pastelDelPanorama, pastelDelPanoramaDeDeudas, type Pastel } from '../diseno/pastel'
 import { panoramaDe, type FilaDelPanorama, type Panorama } from '../diseno/presentacion'
 import { useTendenciaMensual } from '../diseno/useTendencia'
 import { useMesSeleccionado } from '../hooks'
@@ -10,7 +10,7 @@ import { esNegativo } from '../util/inicio'
 import { mostrarImporte } from '../util/formato'
 import { TendenciaReciente } from './BloquesDeInicio'
 import { Cargando, useCarga } from './ui'
-import { TEXTOS_DE_ACTIVOS } from './DonaDePorciones'
+import { TEXTOS_DE_ACTIVOS, TEXTOS_DE_DEUDAS } from './DonaDePorciones'
 
 const DonaDePorciones = lazy(() => import('./DonaDePorciones'))
 
@@ -32,10 +32,10 @@ function Barras({ filas, clase }: { filas: FilaDelPanorama[]; clase: string }) {
 
 /**
  * Presentación pura del panorama: lo que tienes, lo que debes y el patrimonio, con las cifras de la posición que entrega la capa de datos. Cada barra lleva
- * su cifra en texto; el ancho solo ayuda a comparar. «Lo que tienes» es una dona por tipo de activo (P4) cuando hay una que cuadra con lo que tienes; si no, las
- * barras de siempre.
+ * su cifra en texto; el ancho solo ayuda a comparar. «Lo que tienes» es una dona por tipo de activo (P4) y «Lo que debes» una dona por tipo de deuda más «Otros
+ * pasivos» (P5), cada una cuando hay una que cuadra con el total de la capa de datos; si no, las barras de siempre.
  */
-export function PanoramaVista({ panorama, pastelActivos = null }: { panorama: Panorama; pastelActivos?: Pastel | null }) {
+export function PanoramaVista({ panorama, pastelActivos = null, pastelDeudas = null }: { panorama: Panorama; pastelActivos?: Pastel | null; pastelDeudas?: Pastel | null }) {
   if (panorama.vacio) {
     return (
       <Tarjeta titulo="Tu panorama de hoy" clase="panorama">
@@ -63,7 +63,13 @@ export function PanoramaVista({ panorama, pastelActivos = null }: { panorama: Pa
         <p className="nota">Dentro del dinero hay {mostrarImporte(panorama.reservaDentroDelDinero)} marcados como reserva de emergencia.</p>
       )}
       <h3>Lo que debes</h3>
-      <Barras filas={panorama.pasivos} clase="pasivos" />
+      {pastelDeudas ? (
+        <Suspense fallback={<Cargando />}>
+          <DonaDePorciones pastel={pastelDeudas} textos={TEXTOS_DE_DEUDAS} />
+        </Suspense>
+      ) : (
+        <Barras filas={panorama.pasivos} clase="pasivos" />
+      )}
       <p className="nota">Son tus saldos de hoy, registrados por ti. Los activos totales incluyen también otros bienes que hayas registrado.</p>
     </Tarjeta>
   )
@@ -80,10 +86,25 @@ export function PanoramaDeCuentas({ perfil, version = 0 }: { perfil: Perfil | nu
     () => pastelDelPanorama(activos.datos, posicion.datos?.activosTotales ?? null, inversiones),
     [inversiones, posicion.datos, activos.datos],
   )
-  // Se espera también a la lista de activos (si hace falta) para no pasar de barras a dona con un salto.
-  if ((posicion.cargando && !posicion.datos) || (inversiones && activos.cargando && !activos.datos)) return <Cargando />
+  // Las LISTAS de deudas activas y de pasivos (no los saldos declarados): se leen solo para la dona de deudas, y con Deudas apagado no se pide nada de más.
+  const deudasActivas = perfil?.moduloDeudas ?? true
+  const deudas = useCarga(() => (deudasActivas ? svc.deudas(true) : Promise.resolve(null)), [version, deudasActivas])
+  const pasivos = useCarga(() => (deudasActivas ? svc.pasivos() : Promise.resolve(null)), [version, deudasActivas])
+  const pastelDeudas = useMemo(
+    () => pastelDelPanoramaDeDeudas(deudas.datos, pasivos.datos, posicion.datos?.pasivosTotales ?? null, deudasActivas),
+    [deudasActivas, posicion.datos, deudas.datos, pasivos.datos],
+  )
+  // Se espera también a las listas (si hacen falta) para no pasar de barras a dona con un salto.
+  const faltaLista = (inversiones && activos.cargando && !activos.datos) || (deudasActivas && ((deudas.cargando && !deudas.datos) || (pasivos.cargando && !pasivos.datos)))
+  if ((posicion.cargando && !posicion.datos) || faltaLista) return <Cargando />
   if (!posicion.datos) return null
-  return <PanoramaVista panorama={panoramaDe(posicion.datos, { inversiones, deudas: perfil?.moduloDeudas ?? true })} pastelActivos={pastelActivos} />
+  return (
+    <PanoramaVista
+      panorama={panoramaDe(posicion.datos, { inversiones, deudas: deudasActivas })}
+      pastelActivos={pastelActivos}
+      pastelDeudas={pastelDeudas}
+    />
+  )
 }
 
 /** Ingresos contra salidas de los últimos meses, de lo que ya entrega la capa de datos. Aparece cuando hay al menos dos meses con movimientos. */
