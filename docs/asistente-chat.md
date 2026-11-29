@@ -126,7 +126,8 @@ Reglas:
 |---|---|---|
 | 0 | Este documento | Decisiones incorporadas, **pendiente de su revisión final** |
 | 1 | Núcleo: las tres piezas de §4, el extractor de importes y sus pruebas | **Autorizada (2026-11-29)**; ver el estado real en `docs/ESTADO.md` cuando se anote |
-| 2 en adelante | Proxy, integración en la app, variante local | Sin plan detallado ni autorización |
+| 2 | Núcleo: plantillas de respuesta, asistente guiado e intérprete de la propuesta del modelo, y sus pruebas | Código y pruebas escritos (§12); **textos provisionales sin aprobar** (§13); sin commit |
+| 3 en adelante | Proxy (Edge Function, cuotas), integración en la app (incluido el sabor universitario, que hoy no existe) y variante local | Sin plan detallado ni autorización |
 
 No se avanza de etapa sin aprobación. Cada etapa compila y pasa pruebas antes de seguir. Sin commit ni push hasta que se autorice.
 
@@ -137,11 +138,13 @@ backend y el comportamiento de la app personal.
 
 ## 9. Pendientes por decidir
 
-- **Ubicación y nombre del extractor**: propuesta `ExtractorDeImportes.kt` en el núcleo (§4); no la fijó el usuario.
-- Textos de avisos y del descargo («información educativa y general, no asesoría personalizada») y de las plantillas.
-- Texto exacto de la respuesta del asistente guiado a preguntas fuera de lista y a importes no reconocidos (el comportamiento ya
-  está decidido; falta la redacción, §5).
-- Evaluación del riesgo de inyección de instrucciones desde el texto del usuario hacia las herramientas.
+- ~~Ubicación y nombre del extractor~~ **Cerrado (2026-11-29):** `ExtractorDeImportes.kt` en
+  `nucleo/src/main/kotlin/com/finsana/finanzas/domain/`, con sus pruebas en `backend/src/test/kotlin/com/finsana/finanzas/domain/`.
+  Ya está escrito, probado y comprometido (commit `2d037d7`).
+- **Textos de avisos, descargo y plantillas**: escritos como provisionales en la Etapa 2 (§13); **pendientes de su aprobación**.
+- **Texto exacto de «fuera de lista» e «importe no reconocido»**: escritos como provisionales (§13); pendientes de aprobación.
+- Evaluación del riesgo de inyección de instrucciones desde el texto del usuario hacia las herramientas: el intérprete (§12) trata la
+  propuesta del modelo como no confiable, pero el riesgo no se da por cerrado hasta ver el prompt y el proxy (Etapa 3).
 - Dónde se guardan los contadores de cuota y fallos (solo usuario, día y número) y cómo se reinician (etapa del proxy).
 
 ## 10. Decisiones del usuario sobre el borrador (2026-11-29)
@@ -196,3 +199,80 @@ Decisiones de implementación que **no estaban en el plan** y conviene que revis
 
 Lo que **no** se hizo ni se comprobó: no hay integración con la app, el proxy, la cuota ni las plantillas (Etapa 2 en adelante); las
 pruebas de integración con Docker no corrieron; el núcleo no se compiló para Android ni se ejecutó en un dispositivo.
+
+## 12. Estado de la Etapa 2 (2026-11-29): código y pruebas escritos, sin commit
+
+Alcance aprobado: solo el núcleo y el backend de pruebas; sin tocar código existente, Android, proxy ni sabores. Decisiones del usuario:
+la propuesta del modelo llega como tipo simple (herramienta y mapa de parámetros en texto; el JSON lo analiza otra capa); idioma español
+de México con pesos como `$5,000.00`; respuestas de 3 a 5 líneas más el descargo, con los supuestos en lista aparte.
+
+Código nuevo en `nucleo/src/main/kotlin/com/finsana/finanzas/domain/` (Kotlin puro, sin dependencias nuevas):
+- `PlantillasDeRespuesta.kt`: `TextoDeRespuesta`, `FormatoMexicano` (pesos y fechas deterministas, independientes de la región del
+  sistema) y las plantillas.
+- `AsistenteGuiado.kt`: menú de dos opciones, `responder(solicitud)` (único camino de respuesta), avisos fijos, y `CuotasDelAsistente`
+  (20 consultas y 5 fallos por día, solo como números para los textos; **las aplica el proxy, que aún no existe**).
+- `InterpreteDeLlamadaPropuesta.kt`: valida la propuesta del modelo como entrada no confiable. Acepta `simular_gasto`, `resolver_fecha` y
+  `fuera_de_lista`; el importe debe ser un marcador `{IMPORTE_n}` que exista en la extracción de esa consulta (el importe real sale de
+  la extracción local); parámetros exactos, solo dígitos ASCII, longitudes acotadas.
+
+Pruebas nuevas en `backend/src/test/kotlin/com/finsana/finanzas/domain/`: `PlantillasDeRespuestaTest` (23), `AsistenteGuiadoTest` (11) e
+`InterpreteDeLlamadaPropuestaTest` (15): **49 de 49 pasan** (los 2 casos de límite de la reserva se añadieron tras la revisión del usuario).
+
+Lo que **comprobó Claude** ejecutándolo (JDK 25, Gradle 9.8.2):
+- Suite completa del backend sin Docker: 586 pruebas, 0 fallos, 0 errores y **245 omitidas** (integración con Testcontainers; Docker no
+  estaba en marcha y no se inició). Las 341 ejecutadas pasan. Con las dos etapas: 97 pruebas nuevas.
+- Mutaciones: **20 aplicadas, 19 detectadas** por las pruebas y **1 sobrevive** (`MAX_PARAMETROS`, ver abajo). Varias corridas del
+  script salieron «indeterminadas» por el ruido del daemon de Kotlin («Daemon compilation failed», sin relación con las pruebas) y se
+  repitieron hasta obtener un resultado; las repeticiones están descritas aquí, no ocultas.
+- Compilación de las cinco variantes de Android (`assembleDebug`, `assemblePrueba`, `assembleComercialDepuracion`,
+  `assembleComercial`, `assembleRelease`): `BUILD SUCCESSFUL`. El JAR del núcleo contiene las 8 clases nuevas de esta etapa, con
+  bytecode Java 17.
+
+Hallazgos que conviene conocer:
+- **Mutación que sobrevive (I8):** el tope de 6 parámetros del intérprete es redundante, porque cualquier propuesta con más de 3
+  parámetros ya es inválida por las reglas de claves exactas. Se dejó como defensa barata; no es un hueco de comportamiento.
+- **El JAR de salida del núcleo se dañó una vez** (`nucleo/build/libs/*.jar`, `ArrayIndexOutOfBoundsException` al leerlo Gradle desde el
+  backend) tras compilar Android. Se borró ese artefacto de `build/` (ignorado por Git) y Gradle lo regeneró sin más. No se determinó
+  la causa; no afecta al código fuente.
+
+Lo que **no** se hizo ni se comprobó: no hay integración con la app, el proxy, la cuota ni el modelo; las 245 pruebas de integración no
+corrieron; nada se ejecutó en un dispositivo; los textos no tienen revisión del usuario.
+
+## 13. Textos provisionales de la Etapa 2 (pendientes de aprobación)
+
+Todos terminan con el descargo: «Información educativa y general; no es asesoría financiera personalizada.» Los ejemplos usan líquidos de
+$10,000.00, reserva de $7,200.00, y hoy el 29 de noviembre de 2026.
+
+**Simulación** (3 líneas; con aviso, 4; supuestos aparte):
+1. «Si gastas $3,000.00 en diciembre de 2026, tus activos líquidos pasarían de $10,000.00 a $7,000.00.» (este mes: «este mes (noviembre de 2026)»)
+2. Una de cinco: «Seguirías por encima de tu reserva de emergencia ($7,200.00).» · «Quedarías por debajo de tu reserva de emergencia ($7,200.00): usarías $200.00 de ella.» · «Eso es más de lo que tienes hoy en activos líquidos: te faltarían $2,000.00.» · «Quedarías justo en el nivel de tu reserva de emergencia ($7,200.00).» (saldo exactamente igual a la reserva) · «No tienes una reserva de emergencia marcada; te quedarían $8,000.00 líquidos.»
+3. «Es una simulación con los saldos de hoy: no es un análisis ni una recomendación.»
+4. Solo después de 2 meses: «Aviso: ese mes queda a 3 meses de hoy; tus saldos de entonces pueden ser muy distintos de los actuales, así que toma la cifra solo como referencia.»
+- Supuestos: «Se parte de los activos líquidos declarados hoy.» · «No se suman ingresos, gastos ni pagos de deuda entre hoy y ese mes.» · «El gasto se paga completo, en un solo pago.»
+
+**Fecha** (3 líneas): «Hoy es 29 de noviembre de 2026.» · «El mes que preguntas es enero de 2027, a 2 meses de calendario de hoy.» (0: «es este mes: …»; 1: «a 1 mes de calendario») · «Los meses se cuentan por calendario, no por 30 días.»
+
+**Rechazos de la herramienta:** «El importe debe ser mayor que cero.» · «Aún no hay saldos declarados en la app, así que no puedo simular.» + «Captura tus activos líquidos y vuelve a intentarlo.» · «Esa fecha no es válida.» · «Solo puedo simular de este mes en adelante.» · «Solo puedo simular hasta 24 meses a partir de hoy.» · «No pude resolver la fecha.» (sin motivo)
+
+**Fuera de lista:** «Solo puedo ayudarte con lo que está en la lista:» + «• Simular el efecto de un gasto sobre tus activos líquidos.» + «• Resolver una fecha, por ejemplo qué mes es dentro de 2 meses.»
+
+**Mensaje rechazado:** vacío: «Escribe tu pregunta para que pueda ayudarte.» · largo: «Tu mensaje es demasiado largo: el máximo es de 500 caracteres.» + «Acórtalo e inténtalo de nuevo.» · importe con palabras o formato no reconocido: «Escribe el importe en cifras, en uno de estos formatos: 5000, 5,000, $5000, $5,000 o 5k.» + «Por ejemplo: «¿Puedo gastar $5,000 dentro de 2 meses?».» · llaves: «Tu mensaje tiene llaves ({ o }) que no puedo procesar.» + «Quítalas e inténtalo de nuevo.»
+
+**Cuota agotada:** consultas: «Ya usaste las 20 consultas de hoy con el asistente en línea.» · fallos: «El asistente en línea tuvo 5 fallos hoy y se pausó hasta mañana.» · ambas, además: «Puedes seguir con el modo guiado, sin límite.» + «El límite se reinicia a la medianoche, hora de Mazatlán.»
+
+**Respuesta inválida del modelo:** «No pude entender bien tu pregunta.» + «Puedes usar el modo guiado para simular un gasto o resolver una fecha.»
+
+**Menú:** «Simular un gasto» · «Resolver una fecha».
+
+Las pruebas `PlantillasDeRespuestaTest` fijan estos textos letra por letra: cambiar uno obliga a cambiar su prueba.
+
+**Revisión del usuario (2026-11-29):** textos revisados con tres cambios, ya aplicados: «se pausó hasta mañana» (antes «lo pausamos hasta
+mañana»); «Esa fecha no es válida.» (antes «Ese mes no existe.»); y una prueba del saldo exactamente igual a la reserva. Se aceptan
+`fuera_de_lista` y la mutación I8 que sobrevive.
+
+**Caso «igual a la reserva» (resuelto):** con líquidos de $10,000.00, reserva de $7,200.00 y un gasto de $2,800.00 el saldo queda en $7,200.00 y la
+plantilla da «Quedarías justo en el nivel de tu reserva de emergencia ($7,200.00).» (cambio pedido por el usuario; antes decía «Seguirías por
+encima…», que era impreciso). El simulador sigue usando «menor que» para `tocaReserva`. Un centavo menos da «usarías $0.01 de ella» y un centavo
+más da «Seguirías por encima…»; ambos casos están en las pruebas.
+
+**Estado de aprobación:** los textos de esta sección están **revisados, pero sin aprobación final** del usuario.
