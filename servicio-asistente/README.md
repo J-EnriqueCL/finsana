@@ -43,7 +43,7 @@ El teléfono (`InterpreteDeLlamadaPropuesta.kt`) vuelve a validarla: esta es una
 ## Secretos y configuración (solo en el servidor)
 
 Se fijan con `supabase secrets set` o en el panel (nunca en el repositorio, la app, los registros ni el chat): `GEMINI_API_KEY` (**secreto**), `GEMINI_MODELO` y `GEMINI_RAZONAMIENTO`
-(JSON del control de razonamiento del modelo elegido, p. ej. `{"thinkingBudget":0}` o `{"thinkingLevel":"LOW"}`). **No hay valores por omisión**: el modelo no está fijado en el código (se elige
+(JSON del control de razonamiento del modelo elegido, p. ej. `{"thinkingBudget":0}` o `{"thinkingLevel":"LOW"}`). Opcional: `GEMINI_URL_BASE` (solo configuración; por omisión la oficial; solo se acepta la oficial o un host local, para el Gemini falso de las pruebas). **No hay valores por omisión** para modelo ni razonamiento: el modelo no está fijado en el código (se elige
 en la 3b con la tabla de precios vigente) y sin esa configuración la función no arranca. La clave viaja a Gemini en la cabecera `x-goog-api-key`, nunca en la URL. Tiempo límite de 10 s, salida de
 a lo sumo 256 tokens, temperatura 0. Supabase inyecta `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `SUPABASE_DB_URL`.
 
@@ -59,6 +59,11 @@ El núcleo (`_compartido`) es TypeScript «borrable» sin dependencias: Gemini (
 `contrato-con-el-telefono.test.ts` lee los archivos Kotlin del núcleo y comprueba que cuotas, nombres de herramientas y parámetros, longitudes y el formato del marcador coinciden. Los adaptadores
 `asistente/index.ts` y `sesion-supabase.ts` son finos y **no se ejecutan en estas pruebas** (necesitan Deno y Supabase).
 PGlite atiende una consulta a la vez: demuestra que la sentencia de reserva es correcta con peticiones intercaladas, no que haya bloqueos de filas con varias conexiones.
+
+## Pruebas locales con un Gemini falso (3b, tramo 1)
+
+`herramientas-locales/gemini-falso.ts` es un servidor local de mentira (clave falsa; no usa red ni escribe contenido). Se arranca con `GEMINI_FALSO_CLAVE=<clave falsa> node herramientas-locales/gemini-falso.ts` (puerto 54399 por omisión; `GEMINI_FALSO_PUERTO` y `GEMINI_FALSO_HOST`
+lo cambian). `pruebas/integracion-local.test.ts` lo usa en Node con un `fetch` real. Para ejecutar la función con Deno y Supabase local hace falta instalar el CLI y Deno e iniciar Docker: **no está hecho**.
 
 ## Pendiente (3b: nada de esto se ha hecho)
 

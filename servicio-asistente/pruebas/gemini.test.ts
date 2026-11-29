@@ -174,3 +174,67 @@ test('el nombre de la clave y la clave no estan fijadas en el codigo del adaptad
   await new ProveedorGemini({ clave: 'clave-dos', modelo: MODELO, razonamiento: {}, fetch: f }).proponer('hola')
   assert.deepEqual(vistas, ['clave-uno', 'clave-dos'])
 })
+
+// ---- URL base configurable (tramo 1 de la 3b) ---------------------------------------------------------------------------------------------------------
+
+import { URL_BASE_OFICIAL, validarUrlBase } from '../supabase/functions/_compartido/gemini.ts'
+
+test('por omision se usa la URL oficial', async () => {
+  let url = ''
+  const p = new ProveedorGemini({ clave: CLAVE, modelo: MODELO, razonamiento: RAZONAMIENTO, fetch: async (u) => { url = u; return { ok: true, status: 200, text: async () => respuestaGemini('{}') } } })
+  await p.proponer('hola')
+  assert.equal(URL_BASE_OFICIAL, 'https://generativelanguage.googleapis.com/v1beta/models')
+  assert.equal(url, `${URL_BASE_OFICIAL}/${MODELO}:generateContent`)
+})
+
+test('una URL base de configuracion se usa tal cual, sin barra final', async () => {
+  let url = ''
+  const f: FetchGemini = async (u) => { url = u; return { ok: true, status: 200, text: async () => respuestaGemini('{}') } }
+  await new ProveedorGemini({ clave: CLAVE, modelo: MODELO, razonamiento: {}, fetch: f, urlBase: 'http://127.0.0.1:54399/v1beta/models/' }).proponer('hola')
+  assert.equal(url, `http://127.0.0.1:54399/v1beta/models/${MODELO}:generateContent`)
+})
+
+test('solo se aceptan la URL oficial o un host local', () => {
+  assert.equal(validarUrlBase(URL_BASE_OFICIAL), URL_BASE_OFICIAL)
+  assert.equal(validarUrlBase(`${URL_BASE_OFICIAL}/`), URL_BASE_OFICIAL)
+  for (const ok of ['http://localhost:54399/v1beta/models', 'http://127.0.0.1:1/x', 'http://host.docker.internal:54399/v1beta/models', 'https://localhost/v1beta/models']) {
+    assert.doesNotThrow(() => validarUrlBase(ok), ok)
+  }
+})
+
+test('una URL base que no es la oficial ni local se rechaza: la clave y las preguntas no pueden ir a un servidor ajeno', () => {
+  for (const mala of [
+    'https://ejemplo.invalid/v1beta/models',
+    'https://generativelanguage.googleapis.com.ejemplo.invalid/v1beta/models',
+    'https://generativelanguage.googleapis.com/otra/ruta',
+    'https://generativelanguage.googleapis.com/v1beta/models?key=x',
+    'https://usuario:clave@generativelanguage.googleapis.com/v1beta/models',
+    'http://generativelanguage.googleapis.com/v1beta/models',
+    'http://localhost.ejemplo.invalid/v1beta/models',
+    'http://127.0.0.1.ejemplo.invalid/x',
+    'http://192.168.1.10/v1beta/models',
+    'http://0.0.0.0/x',
+    'ftp://localhost/x',
+    'file:///C:/x',
+    'http://localhost/x#fragmento',
+    'http://usuario@localhost/x',
+    'no es una url',
+    '',
+  ]) {
+    assert.throws(() => validarUrlBase(mala), /URL base/, mala)
+  }
+})
+
+test('los errores de URL no repiten la URL ni credenciales', () => {
+  try {
+    validarUrlBase('https://usuario:contrasena-secreta@ejemplo.invalid/x')
+    assert.fail('debia lanzar')
+  } catch (e) {
+    assert.ok(!String((e as Error).message).includes('contrasena-secreta'))
+    assert.ok(!String((e as Error).message).includes('ejemplo.invalid'))
+  }
+})
+
+test('el constructor valida la URL base', () => {
+  assert.throws(() => new ProveedorGemini({ clave: CLAVE, modelo: MODELO, razonamiento: {}, fetch: ok('') as FetchGemini, urlBase: 'https://ejemplo.invalid/x' }), /URL base/)
+})

@@ -4,6 +4,8 @@
 //   GEMINI_API_KEY        clave de la API de Gemini (SECRETO)
 //   GEMINI_MODELO         nombre del modelo (se elige en la etapa 3b con la tabla vigente; no esta fijado en el codigo)
 //   GEMINI_RAZONAMIENTO   JSON del control de razonamiento del modelo elegido, p. ej. {"thinkingBudget":0} o {"thinkingLevel":"LOW"}
+//   GEMINI_URL_BASE       (opcional, solo configuracion) otra URL base para las pruebas locales con un Gemini falso; por omision, la oficial. Solo se
+//                         acepta la oficial o un host local (localhost, 127.0.0.1, host.docker.internal): ver `validarUrlBase`.
 // Predefinidas por Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y SUPABASE_DB_URL.
 
 import { ProveedorGemini } from './gemini.ts'
@@ -23,10 +25,12 @@ export const registrar = (codigo: string) => console.log(JSON.stringify({ evento
 export function proveedorDesdeEntorno(fetchReal: unknown): ProveedorGemini {
   const razonamiento = JSON.parse(requerido('GEMINI_RAZONAMIENTO'))
   if (typeof razonamiento !== 'object' || razonamiento === null || Array.isArray(razonamiento)) throw new Error('GEMINI_RAZONAMIENTO no es un objeto')
+  const urlBase = Deno.env.get('GEMINI_URL_BASE')
   return new ProveedorGemini({
     clave: requerido('GEMINI_API_KEY'),
     modelo: requerido('GEMINI_MODELO'),
     razonamiento,
     fetch: fetchReal as FetchGemini,
+    urlBase: urlBase && urlBase.length > 0 ? urlBase : undefined,
   })
 }

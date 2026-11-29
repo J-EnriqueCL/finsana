@@ -2,7 +2,7 @@
 
 Estado: **decisiones del usuario incorporadas, pendiente de su revisión final**. Solo registra decisiones. No hay código ni
 cambios de comportamiento, y nada de esto está implementado ni probado. Se redactó a partir del plan aprobado por etapas el
-2026-11-29; el usuario revisó el borrador y fijó veintiséis decisiones (§10). Lo que sigue sin decidir va en §9.
+2026-11-29; el usuario revisó el borrador y fijó treinta y una decisiones (§10). Lo que sigue sin decidir va en §9.
 
 ## 1. Alcance y límites
 
@@ -158,6 +158,10 @@ backend y el comportamiento de la app personal.
 - **Gemini:** gratuito solo con datos ficticios; de pago para uso real (el plan gratuito puede usar lo enviado para mejorar productos de Google). El modelo
   concreto no está fijado: se elige uno económico en la 3b con la tabla vigente.
 - **Proyecto de Supabase para el chat y sabor universitario:** sin decidir (Etapa 4).
+- **Proyecto de Supabase para la 3b-3 (propuesta de Claude, pendiente de confirmar):** un proyecto **nuevo, exclusivo y desechable** (p. ej. `finsana-asistente-pruebas`), creado por el usuario, sin datos reales. Razones: (1) aislamiento: no se
+  mezclan usuarios, tablas ni registros con el proyecto técnico de las variantes `prueba` y `comercialDepuracion` ni con `servicio-derechos`; (2) la verificación de registros queda limpia, porque el único tráfico del último día
+  es el de la prueba; (3) se borra entero al terminar sin tocar nada más (el borrado de un proyecto no es reversible, pero solo contiene datos ficticios); (4) no hace falta aplicar la migración ni un `drop table` en un proyecto que ya se usa.
+  Contras: ocupa uno de los 2 cupos activos del plan gratuito (hay que saber cuántos proyectos tiene ya), y se pausa tras una semana sin actividad. **No** se usaría el proyecto de producción de la variante comercial, que además no existe.
 
 ## 10. Decisiones del usuario sobre el borrador (2026-11-29)
 
@@ -187,6 +191,11 @@ backend y el comportamiento de la app personal.
 24. **Rechazo extra en el proxy**: sí, pero sin rechazar años como 2027.
 25. **Tiempo límite de 10 s**, salida corta y razonamiento limitado.
 26. **Sin tope por minuto** por ahora (solo la cuota diaria).
+27. **Etapa 3b en tres tramos**, con alto y visto bueno del usuario entre cada uno: 3b-1 local con un Gemini falso (sin servicios externos); 3b-2 local con Gemini real; 3b-3 desplegada y verificación de registros.
+28. **Supabase para la 3b-3:** un proyecto **sin datos reales** del usuario (propuesta de Claude en §9).
+29. **Modelo de Gemini:** se elige justo antes de las llamadas reales (3b-2), con la tabla de precios vigente.
+30. **URL base de Gemini configurable**, solo desde configuración (`GEMINI_URL_BASE`), con la oficial por defecto.
+31. **Claves:** el usuario ejecuta `supabase login` y `supabase secrets set` en su terminal; Claude le da el comando con un **marcador** en lugar de la clave; Claude nunca pide la clave ni la escribe en ningún archivo.
 
 ## 11. Estado de la Etapa 1 (2026-11-29): código y pruebas escritos, sin commit
 
@@ -339,3 +348,21 @@ Lo que **no** se hizo ni se comprobó:
 («dentro de {IMPORTE_1} días»), el modelo debe responder `fuera_de_lista`. Es la mitigación del caso «dentro de 100 días» (§14, corrección). Una prueba en `gemini.test.ts` fija el texto de la regla y su
 posición; al quitar la regla esa prueba falla (comprobado). Ahora son **108 pruebas, 108 pasan**. El prompt sigue siendo texto provisional y **no se ha probado con un modelo real**: que el modelo
 obedezca la regla solo se sabe en la 3b.
+
+## 15. Estado de la Etapa 3b, tramo 1 (2026-11-29): parte sin instalaciones hecha; el resto espera permiso
+
+Tramo 1 aprobado: **sin servicios externos**. Lo que se pudo hacer **sin instalar nada ni iniciar Docker** está hecho y probado; lo que necesita Deno, el CLI de Supabase y Docker **no se ha hecho** y se detuvo para pedir permiso.
+
+Hecho (todo en `servicio-asistente/`, sin commit):
+- **URL base configurable** (`gemini.ts`, `entorno.ts`): `GEMINI_URL_BASE` (opcional), con la oficial por defecto. **Protección añadida por Claude (no pedida):** solo se acepta la oficial o un host local
+  (`localhost`, `127.0.0.1`, `host.docker.internal`), sin credenciales ni parámetros en la URL; así una configuración equivocada no puede mandar la clave ni las preguntas a un servidor ajeno. Los errores no repiten la URL.
+- **Gemini falso** (`herramientas-locales/gemini-falso.ts`): servidor local que valida la cabecera de una clave **falsa**, devuelve propuestas fijas y simula fallos con palabras clave (`FALLAHTTP`, `FALLALIMITE`, `BASURA`,
+  `BLOQUEADA`, `CORTADA`, `LENTO`, `PROPUESTAMALA`). No escribe el contenido de las preguntas; solo cuenta llamadas. No forma parte de la función y no se despliega.
+- **Pruebas nuevas:** URL base (en `gemini.test.ts`), `entorno.test.ts` (el cableado de Deno con un `Deno.env` falso) e `integracion-local.test.ts`: manejador HTTP + cuotas sobre PostgreSQL en memoria + `fetch` real contra el Gemini falso en 127.0.0.1
+  (camino feliz, cada tipo de fallo, tiempo agotado, 5 fallos, 20 consultas, 30 peticiones simultáneas, dos cuentas, pregunta con importe, y que la base solo guarda contadores).
+
+Comprobado por Claude: **135 pruebas, 135 pasan, 0 omitidas**; **9 mutaciones** sobre la URL base y el entorno, **las 9 detectadas** (una no se aplicó a la primera por un error de escape de mi script y se repitió con la cadena literal); archivos restaurados por hash;
+el Gemini falso arranca como programa y responde (solo local, clave falsa, puerto 54411).
+
+**No hecho (necesita permiso):** instalar Deno y el CLI de Supabase; iniciar Docker (el usuario pidió que no lo inicie Claude); `supabase start`; ejecutar la función con Deno; probar la validación real de sesión y las cuotas con varias conexiones reales de PostgreSQL;
+el script de extremo a extremo contra Supabase local (su forma depende de las claves y URL que muestre el CLI, así que se escribirá con el CLI instalado). Nada se ejecutó contra Supabase ni contra Gemini real.
