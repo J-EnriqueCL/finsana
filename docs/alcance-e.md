@@ -1,6 +1,6 @@
-# Alcance E: pulido de interfaz, experiencia y visualización (tandas 1 y 2)
+# Alcance E: pulido de interfaz, experiencia y visualización (tandas 1, 2 y 3)
 
-Tandas 1 y 2 del alcance E (2026-11-19). La primera tanda (§1 a §6) trae la dona de salidas, el «Siguiente paso», las explicaciones y las correcciones visuales; la segunda (§7) trae la dona de activos de «Mis cuentas» (P4). Solo capa visual, de interacción y de visualización: no toca la lógica de datos, el motor, el derecho de compra ni el backend, y no cambia ni una línea de Kotlin. El alcance D sigue pospuesto. Las reglas que no cambian siguen vigentes (los datos financieros nunca salen del teléfono; la exportación y la lectura son libres sin derecho, sin red y sin Google; el derecho solo gobierna crear análisis nuevos; no se inventan recomendaciones que el motor no genera; no hay notificaciones del sistema; no hay series históricas por categoría).
+Tandas 1, 2 y 3 del alcance E (2026-11-19 a 2026-11-28). La primera tanda (§1 a §6) trae la dona de salidas, el «Siguiente paso», las explicaciones y las correcciones visuales; la segunda (§7) trae la dona de activos de «Mis cuentas» (P4); la tercera (§8) trae la dona de deudas (P5). Solo capa visual, de interacción y de visualización: no toca la lógica de datos, el motor, el derecho de compra ni el backend, y no cambia ni una línea de Kotlin. El alcance D sigue pospuesto. Las reglas que no cambian siguen vigentes (los datos financieros nunca salen del teléfono; la exportación y la lectura son libres sin derecho, sin red y sin Google; el derecho solo gobierna crear análisis nuevos; no se inventan recomendaciones que el motor no genera; no hay notificaciones del sistema; no hay series históricas por categoría).
 
 Antecedentes: la auditoría y la revisión visual previa (capturas en el emulador) están en las entregas del 2026-11-19; este documento registra lo implementado.
 
@@ -56,7 +56,7 @@ Ningún texto legal ni de derechos cambió. Los textos de guía y recomendación
 
 ## 6. Pendiente y límites
 
-- **P3** y **P5** (la dona de deudas): después, según lo decidido. **P4** ya está hecha (§7).
+- **P3** descartada por ahora (decisión del 2026-11-28). **P4** (§7) y **P5** (§8) ya están hechas.
 - **Unificación de componentes:** los componentes nuevos usan el sistema de diseño (`diseno/`); la migración completa de las pantallas que aún usan `components/ui.tsx` queda para las siguientes tandas.
 - **Segunda pasada de capturas** (Mi acceso de la comercial y el acceso nativo de `prueba`): para cuando se toquen esas pantallas.
 - **Fuera de alcance:** recomendaciones nuevas (el motor es la única fuente), notificaciones y series históricas por categoría.
@@ -153,7 +153,7 @@ Una variante de interfaz (H4) no compilaba por tipos y se reescribió para que c
 
 ### 7.5 Límites y pendientes
 
-- **P5 (dona de deudas) y P3** quedan pendientes; «Lo que debes» sigue con barras.
+- **P5 (dona de deudas)** se hizo en la tercera tanda (§8); **P3** quedó descartada por ahora. Al cierre de esta tanda «Lo que debes» seguía con barras; desde §8 es una dona.
 - **Textos nuevos de esta tanda, provisionales y pendientes de aprobación final** (se suman a los de la primera tanda, §4): los nombres de los tipos «Inmuebles», «Vehículos» y «Otros bienes» (el resto reutiliza los de las barras, «Dinero» e «Inversiones»), el rótulo del centro «Todo lo que tienes», la frase del detalle «{Tipo}: {importe}, {n} % de lo que tienes.» y el encabezado de la etiqueta con cifras «Todo lo que tienes {total}, repartidas así:». Ningún texto legal ni de derechos cambió.
 - **Pantallas no cubiertas** por ninguna pasada de capturas: el **acceso nativo de `prueba`** y **«Mi acceso» de la comercial**. Se hará cuando se toquen esas pantallas.
 - **No verificado en esta tanda** (queda pendiente, no se afirma):
@@ -175,3 +175,101 @@ Una variante de interfaz (H4) no compilaba por tipos y se reescribió para que c
 | `2926de9` | Primera versión de esta sección (§7) |
 
 Los commits de la primera tanda (`d767027`, `b6958e7`, `0ba926c`, `4f82b00`, `4855604`, `c210086`) no se tocaron. Esta sección se completó después con un commit solo documental.
+
+---
+
+## 8. Tercera tanda (2026-11-28): P5, dona «Lo que debes» en «Mis cuentas»
+
+Registro de la tercera tanda, verificable contra el código y las pruebas que cita. P3 queda **descartada por ahora** (decisión del 2026-11-28: se solapa con la dona de salidas y duplica la tasa de excedente del motor; si algún día se quiere una vista de ingresos, la opción preferida es un selector «Salidas | Ingresos» sobre la misma dona).
+
+### 8.1 Resumen
+
+**Qué se implementó (P5):** las barras de «Lo que debes» en «Mis cuentas» se reemplazan por una **dona de las deudas activas agrupadas por tipo, con «Otros pasivos» como porción aparte**. Es el mismo componente (`DonaDePorciones`) de las otras dos donas.
+
+**Qué no se tocó:** la lógica de datos, el motor, el derecho de compra, el backend, el servicio de derechos y todo el Kotlin (`git diff HEAD` sobre `android/app`, `backend`, `nucleo`, `servicio-derechos` y `verificacion-android` sale vacío). Sin notificaciones, series históricas ni recomendaciones.
+
+**Qué cambia para quien usa la app:**
+1. «Lo que debes» muestra una dona en lugar de las barras «Todo lo que debes», «Deudas» y «Otros pasivos»; su cifra pasa al centro y a cada renglón de la leyenda.
+2. «Mis cuentas» hace **dos lecturas más** (`GET /deudas?activa=true` y `GET /pasivos`, solo lectura), y solo cuando Deudas está activo en el perfil.
+
+### 8.2 Dona «Lo que debes»
+
+| Aspecto | Cómo queda |
+|---|---|
+| Dónde aparece | En «Mis cuentas», tarjeta «Tu panorama de hoy», bajo «Lo que debes» (después de la dona de «Lo que tienes»). |
+| Qué datos usa | Las listas de **deudas activas** y de **pasivos** (no los saldos declarados). Cada tipo de deuda es la suma exacta, en centavos enteros, de sus saldos. **No se muestran nombres de deudas ni de pasivos** (son texto libre): solo el tipo. |
+| Porciones | Un renglón por tipo de deuda: «Tarjeta de crédito», «Préstamo personal», «Hipotecaria», «Vehicular», «Educativa» y «Otras deudas»; y «Otros pasivos» (la suma de los pasivos). Un tipo sin deudas no aparece. |
+| Deudas inactivas | No cuentan, igual que en la posición (el teléfono suma solo las activas; se verificó en `PosicionPatrimonialRepositorioSqlite`). |
+| Máximo de porciones | Como máximo **5 con nombre más «Otras»**, que va al final y dice qué incluye. **«Otros pasivos» siempre lleva nombre propio, cuenta dentro del máximo y nunca se esconde en «Otras»**, aunque sea la porción más chica. |
+| Orden y cifras | De mayor a menor, con nombre, importe (suma exacta) y porcentaje escritos. Los porcentajes son enteros que suman 100 (resto mayor) y se escribe «<1 %» cuando es menos del uno por ciento. |
+| Una sola porción | **Se dibuja igual** (100 %). |
+| Regla de cuadre | Si las porciones no suman exactamente `pasivosTotales` (lo que la capa de datos dice que debes), **no se dibuja** y quedan las barras de siempre. Tampoco se dibuja si algún valor es negativo o no es un importe, o si el total es cero. Por construcción la posición del teléfono cumple `deudas activas + pasivos = pasivosTotales`; la regla protege contra lecturas cruzadas con una edición en curso. |
+| Con Deudas apagado | Si el perfil tiene Deudas apagado, **se conserva el panorama de barras** y **no se piden** las dos listas. Sin perfil (la app personal) cuenta como activo. |
+| Si algo no se puede leer | Si una lista falla o no cuadra, el panorama muestra las barras de siempre. Mientras se leen las listas se muestra «Cargando…» para evitar el salto de barras a dona. |
+| Interacción táctil | Igual que las otras donas: tocar una fila o la porción dibujada la resalta y muestra «{Tipo}: {importe}, {n} % de lo que debes.»; volver a tocar la suelta; una sola a la vez. «Otras» dice qué tipos incluye. |
+| Accesibilidad | Etiqueta con todas las cifras («Todo lo que debes {total}, repartidas así: …»), leyenda en botones con nombre, importe y porcentaje escritos, detalle anunciado con `aria-live="polite"`, objetivos de 44 px y sin animaciones. **No hay tabla propia**: la alternativa es la etiqueta con cifras y la leyenda; la lista de cada deuda, con su saldo, sigue a un toque en la pestaña «Deudas» de la misma pantalla. |
+| Total del centro | Reutiliza el tamaño que se achica según su largo (§7.3): un total de `100,001,267,599.99` queda en un renglón dentro del hueco. |
+| Lo que se conserva | El patrimonio, la dona de activos (P4) y la nota de la reserva de emergencia. |
+
+### 8.3 Colores y tokens
+
+Siete tokens `--c-deuda-*` (en claro, oscuro y oscuro del sistema), con 3:1 contra la superficie, distintos entre sí, **distintos de los cinco de activos** (las dos donas van en la misma tarjeta, y un tono no debe significar dos cosas) y **ninguno rojo** (las deudas no se leen como alarma sin motivo). Lo comprueba `contraste.test.ts`, incluida una prueba de tono que rechaza el rango rojo.
+
+| Porción | Token | Claro | Oscuro | Origen del tono |
+|---|---|---|---|---|
+| Tarjeta de crédito | `--c-deuda-tarjeta` | `#c026d3` | `#f0abfc` | el de «Entretenimiento» |
+| Préstamo personal | `--c-deuda-prestamo` | `#0e7490` | `#67e8f9` | el de «Transporte» |
+| Hipotecaria | `--c-deuda-hipoteca` | `#a16207` | `#fde047` | el de «Pagos de deuda» |
+| Vehicular | `--c-deuda-vehicular` | `#15803d` | `#86efac` | **nuevo** |
+| Educativa | `--c-deuda-educativa` | `#0f766e` | `#5eead4` | **nuevo** |
+| Otras deudas | `--c-deuda-otra` | `#92400e` | `#d4a373` | **nuevo** |
+| Otros pasivos | `--c-deuda-pasivos` | `#4338ca` | `#a5b4fc` | **nuevo** |
+
+**Corrección a lo acordado:** el plan decía «3 tonos nuevos», y al contar son **4**. Hacen falta 7 tokens y solo hay 3 tonos existentes que no son rojos ni de activos (magenta, cian y mostaza), así que se añadieron verde, verde azulado, café e índigo. Los tonos reutilizados (por ejemplo, el magenta de «Tarjeta de crédito» y el de «Entretenimiento») son del mismo valor, pero viven en pantallas distintas (Mis cuentas e Inicio).
+
+### 8.4 Evidencia
+
+| Verificación | Resultado |
+|---|---|
+| Vitest | **734/734** en 39 archivos (689 antes, +45). `tsc` limpio |
+| JVM (personal / prueba / comercial / gemelo) | **101 / 276 / 429 / 426**, 0 fallos, con `--rerun` (Kotlin sin cambios) |
+| Compilación | Limpia en las **5 variantes** |
+| Verificador de APK | **0 fallos** |
+| e2e `alcance-e-p5` | **9/9**: una sola porción al 100 %; tres tipos con una deuda inactiva y «Otros pasivos» (leyenda ordenada, suma 100, total exacto, sin nombres de deudas); interacción táctil; colores y tema oscuro, sin repetir los de activos; **«Otras» con seis tipos y «Otros pasivos» con nombre** (cubre en la pantalla real lo que en P4 solo estaba en Vitest); la dona se actualiza al guardar una deuda; total enorme; 320, 360 y 412 px y 44 px; lectura libre |
+| e2e ajustados a propósito | `alcance-e-p4`, `movimientos-cuentas-c5` y `modulos-prueba` (con Deudas apagado: barras, sin dona y sin pedir la lista de pasivos); los tres pasan |
+
+**e2e de regresión.** Lote de 35 guiones (los 34 de la tanda anterior más `alcance-e-p5`), con el emulador arrancado con `-memory 4096`: **34 pasaron a la primera**. **`cuestionario-atras` falla** (2 de 5 pasos: «Atrás» desde la bienvenida y desde Inicio no manda la app a segundo plano). **No lo causa P5:** al repetirlo con el frontend del commit anterior (`c8d0ab4`, sin P5), falla igual en los mismos 2 pasos. En lotes anteriores de este alcance había pasado (con otra configuración del emulador) o había fallado de forma intermitente; la causa de este fallo del emulador no se investigó y queda pendiente.
+
+**Nota de entorno que cambia cómo correr los e2e.** El emulador con su memoria por omisión (2 GB) **mata procesos con el guardián de memoria de Android** cuando la PC está cargada (se vio con un juego abierto): se pierde el motor de renderizado de la página («se cerró la conexión con la página») o el proceso de la variante `prueba`, que guarda en memoria el transporte simulado, y los guiones de sesión y de tema fallan de forma determinista. Con el emulador arrancado con **`-memory 4096`** (opción de arranque, sin tocar la configuración del dispositivo virtual) esos guiones pasaron. Recomendación: correr los e2e con ese ajuste y con la PC sin otras cargas pesadas.
+
+**Mutaciones: 17 + 5.**
+
+| Grupo | Detalle | Quién las detecta |
+|---|---|---|
+| 17 sobre el frontend (K1 a K17) | no suma por tipo; sin cuadre; inactivas entran; «Otros pasivos» fuera del máximo o ausente o con el color de «Otras»; color de hipotecaria cambiado; «Otras deudas» renombrada; pasivos negativos; sin orden; ignora Deudas apagado; dos tipos con el mismo color; una deuda en rojo; un color igual a uno de activos; contraste insuficiente; «tus salidas del mes» en el detalle; importe de «Otros pasivos» desviado un centavo | **Vitest**, las 17. Dos sobrevivieron al principio (K9: un pasivo negativo que cuadra por casualidad; K10: la selección de tipos dependía del orden de la lista); se reforzaron las pruebas y ya se detectan |
+| 5 sobre la interfaz real (H1 a H5) | Mis cuentas vuelve a las barras (H1); tocar la leyenda no hace nada (H2); pedir la lista de pasivos con Deudas apagado (H3); la dona pierde su clave (H4) | **e2e**: H1, H2 y H4 por `alcance-e-p5`, H3 por `modulos-prueba` |
+| | dibujar la dona con Deudas apagado (H5) | **No la detecta el e2e, porque es equivalente en la pantalla real** (con Deudas apagado no se piden las listas, así que no hay qué dibujar). La cubre la mutación equivalente K11 de Vitest; H5 tal cual no se ejecutó contra Vitest |
+
+### 8.5 Límites y pendientes
+
+- **P3** descartada por ahora (ver arriba). Una vista de ingresos futura sería un selector sobre la dona de salidas.
+- **Textos nuevos de esta tanda, provisionales y pendientes de aprobación final** (se suman a los de las tandas 1 y 2): «Todo lo que debes» (centro y encabezado de la etiqueta), «Otras deudas», la frase «… de lo que debes.» y el detalle de «Otras». Los nombres de tipo de deuda y «Otros pasivos» ya existían como etiquetas en la app. Ningún texto legal ni de derechos cambió.
+- **No verificado en esta tanda (pendiente, no se afirma):**
+  - La dona con un lector de pantalla real (TalkBack): se comprobó el contenido de la etiqueta, no la voz.
+  - «Mis cuentas» con la letra del sistema al 150 %.
+  - **Un celular real:** todo se probó en el emulador. El teléfono sigue con la release que incluye P1 y P4 (instalada el 2026-11-28), **sin P5**.
+  - `release.mjs`, las autopruebas del dispositivo (74 / 38 / 9) y `restaurar-v3` no se repitieron en esta tanda; no cambió Kotlin.
+  - La causa del fallo de `cuestionario-atras` en el emulador (ver 8.4).
+- **Pantallas no cubiertas por capturas** (sin cambio): el acceso nativo de `prueba` y «Mi acceso» de la comercial.
+- **Unificación de componentes:** sin cambio respecto a §6.
+
+### 8.6 Commits
+
+| Commit | Contiene |
+|---|---|
+| `092b560` | Los siete tokens `--c-deuda-*` y sus pruebas de contraste, distinción y tono (`styles.css`, `contraste.test.ts`) |
+| `538daf0` | La dona de deudas: `pastelDeDeudas` y `pastelDelPanoramaDeDeudas` (`pastel.ts`), `TEXTOS_DE_DEUDAS` (`DonaDePorciones.tsx`), `PanoramaDeCuentas.tsx` y `pastel-deudas.test.ts` |
+| `1bf0882` | e2e: guion nuevo `alcance-e-p5` (9 pasos) y ajustes a propósito de `alcance-e-p4`, `movimientos-cuentas-c5` y `modulos-prueba` |
+| (este) | Esta sección (§8) y las notas de §6 y §7.5, en un commit solo documental |
+
+Los commits de las tandas 1 y 2 (hasta `c8d0ab4`) no se tocaron.
