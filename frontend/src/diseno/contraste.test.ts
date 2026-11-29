@@ -112,6 +112,45 @@ for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro], ['oscuro del si
   })
 }
 
+/**
+ * Los colores de «Lo que debes» (Alcance E, P5): 3:1 contra la superficie, distintos entre sí y de los cinco de activos (van en la MISMA tarjeta, así que un tono no puede
+ * significar dos cosas), y ninguno rojo (las deudas no se leen como alarma sin motivo). En claro, en oscuro y en oscuro del sistema.
+ */
+const DEUDAS = ['tarjeta', 'prestamo', 'hipoteca', 'vehicular', 'educativa', 'otra', 'pasivos'].map((c) => `--c-deuda-${c}`)
+function tono(hex: string): number {
+  const n = hex.replace('#', '')
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  if (max === min) return 0
+  const d = max - min
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return Math.round(((h * 60) + 360) % 360)
+}
+for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro], ['oscuro del sistema', oscuroSistema]] as const) {
+  describe(`colores de tipo de deuda, tema ${nombre}`, () => {
+    for (const c of DEUDAS) {
+      it(`${c} contra la superficie llega a 3:1`, () => {
+        expect(t[c], c).toBeTruthy()
+        expect(contraste(t[c], t['--superficie'])).toBeGreaterThanOrEqual(3)
+      })
+    }
+    it('los siete colores son distintos entre sí', () => {
+      expect(new Set(DEUDAS.map((c) => t[c])).size).toBe(DEUDAS.length)
+    })
+    it('ninguno es igual a un color de tipo de activo (van en la misma tarjeta)', () => {
+      const activos = new Set(ACTIVOS.map((c) => t[c]))
+      for (const c of DEUDAS) expect(activos.has(t[c]), c).toBe(false)
+    })
+    it('ninguno es rojo (tono entre 345° y 12°)', () => {
+      for (const c of DEUDAS) {
+        const h = tono(t[c])
+        expect(h > 12 && h < 345, `${c} tiene el tono ${h}°`).toBe(true)
+      }
+    })
+  })
+}
+
 describe('tema oscuro', () => {
   it('el oscuro del sistema y el oscuro elegido a mano tienen EXACTAMENTE los mismos tokens', () => {
     expect(oscuroSistema).toEqual(oscuro)

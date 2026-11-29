@@ -38,6 +38,14 @@
   --c-activo-inmueble: #7e22ce;
   --c-activo-vehiculo: #c2410c;
   --c-activo-otro: #475569;
+  /* Tipos de deuda y otros pasivos (dona «Lo que debes»): ninguno rojo y ninguno igual a los de activos, porque van en la misma tarjeta. */
+  --c-deuda-tarjeta: #c026d3;
+  --c-deuda-prestamo: #0e7490;
+  --c-deuda-hipoteca: #a16207;
+  --c-deuda-vehicular: #15803d;
+  --c-deuda-educativa: #0f766e;
+  --c-deuda-otra: #92400e;
+  --c-deuda-pasivos: #4338ca;
   /* Forma y espacio */
   --radio: 14px;
   --radio-grande: 20px;
@@ -105,6 +113,13 @@
   --c-activo-inmueble: #d8b4fe;
   --c-activo-vehiculo: #fb923c;
   --c-activo-otro: #94a3b8;
+  --c-deuda-tarjeta: #f0abfc;
+  --c-deuda-prestamo: #67e8f9;
+  --c-deuda-hipoteca: #fde047;
+  --c-deuda-vehicular: #86efac;
+  --c-deuda-educativa: #5eead4;
+  --c-deuda-otra: #d4a373;
+  --c-deuda-pasivos: #a5b4fc;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 @media (prefers-color-scheme: dark) {
@@ -143,6 +158,13 @@
     --c-activo-inmueble: #d8b4fe;
     --c-activo-vehiculo: #fb923c;
     --c-activo-otro: #94a3b8;
+    --c-deuda-tarjeta: #f0abfc;
+    --c-deuda-prestamo: #67e8f9;
+    --c-deuda-hipoteca: #fde047;
+    --c-deuda-vehicular: #86efac;
+    --c-deuda-educativa: #5eead4;
+    --c-deuda-otra: #d4a373;
+    --c-deuda-pasivos: #a5b4fc;
     --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
   }
 }
