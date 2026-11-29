@@ -137,10 +137,11 @@ try {
     await p.e2e('llenar', 'Cuota mensual prevista', '100')
     await p.e2e('click', 'Guardar')
     await p.esperarTexto('Tarjeta')
-    for (let i = 0; i < 40 && !(await textoDe('[data-fila=saldoDeudas]')).includes('2,000.00'); i++) await dormir(250)
-    afirmar((await textoDe('[data-fila=saldoDeudas]')).includes('2,000.00'), 'el panorama debe mostrar 2,000.00 en lo que debes')
+    // Alcance E (P5): «Lo que debes» es una dona por tipo de deuda; su total va al centro y cada porción lleva su cifra.
+    for (let i = 0; i < 60 && !(await textoDe('.dona[data-dona=deudas] .dona-centro')).includes('2,000.00'); i++) await dormir(250)
+    afirmar((await textoDe('.dona[data-dona=deudas] .dona-centro')).includes('2,000.00'), 'la dona de deudas debe mostrar 2,000.00 en lo que debes')
     afirmar((await textoDe('.panorama-cifra')).includes('7,000.00'), 'el patrimonio debe ser el que entrega la capa de datos (7,000.00): ' + (await textoDe('.panorama-cifra')))
-    afirmar(await p.evaluar("[...document.querySelectorAll('.barras li')].every((li) => /\\d/.test(li.innerText))"), 'cada barra lleva su cifra en texto')
+    afirmar(await p.evaluar("(() => { const r = [...document.querySelectorAll('.dona-leyenda button')]; return r.length >= 2 && r.every((b) => /\\d/.test(b.innerText)) })()"), 'cada renglón de las leyendas lleva su cifra en texto')
     afirmar(!(await textoDe('.panorama')).toLowerCase().includes('otros bienes</'), 'no se inventan filas')
   })
 

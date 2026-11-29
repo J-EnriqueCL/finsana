@@ -1,6 +1,6 @@
 // Alcance E, segunda tanda (P4), en el EMULADOR con la app PERSONAL (build de depuración; parte de `pm clear`): «Lo que tienes» en Mis cuentas es una dona por TIPO de
 // activo (de la lista de activos, no de los saldos declarados), con su leyenda ordenada, interacción táctil, alternativa en texto con las cifras y colores que siguen
-// al tema; «Lo que debes» conserva sus barras; la dona se actualiza al guardar un activo; sin desborde ni objetivos táctiles chicos. Solo OBSERVA la interfaz real.
+// al tema; «Lo que debes» tiene su propia dona (P5, alcance-e-p5); la dona se actualiza al guardar un activo; sin desborde ni objetivos táctiles chicos. Solo OBSERVA la interfaz real.
 // Uso: node e2e/alcance-e-p4.mjs [carpeta-de-capturas]
 import path from 'node:path'
 import { Guion, adb, afirmar, conectar, dormir, reiniciarApp } from './cdp.mjs'
@@ -58,10 +58,10 @@ try {
     await irA('#/patrimonio', 'Tu panorama de hoy')
   })
 
-  await g.paso('«Lo que tienes» es una dona por tipo de activo, con el total al centro y SIN las barras de activos; «Lo que debes» conserva sus barras', async () => {
+  await g.paso('«Lo que tienes» es una dona por tipo de activo, con el total al centro y SIN las barras de activos; «Lo que debes» (P5) ya es otra dona', async () => {
     await esperarElemento('.dona[data-dona=activos] .recharts-wrapper svg')
     afirmar(!(await p.evaluar("!!document.querySelector('ul.barras.activos')")), 'no deben quedar las barras de activos')
-    afirmar(await p.evaluar("!!document.querySelector('ul.barras.pasivos [data-fila=pasivosTotales]') && !!document.querySelector('ul.barras.pasivos [data-fila=saldoDeudas]')"), '«Lo que debes» debe conservar sus barras')
+    afirmar(await p.evaluar("!!document.querySelector('.dona[data-dona=deudas]') && !document.querySelector('ul.barras.pasivos')"), '«Lo que debes» debe ser su propia dona (P5), sin barras')
     const centro = await p.evaluar("document.querySelector('.dona-centro').textContent")
     afirmar(centro.includes('Todo lo que tienes') && centro.includes('1,611,000.00'), 'el centro debe traer el total (1 611 000.00): ' + centro)
     afirmar((await texto()).includes('marcados como reserva de emergencia'), 'la nota de la reserva debe seguir')

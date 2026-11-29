@@ -141,6 +141,9 @@ try {
     // Alcance E (P4): con Inversiones apagado el panorama queda como siempre (barras, sin dona) y no pide la lista de activos de más.
     afirmar(await p().evaluar("!!document.querySelector('[data-fila=activosTotales]') && !document.querySelector('.dona')"), 'con Inversiones apagado «Lo que tienes» debía quedar con sus barras, sin dona')
     afirmar((await cuantos('GET /api/v1/activos')) === 0, 'con Inversiones apagado el panorama no debía pedir la lista de activos: ' + JSON.stringify(await enviados()))
+    // Alcance E (P5): con Deudas apagado «Lo que debes» queda con sus barras, sin dona, y el panorama no pide la lista de pasivos de más.
+    afirmar(await p().evaluar("!!document.querySelector('ul.barras.pasivos [data-fila=pasivosTotales]') && !document.querySelector('.dona[data-dona=deudas]')"), 'con Deudas apagado «Lo que debes» debía quedar con sus barras, sin dona')
+    afirmar((await cuantos('GET /api/v1/pasivos')) === 0, 'con Deudas apagado el panorama no debía pedir la lista de pasivos: ' + JSON.stringify(await enviados()))
     afirmar(await p().evaluar("!!document.querySelector('[data-sin-alta=deudas]')"), 'debía explicarse por qué no hay «Nueva deuda»')
     const t = await texto()
     afirmar(t.includes('Mostrar deudas inactivas') && (await existeBoton('Actualizar saldo')) && (await existeBoton('Editar')), 'la lista y sus acciones deben permanecer')
