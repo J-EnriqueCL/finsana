@@ -2,7 +2,7 @@
 
 Estado: **decisiones del usuario incorporadas, pendiente de su revisión final**. Solo registra decisiones. No hay código ni
 cambios de comportamiento, y nada de esto está implementado ni probado. Se redactó a partir del plan aprobado por etapas el
-2026-11-29; el usuario revisó el borrador y fijó veinte decisiones (§10). Lo que sigue sin decidir va en §9.
+2026-11-29; el usuario revisó el borrador y fijó veintiséis decisiones (§10). Lo que sigue sin decidir va en §9.
 
 ## 1. Alcance y límites
 
@@ -127,7 +127,9 @@ Reglas:
 | 0 | Este documento | Decisiones incorporadas, **pendiente de su revisión final** |
 | 1 | Núcleo: las tres piezas de §4, el extractor de importes y sus pruebas | **Autorizada (2026-11-29)**; ver el estado real en `docs/ESTADO.md` cuando se anote |
 | 2 | Núcleo: plantillas de respuesta, asistente guiado e intérprete de la propuesta del modelo, y sus pruebas | Código y pruebas escritos (§12); **textos provisionales sin aprobar** (§13); sin commit |
-| 3 en adelante | Proxy (Edge Function, cuotas), integración en la app (incluido el sabor universitario, que hoy no existe) y variante local | Sin plan detallado ni autorización |
+| 3a | Proxy en `servicio-asistente/`: solo código y pruebas (Edge Function, cuotas, adaptador de Gemini), sin cuentas, sin Docker, sin desplegar | Código y pruebas escritos (§14); sin commit |
+| 3b | Despliegue y prueba real contra Gemini y Supabase (instalar Deno y el CLI, fijar secretos, elegir modelo y proyecto, verificar registros de la plataforma) | **No autorizada**; requiere claves y su aprobación expresa |
+| 4 en adelante | Integración en la app (cliente del proxy, pantalla del chat, sabor universitario, que hoy no existe) y variante local | Sin plan detallado ni autorización |
 
 No se avanza de etapa sin aprobación. Cada etapa compila y pasa pruebas antes de seguir. Sin commit ni push hasta que se autorice.
 
@@ -143,9 +145,19 @@ backend y el comportamiento de la app personal.
   Ya está escrito, probado y comprometido (commit `2d037d7`).
 - **Textos de avisos, descargo y plantillas**: escritos como provisionales en la Etapa 2 (§13); **pendientes de su aprobación**.
 - **Texto exacto de «fuera de lista» e «importe no reconocido»**: escritos como provisionales (§13); pendientes de aprobación.
-- Evaluación del riesgo de inyección de instrucciones desde el texto del usuario hacia las herramientas: el intérprete (§12) trata la
-  propuesta del modelo como no confiable, pero el riesgo no se da por cerrado hasta ver el prompt y el proxy (Etapa 3).
-- Dónde se guardan los contadores de cuota y fallos (solo usuario, día y número) y cómo se reinician (etapa del proxy).
+- Evaluación del riesgo de inyección de instrucciones desde el texto del usuario hacia las herramientas: el intérprete (§12), el prompt y la
+  normalización del proxy (§14) tratan la propuesta del modelo como no confiable, pero el riesgo **no se da por cerrado** hasta probarlo con un modelo
+  real en la 3b.
+- ~~Dónde se guardan los contadores de cuota y fallos~~ **Resuelto en código (3a):** tabla `cuota_asistente` (identificador ofuscado, día, dos contadores),
+  día de `America/Mazatlan`, limpieza de contadores de más de 7 días al abrir un día nuevo. Falta aplicarla en un proyecto real (3b).
+- **Método para verificar que la Edge Function no registra cuerpos:** la prueba del marcador conocido existe a nivel de código (§14), pero **no demuestra**
+  nada sobre la plataforma de Supabase; eso exige ejecutar la función de verdad (3b: `supabase start` con Docker, o una función desplegada).
+- **Supabase, plan gratuito (verificado por el usuario en la página oficial de precios el 2026-11-29; Claude no repitió la comprobación):** los proyectos gratuitos se
+  pausan tras una semana sin actividad, hay 2 proyectos activos como máximo y se guarda 1 día de registros. Consecuencias: un servicio real no debe vivir en un proyecto
+  gratuito que se pause; y la verificación de registros de la 3b solo podría mirar el último día.
+- **Gemini:** gratuito solo con datos ficticios; de pago para uso real (el plan gratuito puede usar lo enviado para mejorar productos de Google). El modelo
+  concreto no está fijado: se elige uno económico en la 3b con la tabla vigente.
+- **Proyecto de Supabase para el chat y sabor universitario:** sin decidir (Etapa 4).
 
 ## 10. Decisiones del usuario sobre el borrador (2026-11-29)
 
@@ -169,6 +181,12 @@ backend y el comportamiento de la app personal.
 18. **Llamada fallida**: error del proveedor, tiempo agotado o respuesta inválida.
 19. **Edge Function**: se comprobará con una prueba que envíe un marcador conocido y verifique que no aparece en los registros.
 20. **Etapa 1 autorizada**; no se avanza a la Etapa 2 sin su orden.
+21. **Etapa 3a** (proxy, solo código y pruebas): carpeta separada `servicio-asistente/`; sin cuentas, proyectos ni claves; sin Docker; sin desplegar.
+22. **Gemini**: gratuito solo con datos ficticios; de pago para uso real.
+23. **Modelo**: no se fija; se elige uno económico en la 3b con la tabla vigente.
+24. **Rechazo extra en el proxy**: sí, pero sin rechazar años como 2027.
+25. **Tiempo límite de 10 s**, salida corta y razonamiento limitado.
+26. **Sin tope por minuto** por ahora (solo la cuota diaria).
 
 ## 11. Estado de la Etapa 1 (2026-11-29): código y pruebas escritos, sin commit
 
@@ -276,3 +294,43 @@ encima…», que era impreciso). El simulador sigue usando «menor que» para `t
 más da «Seguirías por encima…»; ambos casos están en las pruebas.
 
 **Estado de aprobación:** los textos de esta sección están **revisados, pero sin aprobación final** del usuario.
+
+## 14. Estado de la Etapa 3a (2026-11-29): código y pruebas escritos, sin commit
+
+Alcance aprobado: carpeta separada `servicio-asistente/`, solo código y pruebas; **sin cuentas, proyectos ni claves, sin Docker y sin desplegar**. No se tocó ningún archivo existente
+fuera de este documento. Se ejecutó únicamente con Node y PGlite (PostgreSQL en memoria).
+
+Contenido de `servicio-asistente/` (TypeScript «borrable» sin dependencias de ejecución, mismo patrón que `servicio-derechos/`):
+- `supabase/functions/_compartido/`: `identificador.ts` (etiqueta `finsana-asistente-v1`), `dia.ts` (día de `America/Mazatlan`), `pregunta.ts` (validación y rechazo de importes),
+  `propuesta.ts` (normalización de la propuesta del modelo), `proveedor.ts` (interfaz `ProveedorDeModelo` y `ErrorDeProveedor`), `prompt.ts` (instrucciones y esquema de salida),
+  `gemini.ts` (adaptador con `fetch` y clave inyectados), `cuotas.ts`, `servicio.ts` (flujo), `repositorio-sql.ts` (reserva atómica), `manejador.ts` (HTTP con `Request`/`Response`),
+  `entorno.ts` y `sesion-supabase.ts` (cableado de Deno), más `asistente/index.ts` (adaptador fino).
+- `supabase/migrations/20261129000000_cuota_asistente.sql` y `supabase/config.toml` (`verify_jwt = true`), `package.json`, `package-lock.json`, `.gitignore` y `README.md`.
+- `pruebas/`: 10 archivos.
+
+Lo que **comprobó Claude** ejecutándolo:
+- **107 pruebas, 107 pasan, 0 omitidas** (`node --test pruebas/`, sin red, sin Supabase, sin Gemini, sin Docker). Incluyen la migración sobre PostgreSQL real en memoria, 20 consultas contra 40 intercaladas,
+  el reinicio de cuota a la medianoche de Mazatlán, las pruebas de privacidad y un contrato que lee el Kotlin del núcleo (cuotas, herramientas, parámetros, longitudes y formato del marcador).
+- **Mutaciones: 39 aplicadas, las 39 detectadas.** En la primera pasada sobrevivieron 3 (M14, M32, M36): eran huecos de las pruebas (una clave de más que ordena después de `parametros`; un JSON válido con
+  motivo de fin distinto de `STOP`; una prueba que usaba la misma constante que la mutación). Se reforzaron las pruebas y se repitieron esas tres. Todos los archivos se restauraron y se verificó por hash.
+- Una prueba estática falló una vez por un detector demasiado estricto (la palabra «pregunta» dentro de un código fijo de registro); se eliminó esa línea redundante.
+- Dependencia: solo `@electric-sql/pglite` 0.3.14 como dependencia de desarrollo, la **misma versión fijada que `servicio-derechos`**, instalada con `npm ci` desde una copia de su `package-lock.json`.
+
+Reglas del proxy que conviene revisar (son decisiones de diseño mías dentro de lo aprobado):
+- **Rechazo extra de importes** (decisión 4 del usuario): se rechazan `$`, cualquier cifra de 3 o más dígitos salvo años `20xx`, `5k` y los importes con palabras. Un año `20xx` escrito como importe no se detecta.
+  **Corrección (2026-11-29):** una versión anterior de este párrafo decía que «dentro de 100 días» se rechaza. Es impreciso: en el camino normal el **teléfono** ya enmascara el `100`
+  como importe (`dentro de {IMPORTE_1} días`), el proxy lo acepta (los marcadores se permiten) y se lo pasa al modelo, que debe responder `fuera_de_lista` porque el asistente no maneja días
+  (con un modelo real no se probó, y un modelo podría malinterpretar el marcador como importe). El proxy solo rechazaría «100 días» si le llegara **sin enmascarar** (un cliente que
+  se salte al teléfono); ese rechazo es un 422 `PREGUNTA_INVALIDA` para el que **todavía no hay texto de usuario definido** (Etapa 4).
+- **Orden**: la pregunta se valida antes de tocar las cuotas (una pregunta inválida no gasta nada); luego se reserva la consulta de forma atómica y, si falla, se devuelve y se cuenta un fallo (tope 5).
+- **Prompt**: `prompt.ts` es texto **provisional**, pendiente de su revisión. Trata la pregunta como dato, no como instrucción.
+- **Sin valores por omisión** para el modelo ni para el control de razonamiento: sin `GEMINI_MODELO` y `GEMINI_RAZONAMIENTO` la función no arranca. El control de razonamiento depende de la familia del modelo
+  (`thinkingBudget` o `thinkingLevel`), y la petición combinada (esquema de salida + razonamiento) **no se ha probado contra la API real**.
+
+Lo que **no** se hizo ni se comprobó:
+- Nada se ejecutó contra Gemini ni contra Supabase; `index.ts` y `sesion-supabase.ts` no se ejecutaron (necesitan Deno y Supabase; ni Deno ni el CLI están instalados).
+- **No se demostró que la plataforma de Supabase no registre cuerpos de peticiones**: la prueba del marcador solo demuestra que nuestro código no lo escribe.
+- PGlite atiende una consulta a la vez: no prueba bloqueos de filas con varias conexiones de PostgreSQL.
+- Los precios de Gemini no se verificaron en páginas oficiales. El dato de los proyectos gratuitos de Supabase (pausa tras una semana, 2 proyectos activos, 1 día de registros) lo verificó el
+  usuario en la página oficial de precios el 2026-11-29; Claude no lo repitió.
+- No hay cliente en la app (Etapa 4), ni sabor universitario, ni proyecto de Supabase elegido.

@@ -1,0 +1,5 @@
+# Configuracion del proxy del asistente (Supabase CLI). Etapa 3a: SOLO codigo y pruebas; nada se ha desplegado ni se ha creado ningun proyecto.
+
+[functions.asistente]
+# Exige la sesion de Supabase de la persona: la funcion la valida ella misma con auth.getUser (toma SOLO el id del usuario).
+verify_jwt = true

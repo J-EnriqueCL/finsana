@@ -1,0 +1,32 @@
+// Cableado de la funcion de Supabase (Deno): lee el entorno y construye el proveedor. Es lo UNICO que toca el entorno de ejecucion.
+//
+// Secretos y configuracion (solo en el servidor; `supabase secrets set`, nunca en el repositorio, en la app ni en los registros):
+//   GEMINI_API_KEY        clave de la API de Gemini (SECRETO)
+//   GEMINI_MODELO         nombre del modelo (se elige en la etapa 3b con la tabla vigente; no esta fijado en el codigo)
+//   GEMINI_RAZONAMIENTO   JSON del control de razonamiento del modelo elegido, p. ej. {"thinkingBudget":0} o {"thinkingLevel":"LOW"}
+// Predefinidas por Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y SUPABASE_DB_URL.
+
+import { ProveedorGemini } from './gemini.ts'
+import type { FetchGemini } from './gemini.ts'
+
+declare const Deno: { env: { get(nombre: string): string | undefined } }
+
+export function requerido(nombre: string): string {
+  const v = Deno.env.get(nombre)
+  if (!v) throw new Error(`falta el secreto ${nombre}`)
+  return v
+}
+
+export const registrar = (codigo: string) => console.log(JSON.stringify({ evento: codigo })) // SOLO codigos fijos: nunca datos de la persona
+
+/** El proveedor de Gemini con el entorno real. No hay valores por omision: sin modelo o sin control de razonamiento, la funcion no arranca. */
+export function proveedorDesdeEntorno(fetchReal: unknown): ProveedorGemini {
+  const razonamiento = JSON.parse(requerido('GEMINI_RAZONAMIENTO'))
+  if (typeof razonamiento !== 'object' || razonamiento === null || Array.isArray(razonamiento)) throw new Error('GEMINI_RAZONAMIENTO no es un objeto')
+  return new ProveedorGemini({
+    clave: requerido('GEMINI_API_KEY'),
+    modelo: requerido('GEMINI_MODELO'),
+    razonamiento,
+    fetch: fetchReal as FetchGemini,
+  })
+}
