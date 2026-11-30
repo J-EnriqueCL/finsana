@@ -1,19 +1,13 @@
-// Validacion de la sesion de Supabase de la persona. Importa supabase-js (Deno); por eso vive aparte del nucleo y no se carga en las pruebas de Node.
+// Cableado de la validacion de sesion (Deno): lee el entorno que la plataforma inyecta y usa el `fetch` real. La logica esta en `sesion.ts` y se prueba en Node.
+// Ya NO importa supabase-js (ni ningun paquete npm): una dependencia menos que descargar y auditar.
 //
-// REGLA: de la sesion se toma SOLO el `id` del usuario. El correo viaja dentro del token (es un dato interno de Supabase); este servicio nunca lo lee, ni lo
-// registra, ni lo copia: por eso solo se desestructura `user.id`.
+// Variables predefinidas que usa: SUPABASE_URL y SUPABASE_ANON_KEY (la clave PUBLICA: la funcion ya no necesita la clave de servidor para validar la sesion).
+// NO COMPROBADO que la pila local de v3.4.0 inyecte SUPABASE_ANON_KEY en las funciones (se observara al probar).
 
-import { createClient } from 'npm:@supabase/supabase-js@2'
-import { uidValido } from './identificador.ts'
 import { requerido } from './entorno.ts'
-
-export const admin = createClient(requerido('SUPABASE_URL'), requerido('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } })
+import { uidDeLaSesion as validar } from './sesion.ts'
+import type { FetchSesion } from './sesion.ts'
 
 /** El UID de la sesión `Authorization: Bearer <jwt>`, o `null` si no es válida. */
-export async function uidDeLaSesion(req: Request): Promise<string | null> {
-  const cabecera = req.headers.get('Authorization') ?? ''
-  if (!cabecera.startsWith('Bearer ')) return null
-  const { data, error } = await admin.auth.getUser(cabecera.slice(7))
-  const id = error ? null : data?.user?.id
-  return uidValido(id) ? id : null
-}
+export const uidDeLaSesion = (req: Request): Promise<string | null> =>
+  validar(req, { urlBase: requerido('SUPABASE_URL'), claveApi: requerido('SUPABASE_ANON_KEY'), fetch: fetch as unknown as FetchSesion })

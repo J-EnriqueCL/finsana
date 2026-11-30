@@ -99,6 +99,7 @@ test('los secretos locales estan fuera de Git', () => {
   assert.match(g, /node_modules\//)
   assert.match(g, /^\.herramientas\/$/m) // binarios portables (Deno, CLI de Supabase): nunca en Git
   assert.match(g, /^supabase\/\.temp\/$/m) // estado local del CLI de Supabase
+  assert.match(g, /^supabase\/\.branches\/$/m) // rama local del CLI de Supabase
 })
 
 test('la funcion exige la sesion de Supabase', () => {

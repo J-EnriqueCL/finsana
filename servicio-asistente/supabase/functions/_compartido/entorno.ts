@@ -6,7 +6,7 @@
 //   GEMINI_RAZONAMIENTO   JSON del control de razonamiento del modelo elegido, p. ej. {"thinkingBudget":0} o {"thinkingLevel":"LOW"}
 //   GEMINI_URL_BASE       (opcional, solo configuracion) otra URL base para las pruebas locales con un Gemini falso; por omision, la oficial. Solo se
 //                         acepta la oficial o un host local (localhost, 127.0.0.1, host.docker.internal): ver `validarUrlBase`.
-// Predefinidas por Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y SUPABASE_DB_URL.
+// Predefinidas por Supabase: SUPABASE_URL, SUPABASE_ANON_KEY (clave publica, para validar la sesion) y SUPABASE_DB_URL. La funcion NO usa SUPABASE_SERVICE_ROLE_KEY.
 
 import { ProveedorGemini } from './gemini.ts'
 import type { FetchGemini } from './gemini.ts'

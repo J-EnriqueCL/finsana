@@ -157,8 +157,14 @@ backend y el comportamiento de la app personal.
   gratuito que se pause; y la verificación de registros de la 3b solo podría mirar el último día.
 - **Gemini:** gratuito solo con datos ficticios; de pago para uso real (el plan gratuito puede usar lo enviado para mejorar productos de Google). El modelo
   concreto no está fijado: se elige uno económico en la 3b con la tabla vigente.
-- **Telemetría del CLI de Supabase (aviso del usuario, 2026-11-29):** en la v3.4.0 la exclusión de telemetría **puede no cubrir todas las rutas**. Claude no lo verificó. **Se revisa antes de iniciar sesión** (`supabase login`): hasta entonces no se
+- **Telemetría del CLI de Supabase (aviso del usuario, 2026-11-29):** en la v3.4.0 la exclusión de telemetría **puede no cubrir todas las rutas**. Evidencia de Claude (2026-11-30, §17): con `DO_NOT_TRACK=1` el CLI igualmente creó `telemetry.json` con `"enabled": true` y un identificador de dispositivo; no se sabe si habría enviado eventos (el proxy muerto lo habría bloqueado). **Se revisa antes de iniciar sesión** (`supabase login`): hasta entonces no se
   usa ningún comando del CLI que use la red. Hoy solo se ejecutó `supabase --version`, con `DO_NOT_TRACK=1`, el proxy apuntando a un puerto muerto y la carpeta de usuario redirigida a `.herramientas/`.
+- **Dónde guarda el CLI de Supabase su sesión y cómo evitar usar `~/.supabase` del usuario en el tramo 3 (documentación oficial, 2026-11-29):** según la [referencia de `supabase login`](https://supabase.com/docs/reference/cli/supabase-login), el token de acceso se guarda en el
+  **almacén nativo de credenciales (el llavero del sistema operativo)** y, si no está disponible, en un archivo de texto `<SUPABASE_HOME o ~/.supabase>/access-token`; la contraseña de la base también se guarda en el almacén nativo si existe. El CLI **acepta un token por la variable de entorno
+  `SUPABASE_ACCESS_TOKEN`** (la documentación dice que con ella se puede omitir `login` en los demás comandos) y existe una variable **`SUPABASE_HOME`** que cambia la carpeta de configuración. Un resumen de la guía de tokens dice que la variable tiene prioridad sobre un token guardado y que los tokens creados en el
+  panel con alcance limitado empiezan por `sbp_fc`; esa guía no se pudo abrir (redirección), así que **no comprobado**: la prioridad de la variable sobre un token guardado y el prefijo `sbp_fc` de los tokens de alcance limitado.
+  Consecuencias para el tramo 3 (propuesta, pendiente de visto bueno): no ejecutar `supabase login` ni `supabase link` (guardarían token o contraseña en el llavero, que es **por usuario de Windows, no por carpeta**, y por tanto `SUPABASE_HOME` no lo aislaría; esto último es deducción mía, no está en la documentación);
+  usar un token **de alcance limitado creado por el usuario en el panel** en `SUPABASE_ACCESS_TOKEN`, puesto solo en la sesión de terminal que ejecute el comando, con `SUPABASE_HOME` apuntando a `servicio-asistente/.herramientas/`. Claude no verificó cuánto alcance puede limitarse ni qué comandos exigen el token.
 - **Proyecto de Supabase para el chat y sabor universitario:** sin decidir (Etapa 4).
 - **Proyecto de Supabase para la 3b-3 (propuesta de Claude, pendiente de confirmar):** un proyecto **nuevo, exclusivo y desechable** (p. ej. `finsana-asistente-pruebas`), creado por el usuario, sin datos reales. Razones: (1) aislamiento: no se
   mezclan usuarios, tablas ni registros con el proyecto técnico de las variantes `prueba` y `comercialDepuracion` ni con `servicio-derechos`; (2) la verificación de registros queda limpia, porque el único tráfico del último día
@@ -388,3 +394,145 @@ Hallazgos que conviene conocer:
 - Para los dos `--version` se usó `DO_NOT_TRACK=1`, `DENO_NO_UPDATE_CHECK=1`, un proxy a un puerto muerto (así cualquier intento de red falla) y `USERPROFILE` redirigido a `.herramientas/home-supabase`. El proxy muerto no demuestra que la herramienta no *intente* usar la red.
 
 Sin hacer todavía: `supabase login`, `supabase start`, ejecutar la función con Deno, iniciar Docker. Siguiente paso del tramo 1 (con el visto bueno del usuario): que el usuario encienda Docker Desktop, y entonces repetir también la suite completa de Kotlin.
+
+## 17. Tramo 1 con Docker (2026-11-29): pendiente; Docker Desktop no estaba en ejecución
+
+- **Commit de las herramientas portables:** `9e2c75c` (3 archivos).
+- **Suite de Kotlin con Docker: NO se repitió.** El usuario indicó que Docker Desktop estaba encendido, pero al comprobarlo (dos veces) no había ningún proceso de Docker, la tubería `dockerDesktopLinuxEngine` no existía y la distribución WSL `docker-desktop` figuraba *Stopped*. Claude no inició Docker (instrucción del usuario).
+  Pendiente: repetir la suite completa del backend (588 pruebas, 245 omitidas por Testcontainers) y contar cuántas de esas 245 pasan; la suite de pruebas JVM de Android no depende de Docker y no se repitió.
+- **Imágenes que descargaría `supabase start` (v3.4.0; leído del Dockerfile oficial del CLI `apps/cli/src/shared/services/Dockerfile`, solo lectura; ninguna descargada):** nombres de Docker Hub: `supabase/postgres:17.12.0.002`, `library/kong:2.8.1`, `supabase/gotrue:v2.198.0`, `supabase/edge-runtime:v1.79.5`,
+  `postgrest/postgrest:v16.6`, `supabase/realtime:v2.177.1`, `supabase/storage-api:v1.98.8`, `darthsim/imgproxy:v3.26.0`, `axllent/mailpit:v1.31.3`, `supabase/postgres-meta:v1.0.0`, `supabase/studio:2026.11.23-sha-4a73166`, `supabase/logflare:1.50.15`, `timberio/vector:0.58.0-alpine`, `supabase/supavisor:2.10.1`.
+  Mínimo propuesto para el tramo 1: **postgres, kong, gotrue y edge-runtime** (y, opcionalmente, logflare y vector si se quieren los registros locales). Sin verificar: el registro real del que tira el CLI (el archivo usa nombres de Docker Hub; versiones anteriores usaban un espejo en `public.ecr.aws/supabase`), los tamaños (no se consultaron los registros) y
+  que la exclusión de servicios (`-x`) deje un arranque funcional. Además `servicio-asistente/supabase/config.toml` es mínimo (solo `[functions.asistente]`); `supabase start` probablemente necesite un `project_id` y otros valores: se verá con el CLI.
+- **Esperando el visto bueno del usuario** para abrir la red (descarga de imágenes) y para que encienda Docker Desktop.
+
+**Tamaños de las imágenes mínimas (2026-11-29; consulta de metadatos a Docker Hub, sin descargar; tamaño COMPRIMIDO de `linux/amd64`, que es lo que se bajaría):**
+
+| Imagen | Tamaño comprimido | Última actualización en Docker Hub |
+|---|---|---|
+| `supabase/postgres:17.12.0.002` | 318,3 MB | 2026-11-19 |
+| `library/kong:2.8.1` | 47,1 MB | 2022-10-26 |
+| `supabase/gotrue:v2.198.0` | 29,2 MB | 2026-11-16 |
+| `supabase/edge-runtime:v1.79.5` | 375,0 MB | 2026-11-24 |
+| **Total** | **769,5 MB** | |
+
+El espacio en disco de Docker Desktop será mayor que el comprimido (no se midió). Los tamaños son de Docker Hub; no se sabe si el CLI usa otro registro. Aprobado por el usuario (2026-11-29): abrir la red **solo** para descargar de Docker Hub estas cuatro imágenes, excluyendo el resto con `-x`; sin `--yes`, sin `supabase login`, sin `link` y sin nada con su cuenta.
+Si `supabase start` falla por `config.toml` o por los servicios excluidos, Claude se detiene y lo explica; si falta `project_id` u otro valor, propone el cambio mínimo y espera el visto bueno. Docker Desktop lo enciende el usuario (avisa con «Engine running»); Claude no lo inicia.
+
+### 17.1 Revisión de `config.toml` y estado de Docker (2026-11-30)
+
+- **Docker, tercera comprobación: sigue sin verse.** El usuario avisó «Engine running», pero desde el entorno de Claude (sesión 1, mismo usuario) no hay procesos de Docker, no existen las tuberías `dockerDesktopLinuxEngine` ni `docker_engine`, el servicio `vmcompute` está detenido y la distribución WSL `docker-desktop` figura *Stopped*.
+  **La suite del backend no se repitió** y no se sabe cuántas de las 245 omitidas pasan. Claude no inició Docker.
+- **`supabase init` en v3.4.0 genera `supabase/config.jsonc` (JSON con comentarios), no `config.toml`.** La ayuda de `--force` dice que escribe un `config.jsonc` nuevo y elimina cualquier `config.json` o `config.toml`; la referencia de `supabase login` dice que si existen un TOML y un JSON, el JSON tiene prioridad.
+  Se deduce que el TOML sigue siendo aceptado como formato antiguo, pero **no está comprobado** que v3.4.0 lo lea igual. En la plantilla oficial `project_id` va arriba («por omisión, el nombre de la carpeta de trabajo al ejecutar `init`») y `db.major_version` es **17**.
+- **La prueba con `supabase status` no discrimina:** las tres variantes (el `config.toml` actual, con `project_id` y vacío) dieron el mismo error de conexión a Docker, de modo que no demuestra que `project_id` sea obligatorio ni que el TOML actual funcione. Solo `supabase start` lo diría (y eso abre la red).
+- **Trampa para el siguiente paso:** al redirigir `USERPROFILE`, el CLI dejó de ver el contexto de Docker del usuario (`desktop-linux`) y buscó la tubería por omisión `docker_engine`. Para el `supabase start` real **no se debe redirigir `USERPROFILE`** (solo `SUPABASE_HOME`, que sí está documentada); si no, el CLI no encontraría Docker Desktop.
+- **Telemetría:** con `DO_NOT_TRACK=1` el CLI creó `home-supabase/telemetry.json` con `"enabled": true`. Falta decidir si se ejecuta `supabase telemetry disable` (comando local que cambiaría ese archivo, dentro de la carpeta aislada) antes de abrir la red. No se ejecutó.
+- **`-x` válidos en v3.4.0:** `gotrue, realtime, storage-api, imgproxy, kong, mailpit, postgrest, postgres-meta, studio, edge-runtime, logflare, vector, supavisor`. Para dejar solo postgres, kong, gotrue y edge-runtime: `-x realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,logflare,vector,supavisor` (postgres no es excluible).
+- **Cambio mínimo propuesto (NO aplicado, espera visto bueno)** en `servicio-asistente/supabase/config.toml`, al principio del archivo:
+  ```toml
+  project_id = "servicio-asistente"
+
+  [db]
+  major_version = 17
+  ```
+  Razón: `project_id` es obligatorio en el formato anterior del CLI (a mi entender, sin verificar para v3.4.0) y distingue los contenedores; y `db.major_version = 17` fija la imagen **aprobada** (`supabase/postgres:17.12.0.002`) en lugar de depender de un valor por omisión que podría ser otro
+  (por ejemplo la 15, que usaría una imagen distinta de la aprobada). El resto de la plantilla (puertos 54321 y 54322, etc.) se acepta por omisión.
+- **Otra descarga de red que `supabase start` no cubre:** la función importa `npm:postgres@3` y `npm:@supabase/supabase-js@2`; al servirla con `supabase functions serve` el contenedor de edge-runtime las descargará del registro de npm. Eso es **red adicional, no aprobada**: se pedirá aparte.
+- **La migración `20261129000000_cuota_asistente.sql`** se aplicaría sola a la base local al arrancar (las migraciones están habilitadas por omisión en la plantilla).
+
+### 17.2 Aprobaciones aplicadas y estado (2026-11-30)
+
+- **`config.toml` cambiado (aprobado por el usuario):** se añadió al principio `project_id = "servicio-asistente"` y `[db] major_version = 17`; el resto del archivo no cambió. Las 135 pruebas siguen pasando. **No comprobado** que v3.4.0 acepte este TOML tal cual: solo `supabase start` lo dirá.
+- **Telemetría desactivada solo en la carpeta aislada (aprobado):** `supabase telemetry disable` respondió «Telemetry is disabled.» y `telemetry.json` (en `.herramientas/home-supabase/`) quedó con `"enabled": false`. `~/.supabase` del usuario no cambió. Una ejecución posterior (`--version`) no volvió a modificar ese archivo.
+  Sigue **sin saberse** si queda alguna ruta de telemetría que no dependa de ese ajuste (aviso del usuario, §9); se revisa antes de iniciar sesión.
+- **Arranque real: solo `SUPABASE_HOME`, sin redirigir `USERPROFILE` (aprobado):** comprobado con una carpeta señuelo como `USERPROFILE`: con `SUPABASE_HOME` apuntando a `.herramientas/home-supabase`, el CLI **no escribió nada** en el `USERPROFILE` señuelo. Así el CLI sigue viendo el contexto de Docker del usuario sin tocar su `~/.supabase`.
+- **No aprobado todavía:** la descarga de paquetes npm de la función (`npm:postgres@3`, `npm:@supabase/supabase-js@2`). Se pedirá aparte, con paquetes y versiones exactas, cuando `supabase start` funcione.
+- **Docker:** pendiente. El usuario ejecutará `docker version` en su terminal y avisará; Claude no intenta arrancarlo ni cambia nada de WSL. Hasta entonces **no se repite la suite del backend ni se ejecuta `supabase start`**.
+
+### 17.3 Suite del backend con Docker y hallazgo del registro del CLI (2026-11-30)
+
+- **Docker visible desde el entorno de Claude** (contexto `desktop-linux`, motor 29.9.2). Antes no lo estaba; no se supo por qué cambió (Claude no tocó Docker ni WSL).
+- **Suite completa del backend con Docker: 826 pruebas, 825 ejecutadas y las 825 pasan; 0 fallos, 0 errores; 1 omitida** (`ExportadorVectoresDoradosTest`, que solo se activa con `FINSANA_EXPORTAR_VECTORES=1`, por diseño). Duración: 2,5 min. Todas las clases de integración y de API
+  (`*ApiTest`, `*IntegrationTest`, `AutenticacionServidorRealTest`, `SesionExpiraServidorRealTest`, `SeguridadSesionApiTest`, etc.) pasan. Imágenes usadas: `postgres:16` y `testcontainers/ryuk:0.12.0`, **ya estaban en local**: no hubo descargas. El contenedor `finsana-postgres` (base de uso) no se tocó y siguió sano.
+  **Sobre «cuántas de las 245 omitidas pasan»:** el total pasó de 588 a 826 y las ejecutadas de 343 a 825, así que se ejecutaron 482 pruebas nuevas, no 245; las clases omitidas por falta de Docker no enumeraban todas sus pruebas al omitirse (explicación probable, no comprobada clase por clase).
+  Lo que se puede afirmar: las 244 que estaban omitidas por Docker, y las demás que entonces no se contaban, pasan ahora.
+- **HALLAZGO: el CLI v3.4.0 NO descarga de Docker Hub por omisión** (código oficial del CLI, `apps/cli/src/command-internal/docker-registry.ts`): el registro por omisión es `public.ecr.aws` y reescribe cada imagen a `public.ecr.aws/supabase/<nombre>`; si falla, cae a `ghcr.io/supabase/<nombre>` y por último a Docker Hub.
+  Las imágenes «slim» (de `ghcr.io`) solo se usan con `SUPABASE_USE_SLIM_IMAGES=true|1` (apagado por omisión). `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` devuelve el nombre sin cambios (Docker Hub) y **sin alternativas de respaldo**.
+  Por la condición del usuario («si el CLI descarga de otro registro, detente») **no se ejecutó `supabase start`**. No leído: el código de `start` que usa esta resolución, así que no se sabe con certeza que no haya otra ruta que esquive el ajuste.
+- **Plan propuesto (pendiente de visto bueno):** (1) descargar **nosotros** con `docker pull` las cuatro imágenes aprobadas desde Docker Hub **por digest** (el contenido queda verificado por el propio digest) y etiquetarlas con el nombre que espera el CLI;
+  (2) arrancar con `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`, `SUPABASE_USE_SLIM_IMAGES` sin definir, `SUPABASE_HOME` aislado (sin redirigir `USERPROFILE`) y `DO_NOT_TRACK=1`. Si todo está en local, el CLI no debería descargar nada. Digests de linux/amd64 tomados de Docker Hub:
+  `supabase/postgres:17.12.0.002` → `sha256:3049c3a081fcc259894ee962edbe2331901fbf7eb0e46c2930c61649a5a7b64a`; `library/kong:2.8.1` → `sha256:e21b0b793879ab96720ed4188f9441260273f4bf775bcbff8d435e019ffb759a`;
+  `supabase/gotrue:v2.198.0` → `sha256:5e9ee59d7406d21412b35e6b524a1f2004ff518a0b49fa3cc08dee75811af09d`; `supabase/edge-runtime:v1.79.5` → `sha256:986a109f3de1c58d99aaebdcf999245b5b87f722760e36d85ea667293fd5f038`. Total comprimido 769,5 MB.
+
+### 17.4 Descarga por digest y primer `supabase start` (2026-11-30)
+
+- **Paso 1 hecho:** las cuatro imágenes aprobadas se descargaron de Docker Hub **por digest** y los digests coinciden con los propuestos (postgres, kong, gotrue, edge-runtime), etiquetadas con el nombre que espera el CLI. En disco ocupan unos 3 GB (postgres 1,57 GB, edge-runtime 1,14 GB, kong 203 MB, gotrue 94,8 MB).
+- **Paso 2 hecho, con una desviación:** `supabase start -x realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,logflare,vector,supavisor` terminó en 81 s con `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`, `SUPABASE_HOME` aislado, `USERPROFILE` sin tocar, `DO_NOT_TRACK=1`, sin `--yes`, sin login ni link.
+  - **El registro fue Docker Hub** (`docker.io`) en todo: no hubo descargas de `public.ecr.aws` ni de `ghcr.io`. La condición del usuario sobre «otro registro» **no se activó**.
+  - **DESVIACIÓN: el CLI descargó dos imágenes NO aprobadas, pese a `-x`:** `supabase/realtime:v2.177.1` (560 MB en disco) y `supabase/storage-api:v1.98.8` (1,48 GB), durante la fase «Initialising schema…» (hay en el código del CLI un módulo de pre-descarga, `db-bootstrap/image-prepull.ts`, que no se leyó). Ambas son de Docker Hub y **no se arrancaron** como contenedores. El usuario aprobó solo cuatro imágenes; estas dos quedan **sin aprobar**.
+  - Quedaron en marcha 4 contenedores: `supabase_db_servicio-asistente` (postgres 17.12.0.002), `supabase_kong_servicio-asistente`, `supabase_auth_servicio-asistente` y `supabase_edge_runtime_servicio-asistente`. `finsana-postgres` (base de uso) no se tocó.
+  - **La migración se aplicó:** «Applying migration 20261129000000_cuota_asistente.sql…»; y el `config.toml` con `project_id` y `db.major_version = 17` fue aceptado. Aviso inocuo: «no files matched pattern: supabase/seed.sql».
+  - **Puertos publicados en todas las interfaces:** `0.0.0.0:54322` (postgres con la contraseña de desarrollo por omisión) y `0.0.0.0:54321` (kong). Según el cortafuegos de Windows podrían ser alcanzables desde la red local. Solo hay datos ficticios, pero conviene no dejar la pila encendida sin necesidad.
+  - La salida del CLI imprimió las **claves de desarrollo local por omisión** (URL de la base, claves publicable y secreta locales, secreto JWT y los dos tokens JWT de demostración). Son valores genéricos de la pila local, no del usuario; **no se copian a ningún archivo** y no se repiten en los informes.
+  - `~/.supabase` del usuario **no cambió**. No se verificaron registros de la plataforma ni se sirvió la función.
+- **Pendiente:** decidir qué hacer con las dos imágenes no aprobadas (quitarlas con `docker rmi` o conservarlas), si se detiene la pila (`supabase stop`) mientras no se use, y los paquetes npm (siguen sin aprobar).
+
+### 17.5 Limpieza aprobada (2026-11-30)
+
+- **`supabase stop` ejecutado** (sin `--no-backup`, sin `--yes`): «Stopped supabase local development setup.» Los cuatro contenedores se detuvieron, los puertos 54320 a 54329 quedaron libres y los **volúmenes se conservaron** (`supabase_db_servicio-asistente`, `supabase_edge_runtime_servicio-asistente`). `finsana-postgres` siguió sano todo el tiempo.
+- **Imágenes no aprobadas quitadas** con `docker rmi`: `supabase/realtime:v2.177.1` y `supabase/storage-api:v1.98.8` (ningún contenedor las usaba). Quedan las cuatro aprobadas más `postgres:16` y `testcontainers/ryuk:0.12.0`.
+- **`supabase/.branches/` añadido al `.gitignore`** de `servicio-asistente/`, con una prueba en `privacidad.test.ts` que falla si se quita la regla (comprobado). Con ello están ignorados `.herramientas/`, `supabase/.temp/` (donde el CLI dejó los secretos locales del edge-runtime) y `supabase/.branches/`. 135 de 135 pruebas pasan.
+- `~/.supabase` del usuario no cambió. Sin commit y sin push.
+- **Sigue pendiente (no aprobado):** los paquetes npm de la función. Aprendizaje para el próximo arranque: `-x` **no evita** que el CLI descargue las imágenes de los servicios excluidos durante «Initialising schema…»; un nuevo `supabase start` con las imágenes en local no debería descargar nada **salvo** esas dos, que ya no están. Si se vuelve a arrancar, o se acepta esa descarga (≈2 GB en disco, Docker Hub) o se vuelve a bajar por digest solo lo aprobado.
+
+### 17.6 Petición de paquetes npm para la función (2026-11-30): PENDIENTE DE APROBACIÓN; no se descargó nada
+
+Solo lectura de metadatos del registro público (`registry.npmjs.org`), sin credenciales, sin instalar ni descargar paquetes. Hoy la función importa dos paquetes npm; al servirla con `supabase functions serve`, Deno (dentro del contenedor edge-runtime) los descargaría del registro de npm.
+
+**Lo que importa el código hoy:** `npm:postgres@3` (en `asistente/index.ts`) y `npm:@supabase/supabase-js@2` (en `sesion-supabase.ts`, solo para `admin.auth.getUser(jwt)`). Con esos rangos Deno elegiría la última versión que cumpla el rango en cada arranque en frío: no hay versiones fijadas.
+
+**Opción A (recomendada): UN solo paquete, con una dependencia: ninguna.**
+| Paquete | Versión exacta | Publicada | Licencia | Archivos / tamaño descomprimido | Scripts de instalación | Integridad (sha512) |
+|---|---|---|---|---|---|---|
+| `postgres` | **3.4.9** (la última 3.x) | 2026-04-05 (hace 238 días) | Unlicense | 37 / 293 KiB | no | `sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw==` |
+Tarball: `https://registry.npmjs.org/postgres/-/postgres-3.4.9.tgz`. Requiere un **cambio de código** (a aprobar aparte): en `sesion-supabase.ts` sustituir `createClient` de supabase-js por una llamada `fetch` al endpoint de usuario de GoTrue (`/auth/v1/user`, con la cabecera `apikey` y el JWT de la persona), tomando solo el `id`; y fijar `npm:postgres@3.4.9` en `index.ts`. Con pruebas en Node con un `fetch` falso.
+**No comprobado:** el comportamiento exacto de `/auth/v1/user` en la pila local (cabeceras requeridas, forma de la respuesta ante un JWT inválido).
+
+**Opción B: mantener supabase-js (10 paquetes en total, 8,3 MiB descomprimidos).** Versiones que resolvería `npm:@supabase/supabase-js@2` hoy (todas MIT, ninguna deprecada, ninguna con scripts de instalación):
+`postgres@3.4.9`; `@supabase/supabase-js@2.119.2` (publicada 2026-11-19, hace 10 días); `@supabase/auth-js@2.119.2`; `@supabase/functions-js@2.119.2`; `@supabase/postgrest-js@2.119.2`; `@supabase/realtime-js@2.119.2`; `@supabase/storage-js@2.119.2` (todas del 2026-11-19);
+`@supabase/phoenix@0.4.5` (2026-07-15, dependencia de realtime-js); `iceberg-js@0.8.1` (2025-12-05, dependencia de storage-js); `tslib@2.8.1` (2024-10-31, la piden cinco de ellas).
+Integridades: `supabase-js` `sha512-4HvF4G2DwdqjmwPBpz9RHnXWfdK0wSkw4yBhxe64CdeF8gdxsTF9WZuHFuNWtQnHllq71ZDyAghr4Q8nC0m/NA==`; `auth-js` `sha512-zWi7pGT6XIMWG0Ja5Unvsv9ixwgLTq/pnWNzGVwVXlr/onraf3v4VwepCFSlxGrvNyKRmhn7O6e4CHF1TJg73Q==`;
+`functions-js` `sha512-0pmNQRKahGbezgUV2m02l7j4t0Wdl7KMNNMWGCMe76beA7e1IfTPihtNssqWWw1IjqMDi0axoqLiDPzcdbPuGw==`; `postgrest-js` `sha512-Q5RIy5wD79jArQSID06JXqS9F+bKLcTr81Yz7hwk2qkMX4fWMru4HLvG3UvoY0FlQzjcjXqVba7+6GeaItq6UQ==`;
+`realtime-js` `sha512-1xHRbZ8RgKq8Qn50uNJMnBdkuzK35GQTo1hx2+bC3QvCxbzXnFkbmq2ZyT9xSjOCuLBfD5ve3ZKxJcbWefL3ow==`; `storage-js` `sha512-dbzPuYKYc3/HGz+cRXAK45zR5FWMEH6lr2Is13ZOExhOBCM3F0iO96Z9VuhlLA64vPLeSQP24O/jesWg1QY6fw==`;
+`phoenix` `sha512-aAn9H9ovVyeApKy11OWOrrOGq8DV68yWeH4ud2lN9fzn4aO8Zb5GLL9m1pUg9nLqIcT+ZDfAcsZe0E/nqdv2lw==`; `iceberg-js` `sha512-1dhVQZXhcHje7798IVM+xoo/1ZdVfzOMIc8/rgVSijRK38EDqOJoGula9N/8ZI5RD8QTxNQtK/Gozpr+qUqRRA==`; `tslib` `sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==`.
+Reservas: la versión más reciente de supabase-js tiene solo 10 días; versiones más antiguas (2.119.1: 11 días; 2.119.0: 25 días; 2.118.0: 45 días) tienen otras dependencias y habría que **recalcular** esta tabla. Casi todo ese árbol (realtime, storage, iceberg, phoenix) no lo usa la función.
+
+**Para ambas opciones:** el registro es `registry.npmjs.org` (HTTPS); la descarga la haría **Deno dentro del contenedor edge-runtime**, no el CLI, así que el proxy muerto del entorno de Claude no la bloquea; Deno no ejecuta scripts de instalación de paquetes npm por omisión (y ninguno de estos los declara).
+**Verificación propuesta:** fijar las versiones exactas y conservar el `deno.lock`; tras la primera descarga, comprobar que las integridades del `deno.lock` coinciden con las de esta tabla. Si Deno intentara descargar **cualquier otro paquete o de otro dominio**, se detiene y se avisa.
+**No comprobado:** que `supabase functions serve` no descargue nada más (módulos estándar de Deno, etc.); se observará y se detendrá ante cualquier cosa no listada aquí.
+
+### 17.7 Opción A aplicada: sesión sin supabase-js y `postgres@3.4.9` fijado (2026-11-30)
+
+Aprobado por el usuario: cambio de código en `sesion-supabase.ts` e `index.ts`, descarga de `postgres@3.4.9` con la integridad indicada, y verificación (versión exacta, `deno.lock` conservado, integridad comprobada tras la primera descarga, detenerse si Deno intenta bajar cualquier otro paquete o de otro dominio).
+
+**Código (sin commit):**
+- `_compartido/sesion.ts` (nuevo, TypeScript puro, `fetch` inyectado): valida la sesión con una llamada `GET {SUPABASE_URL}/auth/v1/user` con las cabeceras `apikey` (clave pública) y `Authorization: Bearer <jwt>`; toma **solo el `id`**. Cabecera ausente o mal formada → `null` sin consultar a GoTrue; estados 400, 401, 403 y 404 → `null` (sesión no válida);
+  cualquier otro error, red caída o tiempo agotado (5 s) → lanza `SESION_NO_DISPONIBLE` (la caída de infraestructura no es una sesión inválida: el manejador responde 500).
+- `_compartido/sesion-supabase.ts`: cableado mínimo (lee `SUPABASE_URL` y `SUPABASE_ANON_KEY`); ya no importa ningún paquete npm. La función **ya no usa `SUPABASE_SERVICE_ROLE_KEY`** (mínimo privilegio). `asistente/index.ts` importa `npm:postgres@3.4.9` (versión exacta).
+- Pruebas nuevas: `sesion.test.ts` (11) y `dependencias.test.ts` (7, incluidas las del `deno.lock`). **153 pruebas, 153 pasan.** **Mutaciones: 8 aplicadas, las 8 detectadas** (una no se aplicó a la primera por un error de escape de mi script y se repitió con la cadena literal), más una comprobación de que una integridad alterada rompe la prueba del lock.
+
+**Descarga y verificación (con el Deno portable v2.9.8, caché aislada en `.herramientas/deno-cache`):**
+- Deno descargó **exactamente dos cosas, ambas de `registry.npmjs.org`**: los metadatos de `postgres` y `postgres-3.4.9.tgz`. Nada de otro dominio, ni otro paquete, ni módulos remotos (no existe `remote/` en la caché). El paquete trae 37 archivos, licencia Unlicense y **sin dependencias**.
+- **`deno.lock`:** `npm:postgres@3.4.9` con integridad `sha512-GD3qdB0x…LnKDLnaw==`, **idéntica** a la aprobada. El primer intento (en el equipo) metió en el lock una sección `workspace` con `@electric-sql/pglite` porque Deno tomó el `package.json` de `servicio-asistente/`; se regeneró desde una copia limpia, **sin red** (proxy muerto, solo desde la caché), y el lock final solo contiene `specifiers`, `npm` y `version`.
+- `postgres` declara un script `prepare` (de publicación); Deno no ejecuta scripts de ciclo de vida de paquetes npm por omisión y el registro no lo marca como script de instalación.
+
+**Ejecución real de la función con Deno (cableado), contra un GoTrue FALSO y un Gemini FALSO locales:** con `--frozen` sobre el lock y `--allow-net` acotado a `127.0.0.1` y `0.0.0.0:8000`, la función **cargó todos sus módulos, incluido `postgres` desde la caché, y respondió**: GET → 405; sin `Authorization` → 401 (y no llegó a GoTrue); token rechazado por GoTrue → 401;
+cuerpo no JSON → 400; importe sin enmascarar → 422; pregunta válida con la base «caída» → 500 `ERROR_INTERNO` y **0 llamadas a Gemini**. El GoTrue falso recibió `GET /auth/v1/user` con `apikey` y `Authorization: Bearer …`. La salida estándar de Deno solo contiene códigos fijos; ni el marcador de la pregunta, ni el token, ni la contraseña de la base, ni la clave de Gemini, ni el correo aparecieron en la salida.
+
+**NO comprobado (el usuario pidió observarlo y detenerse si algo no cuadra):**
+- Las **cabeceras exactas de `/auth/v1/user`** y la **respuesta ante un JWT inválido** de un GoTrue **real**: lo observado fue un GoTrue falso que yo mismo programé; solo prueba la forma de la petición que envía la función, no cómo responde el GoTrue real. Los estados 400/401/403/404 son una suposición razonable.
+- Que la pila local de v3.4.0 inyecte `SUPABASE_ANON_KEY` en las funciones.
+- El comportamiento dentro del contenedor edge-runtime, y que éste respete el `deno.lock`.
+- El controlador `postgres` contra un PostgreSQL real (hoy solo se probó su carga y que falla de forma controlada con la base caída).
+- Para esas pruebas hace falta la pila real (`supabase start`), que **volvería a descargar `realtime` y `storage-api`** (≈2 GB en disco, sin aprobar), o una alternativa manual: pendiente de decisión del usuario.
