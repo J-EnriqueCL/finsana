@@ -157,6 +157,8 @@ backend y el comportamiento de la app personal.
   gratuito que se pause; y la verificación de registros de la 3b solo podría mirar el último día.
 - **Gemini:** gratuito solo con datos ficticios; de pago para uso real (el plan gratuito puede usar lo enviado para mejorar productos de Google). El modelo
   concreto no está fijado: se elige uno económico en la 3b con la tabla vigente.
+- **Telemetría del CLI de Supabase (aviso del usuario, 2026-11-29):** en la v3.4.0 la exclusión de telemetría **puede no cubrir todas las rutas**. Claude no lo verificó. **Se revisa antes de iniciar sesión** (`supabase login`): hasta entonces no se
+  usa ningún comando del CLI que use la red. Hoy solo se ejecutó `supabase --version`, con `DO_NOT_TRACK=1`, el proxy apuntando a un puerto muerto y la carpeta de usuario redirigida a `.herramientas/`.
 - **Proyecto de Supabase para el chat y sabor universitario:** sin decidir (Etapa 4).
 - **Proyecto de Supabase para la 3b-3 (propuesta de Claude, pendiente de confirmar):** un proyecto **nuevo, exclusivo y desechable** (p. ej. `finsana-asistente-pruebas`), creado por el usuario, sin datos reales. Razones: (1) aislamiento: no se
   mezclan usuarios, tablas ni registros con el proyecto técnico de las variantes `prueba` y `comercialDepuracion` ni con `servicio-derechos`; (2) la verificación de registros queda limpia, porque el único tráfico del último día
@@ -366,3 +368,23 @@ el Gemini falso arranca como programa y responde (solo local, clave falsa, puert
 
 **No hecho (necesita permiso):** instalar Deno y el CLI de Supabase; iniciar Docker (el usuario pidió que no lo inicie Claude); `supabase start`; ejecutar la función con Deno; probar la validación real de sesión y las cuotas con varias conexiones reales de PostgreSQL;
 el script de extremo a extremo contra Supabase local (su forma depende de las claves y URL que muestre el CLI, así que se escribirá con el CLI instalado). Nada se ejecutó contra Supabase ni contra Gemini real.
+
+## 16. Herramientas portables instaladas (2026-11-29): Deno y CLI de Supabase
+
+Aprobado por el usuario: binarios **portables** dentro de `servicio-asistente/.herramientas/` (carpeta ignorada por Git), descargados solo de las páginas oficiales de cada proyecto, con el SHA-256 verificado **antes** de extraer, sin tocar el sistema ni el PATH global y sin usar la red salvo la descarga.
+
+| Herramienta | Versión | Estabilidad | Descarga | SHA-256 (calculado = publicado por el proyecto) |
+|---|---|---|---|---|
+| Deno | v2.9.8 (2026-10-21) | Estable; es la última | `github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip` | `CBA84B26E0DF5AE7F74FC66B86A95B866872A86292EBD84FA1E959927EDD93BF` |
+| CLI de Supabase | v3.4.0 (2026-11-24) | Estable (`prerelease=False`, es la `latest` de GitHub); lo posterior son solo `v3.5.0-beta.*` y `v4.0.0-next.*` | `github.com/supabase/cli/releases/download/v3.4.0/supabase_3.4.0_windows_amd64.zip` | `9F5DFF7FD4AA42F88846E16C57BC4987EFF6F04F47D07B1DC39B2F868B59AA7E` |
+
+Comprobado por Claude: las dos sumas coinciden con las publicadas (y con las que calcula GitHub); `deno --version` imprime `deno 2.9.8 (stable…)` y `supabase --version` imprime `3.4.0`; el PATH global no cambió; no apareció ninguna carpeta nueva fuera del proyecto (la única carpeta nueva está dentro de `servicio-asistente/`, ver el hallazgo siguiente); `~/.supabase` (ya existía de un uso anterior del CLI) **no cambió**; las herramientas no escribieron nada en `deno-cache` ni en `home-supabase`.
+
+Hallazgos que conviene conocer:
+- **`supabase --version` intenta usar la red.** Creó `servicio-asistente/supabase/.temp/cli-latest` (0 bytes), el archivo donde el CLI guarda la «última versión disponible»: consultó la red (comprobación de actualización) incluso con `--version`, y el proxy muerto la bloqueó (por eso quedó vacío). Se añadió `supabase/.temp/` al `.gitignore` de `servicio-asistente/`. Consecuencia para la regla «nada que use la red»: **cualquier comando del CLI puede intentarlo**, así que conviene mantener el proxy muerto o el cortafuegos hasta decidir lo contrario. (`servicio-derechos/supabase/.temp/` sigue sin ignorarse; es una propuesta pendiente.)
+- `deno.exe` tiene firma de Windows válida (Deno Land Inc.). `supabase.exe` **no está firmado** y los metadatos del propio ejecutable dicen versión `1.4.4`, aunque `--version` imprime `3.4.0`. La suma coincide con la que publica el proyecto en su `checksums.txt`, pero el
+  proyecto no ofrece firma del ejecutable; la procedencia descansa en esa suma y en el repositorio oficial. La instrucción de descargar el zip a mano en Windows la vi solo en guías de terceros, no en la documentación oficial (que recomienda Scoop).
+- `~/.supabase` ya existe en esta PC (de un uso anterior del CLI). **No se leyó ni se tocó.** Puede contener estado de sesión; antes de `supabase login` hay que decidir dónde vive el estado de sesión del CLI portable (carpeta de usuario real o una redirigida).
+- Para los dos `--version` se usó `DO_NOT_TRACK=1`, `DENO_NO_UPDATE_CHECK=1`, un proxy a un puerto muerto (así cualquier intento de red falla) y `USERPROFILE` redirigido a `.herramientas/home-supabase`. El proxy muerto no demuestra que la herramienta no *intente* usar la red.
+
+Sin hacer todavía: `supabase login`, `supabase start`, ejecutar la función con Deno, iniciar Docker. Siguiente paso del tramo 1 (con el visto bueno del usuario): que el usuario encienda Docker Desktop, y entonces repetir también la suite completa de Kotlin.
