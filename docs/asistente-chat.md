@@ -536,3 +536,34 @@ cuerpo no JSON → 400; importe sin enmascarar → 422; pregunta válida con la 
 - El comportamiento dentro del contenedor edge-runtime, y que éste respete el `deno.lock`.
 - El controlador `postgres` contra un PostgreSQL real (hoy solo se probó su carga y que falla de forma controlada con la base caída).
 - Para esas pruebas hace falta la pila real (`supabase start`), que **volvería a descargar `realtime` y `storage-api`** (≈2 GB en disco, sin aprobar), o una alternativa manual: pendiente de decisión del usuario.
+
+### 17.8 Opción 3: `postgres@3.4.9` y `RepositorioSql` contra un PostgreSQL 16 real (2026-11-30)
+
+- **Commit de la Opción A:** `f78718a` (11 archivos). Sin push.
+- **Qué se hizo (elegido por el usuario):** un contenedor `postgres:16` desechable de la imagen **ya local** (`--pull=never`, publicado solo en `127.0.0.1:55432`, contraseña aleatoria que no se imprimió ni se guardó), con los tres roles que Supabase ya trae y la **migración real** aplicada; y, con el Deno portable (`--frozen` sobre el `deno.lock`, red limitada a ese puerto),
+  el controlador **real `npm:postgres@3.4.9`** ejecutando el **`RepositorioSql` real**. No se descargó `realtime` ni `storage-api` ni ninguna otra imagen o paquete; al terminar se detuvo el contenedor (se borró solo) y el puerto quedó libre. `finsana-postgres` (base de uso) siguió sano y no se tocó.
+- **Resultado: 14 comprobaciones, 0 fallos.** 20 reservas seguidas con contadores 1 a 20 (números, no texto) y la 21 rechazada; otra cuenta y un día nuevo no se ven afectados (el parámetro de fecha como texto funciona con el controlador real); 5 fallos devuelven la consulta y agotan los fallos;
+  `registrarFallo` nunca baja de 0 ni pasa de 5 sin violar los CHECK; la limpieza borra solo los días de más de 7 días; la tabla real solo tiene identificador, día y dos contadores.
+  **Concurrencia real (lo que PGlite no podía probar):** 60 reservas simultáneas con 10 conexiones: exactamente 20 pasan, la fila queda en 20 y los 20 contadores devueltos son 1 a 20 sin repetidos; 12 reservas con fallo simultáneas: nunca fuera de rango.
+- **Matiz importante (informativo, no resuelto):** en esta prueba la conexión usó el rol `postgres` **superusuario con `bypassrls`**. En Supabase el rol `postgres` **no es superusuario**; no se ha comprobado si tiene `bypassrls`. La migración fuerza RLS (`force row level security`) **sin ninguna política**: si en Supabase el rol de `SUPABASE_DB_URL` no ignora RLS, la función **no podría leer ni escribir `cuota_asistente`**
+  (el servicio de derechos descansa en la misma suposición). Esta prueba **no la valida**. Se puede comprobar de forma local y sin descargas leyendo los atributos del rol `postgres` en la imagen `supabase/postgres:17.12.0.002` (ya local), o en la pila real.
+- **La verificación fue con un script fuera del repositorio** (carpeta temporal de Claude); no queda como prueba reproducible en Git.
+
+### Pendiente tras este tramo
+- **GoTrue real** (cabeceras de `/auth/v1/user`, respuesta ante JWT inválido, `SUPABASE_ANON_KEY` inyectada) y **edge-runtime** (que respete el `deno.lock` y cómo carga la función): requieren la pila real. Solo se probaron con un GoTrue falso y con Deno en el equipo.
+- **Opción 1** (si el usuario la quiere más adelante): aprobar que `supabase start` vuelva a descargar `realtime` y `storage-api` (≈2 GB en disco, Docker Hub).
+- **Atributos del rol `postgres` de Supabase** (arriba) y, si se confirma que no ignora RLS, decidir cómo dar acceso a la función a esa tabla.
+- **Tramo 2** (Gemini real, modelo elegido con la tabla vigente) y **tramo 3** (despliegue y verificación de registros): sin empezar.
+
+### 17.9 Atributos del rol `postgres` de Supabase y RLS forzada (2026-11-30)
+
+Comprobado con la imagen `supabase/postgres:17.12.0.002` (**ya local**, `--pull=never`, contenedor desechable solo en `127.0.0.1:55433`, contraseña aleatoria no impresa; detenido y borrado al terminar; sin descargas; `finsana-postgres` no se tocó).
+
+- **El rol `postgres` NO es superusuario pero SÍ tiene `BYPASSRLS`** (`rolsuper = f`, `rolbypassrls = t`, puede iniciar sesión, `rolcreaterole = t`, `rolcreatedb = t`). Además es miembro de `service_role` (que también tiene `BYPASSRLS`), `anon`, `authenticated` y `authenticator`. `anon`, `authenticated`, `authenticator` y `supabase_auth_admin` **no** ignoran RLS; `supabase_admin` es superusuario.
+- **Prueba práctica con la migración real aplicada como `postgres`** (como hace el CLI): la tabla `cuota_asistente` quedó con RLS **activa y forzada**, propietario `postgres`, sin políticas; y `postgres` pudo ejecutar las mismas sentencias de `RepositorioSql` (insertar, actualizar con `returning`, leer, devolver una consulta y borrar días viejos) y **ver la fila**.
+  Controles: `authenticated` y `anon` reciben «permission denied for table»; `service_role` ve la fila. **Contraste:** un rol dueño de una tabla con RLS forzada y sin políticas pero **sin** `BYPASSRLS` no pudo insertar («new row violates row-level security policy») y no veía ninguna fila. Es decir, lo que hace funcionar la función es el atributo `BYPASSRLS` de `postgres`, no el hecho de ser el dueño.
+- **Implicación para la función:** si `SUPABASE_DB_URL` conecta como `postgres` (es lo que hace la pila local: la URL por omisión usa `postgres`), la función **puede** leer y escribir `cuota_asistente` con RLS forzada, y la persona con la clave pública (`anon`/`authenticated`) **no puede** tocarla. El diseño actual es correcto bajo esa condición.
+- **No comprobado:** (1) que en un proyecto **alojado** el rol de `SUPABASE_DB_URL` sea `postgres` con los mismos atributos (aquí es la imagen local de la pila, que debería coincidir pero no se verificó en la plataforma); (2) con qué rol conecta `SUPABASE_DB_URL` dentro de una función desplegada (a través del agrupador de conexiones el usuario puede llevar el identificador del proyecto, p. ej. `postgres.<ref>`); (3) lo mismo para el servicio de derechos, que descansa en la misma suposición.
+  **Si en la plataforma el rol no ignorara RLS**, la función fallaría con «violates row-level security» o vería 0 filas; la salida sería quitar `force row level security` (el dueño queda exento) o dar a ese rol `BYPASSRLS`/una política. No se aplica nada ahora.
+- **Sobre el push de `f78718a`:** el mensaje del usuario traía la plantilla sin rellenar («[dime aquí si quieres push o no]») y terminaba con «Sin push adicional». **No se hizo push.**
+- **Opción 1** (que `supabase start` vuelva a descargar `realtime` y `storage-api`) sigue **sin aprobar**.
