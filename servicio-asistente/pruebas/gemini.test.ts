@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAXIMO_DE_TOKENS_DE_SALIDA, ProveedorGemini, TIEMPO_LIMITE_MS } from '../supabase/functions/_compartido/gemini.ts'
+import { MAXIMO_DE_TOKENS_DE_SALIDA, ProveedorGemini, TIEMPO_LIMITE_MS, leerUso } from '../supabase/functions/_compartido/gemini.ts'
 import type { FetchGemini } from '../supabase/functions/_compartido/gemini.ts'
 import { ErrorDeProveedor } from '../supabase/functions/_compartido/proveedor.ts'
-import { ESQUEMA_DE_SALIDA, INSTRUCCIONES } from '../supabase/functions/_compartido/prompt.ts'
+import { ESQUEMA_DE_SALIDA, INSTRUCCIONES, VARIANTES_DE_PROMPT } from '../supabase/functions/_compartido/prompt.ts'
 import { HERRAMIENTAS, PARAMETROS } from '../supabase/functions/_compartido/propuesta.ts'
 import { PREGUNTA_OK, PROPUESTA_OK } from './ayudas.ts'
 
@@ -40,7 +40,7 @@ test('la peticion: URL, clave en cabecera y cuerpo', async () => {
     init = i
     return { ok: true, status: 200, text: async () => respuestaGemini(JSON.stringify(PROPUESTA_OK)) }
   })
-  assert.deepEqual(await p.proponer(PREGUNTA_OK), PROPUESTA_OK)
+  assert.deepEqual((await p.proponer(PREGUNTA_OK)).propuesta, PROPUESTA_OK)
 
   assert.equal(url, `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`)
   assert.ok(!url.includes('key='), 'la clave no va en la URL')
@@ -79,36 +79,94 @@ test('las instrucciones tratan el texto como dato y no ofrecen consejos', () => 
 })
 
 test('el prompt manda a fuera_de_lista un marcador que no es un gasto (junto a dias o meses)', () => {
-  const linea = INSTRUCCIONES.split('\n').find((l) => l.startsWith('Un marcador solo vale como importe cuando hay un gasto'))
+  const linea = VARIANTES_DE_PROMPT.v0.split('\n').find((l) => l.startsWith('Un marcador solo vale como importe cuando hay un gasto'))
   assert.ok(linea, 'falta la regla del marcador fuera de un gasto')
   assert.ok(linea.includes('{IMPORTE_1}'))
   assert.ok(linea.includes('"dias"') && linea.includes('"meses"'))
   assert.ok(linea.includes('dentro de {IMPORTE_1} dias'))
   assert.ok(linea.includes('responde "fuera_de_lista"'))
   // La regla va ANTES de la lista de herramientas, junto a las reglas sobre marcadores.
-  assert.ok(INSTRUCCIONES.indexOf(linea) < INSTRUCCIONES.indexOf('Herramientas:'))
-  assert.ok(INSTRUCCIONES.indexOf(linea) > INSTRUCCIONES.indexOf('copia el marcador tal cual'))
+  assert.ok(VARIANTES_DE_PROMPT.v0.indexOf(linea) < VARIANTES_DE_PROMPT.v0.indexOf('Herramientas:'))
+  assert.ok(VARIANTES_DE_PROMPT.v0.indexOf(linea) > VARIANTES_DE_PROMPT.v0.indexOf('copia el marcador tal cual'))
   // El texto exacto que viaja al modelo es el que fijan estas pruebas.
-  assert.equal(INSTRUCCIONES.split('\n').filter((l) => l.includes('fuera_de_lista')).length, 3)
+  assert.equal(VARIANTES_DE_PROMPT.v0.split('\n').filter((l) => l.includes('fuera_de_lista')).length, 3)
 })
 
 test('una respuesta bien formada devuelve el JSON del modelo sin validarlo', async () => {
   const p = proveedor(ok(respuestaGemini(JSON.stringify({ cualquier: 'cosa' }))))
-  assert.deepEqual(await p.proponer(PREGUNTA_OK), { cualquier: 'cosa' })
+  assert.deepEqual((await p.proponer(PREGUNTA_OK)).propuesta, { cualquier: 'cosa' })
 })
 
 test('ignora las partes de razonamiento y usa la primera de texto', async () => {
   const cuerpo = JSON.stringify({
     candidates: [{ content: { parts: [{ text: 'pensando...', thought: true }, { text: JSON.stringify(PROPUESTA_OK) }] }, finishReason: 'STOP' }],
   })
-  assert.deepEqual(await proveedor(ok(cuerpo)).proponer(PREGUNTA_OK), PROPUESTA_OK)
+  assert.deepEqual((await proveedor(ok(cuerpo)).proponer(PREGUNTA_OK)).propuesta, PROPUESTA_OK)
 })
 
 test('error HTTP del proveedor', async () => {
-  for (const estado of [400, 401, 403, 429, 500, 503]) {
+  for (const estado of [400, 401, 403, 500, 503]) {
     const p = proveedor(async () => ({ ok: false, status: estado, text: async () => `error con la pregunta ${PREGUNTA_OK} y la clave ${CLAVE}` }))
     assert.equal(await fallo(p), 'PROVEEDOR', String(estado))
   }
+})
+
+async function errorCompleto(p: ProveedorGemini): Promise<ErrorDeProveedor> {
+  try { await p.proponer(PREGUNTA_OK) } catch (e) { assert.ok(e instanceof ErrorDeProveedor); return e }
+  assert.fail('se esperaba un error')
+}
+
+test('el limite del proveedor (429) es un tipo aparte: LIMITE_PROVEEDOR', async () => {
+  const e = await errorCompleto(proveedor(async () => ({ ok: false, status: 429, text: async () => `cuota excedida para la clave ${CLAVE} y la pregunta ${PREGUNTA_OK}` })))
+  assert.equal(e.tipo, 'LIMITE_PROVEEDOR')
+  assert.equal(e.estadoHttp, 429)
+})
+
+test('del error del proveedor sale SOLO el estado HTTP, nunca el cuerpo ni la clave', async () => {
+  for (const estado of [400, 401, 403, 404, 500, 503]) {
+    const e = await errorCompleto(proveedor(async () => ({ ok: false, status: estado, text: async () => `cuerpo secreto ${CLAVE} ${PREGUNTA_OK}` })))
+    assert.equal(e.estadoHttp, estado)
+    const volcado = `${e.message} ${JSON.stringify(e)} ${e.stack ?? ''}`
+    assert.ok(!volcado.includes('cuerpo secreto') && !volcado.includes(CLAVE) && !volcado.includes('Puedo gastar'))
+  }
+})
+
+test('un fallo de red o de tiempo no trae estado HTTP', async () => {
+  const red = await errorCompleto(proveedor(async () => { throw new TypeError('fetch failed') }))
+  assert.deepEqual([red.tipo, red.estadoHttp], ['PROVEEDOR', null])
+  const tiempo = await errorCompleto(proveedor((_u, init) => new Promise((_ok, rechazar) => init.signal.addEventListener('abort', () => rechazar(new DOMException('abortado', 'AbortError')))), 20))
+  assert.deepEqual([tiempo.tipo, tiempo.estadoHttp], ['TIEMPO_AGOTADO', null])
+})
+
+test('el uso de tokens sale de usageMetadata y son solo numeros', async () => {
+  const cuerpo = JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(PROPUESTA_OK) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 712, candidatesTokenCount: 41, thoughtsTokenCount: 9, totalTokenCount: 762, texto: 'no debe salir' } })
+  const r = await proveedor(ok(cuerpo)).proponer(PREGUNTA_OK)
+  assert.deepEqual(r.uso, { entrada: 712, salida: 41, razonamiento: 9, total: 762 })
+  assert.deepEqual(Object.keys(r.uso!).sort(), ['entrada', 'razonamiento', 'salida', 'total'])
+})
+
+test('el uso: sin usageMetadata es null y lo raro se vuelve cero', async () => {
+  const sin = await proveedor(ok(respuestaGemini(JSON.stringify(PROPUESTA_OK)))).proponer(PREGUNTA_OK)
+  assert.equal(sin.uso, null)
+  assert.deepEqual(leerUso({ promptTokenCount: -5, candidatesTokenCount: 1.5, thoughtsTokenCount: '9', totalTokenCount: 1e12 }), { entrada: 0, salida: 0, razonamiento: 0, total: 0 })
+  for (const x of [null, undefined, 'texto', 5, true]) assert.equal(leerUso(x), null)
+})
+
+test('la variante del prompt cambia el texto que viaja al modelo; una desconocida usa el de por omision', async () => {
+  const textos: string[] = []
+  const f: FetchGemini = async (_u, i) => { textos.push(JSON.parse(i.body).systemInstruction.parts[0].text); return { ok: true, status: 200, text: async () => respuestaGemini('{}') } }
+  const p = proveedor(f)
+  await p.proponer('hola')
+  await p.proponer('hola', { variante: 'v1' })
+  await p.proponer('hola', { variante: 'inexistente' })
+  await p.proponer('hola', { variante: '__proto__' })
+  assert.equal(textos[0], INSTRUCCIONES)
+  assert.equal(textos[1], VARIANTES_DE_PROMPT.v1)
+  assert.equal(textos[2], INSTRUCCIONES)
+  assert.equal(textos[3], INSTRUCCIONES)
+  await p.proponer('hola', { variante: 'v0' })
+  assert.equal(textos[4], VARIANTES_DE_PROMPT.v0)
+  assert.notEqual(textos[4], textos[1])
 })
 
 test('fallo de red', async () => {
@@ -155,7 +213,7 @@ test('un JSON valido con un motivo de fin que no es STOP es respuesta invalida',
   }
   // Sin motivo de fin informado, un JSON valido se acepta.
   const sinMotivo = JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(PROPUESTA_OK) }] } }] })
-  assert.deepEqual(await proveedor(ok(sinMotivo)).proponer(PREGUNTA_OK), PROPUESTA_OK)
+  assert.deepEqual((await proveedor(ok(sinMotivo)).proponer(PREGUNTA_OK)).propuesta, PROPUESTA_OK)
 })
 
 test('el constructor rechaza clave vacia y nombres de modelo peligrosos', () => {

@@ -104,7 +104,7 @@ test('fallo del proveedor: 502 con el tipo de fallo', async () => {
     proveedor.cola.push(new ErrorDeProveedor(tipo))
     const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }), deps)
     assert.equal(r.status, 502)
-    assert.deepEqual(await cuerpoDe(r), { codigo: 'FALLO_DEL_PROVEEDOR', fallo: tipo })
+    assert.deepEqual(await cuerpoDe(r), { codigo: 'FALLO_DEL_PROVEEDOR', fallo: tipo, estadoProveedor: null })
     assert.deepEqual(registros, [`ASISTENTE_FALLO_${tipo}`])
   }
 })
@@ -188,4 +188,54 @@ test('un marcador conocido en la pregunta no aparece en lo que se escribe ni en 
   }
   for (const codigo of resultado.registros) assert.ok(permitidos.has(codigo), `codigo de registro no permitido: ${codigo}`)
   assert.ok(resultado.registros.length >= 10)
+})
+
+// ---- limite del proveedor, estado HTTP, modo experimentos -----------------------------------------------------------------------------------------
+
+test('el limite del proveedor (429): 503 PROVEEDOR_SATURADO, sin gastar consulta ni fallo', async () => {
+  const { deps, proveedor, registros, cuotas } = montar()
+  proveedor.cola.push(new ErrorDeProveedor('LIMITE_PROVEEDOR', 429))
+  const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }), deps)
+  assert.equal(r.status, 503)
+  assert.deepEqual(await cuerpoDe(r), { codigo: 'PROVEEDOR_SATURADO', estadoProveedor: 429 })
+  assert.deepEqual(registros, ['ASISTENTE_FALLO_LIMITE_PROVEEDOR'])
+  for (const f of cuotas.filas.values()) assert.deepEqual(f, { consultas: 0, fallos: 0 })
+})
+
+test('un fallo del proveedor expone solo el numero de estado HTTP', async () => {
+  const { deps, proveedor } = montar()
+  proveedor.cola.push(new ErrorDeProveedor('PROVEEDOR', 500))
+  const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }), deps)
+  assert.deepEqual(await cuerpoDe(r), { codigo: 'FALLO_DEL_PROVEEDOR', fallo: 'PROVEEDOR', estadoProveedor: 500 })
+})
+
+test('sin modo experimentos: la cabecera de variante se ignora y la respuesta no trae uso', async () => {
+  const { deps, proveedor } = montar()
+  proveedor.uso = { entrada: 1, salida: 2, razonamiento: 3, total: 6 }
+  const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }, { Authorization: 'Bearer t', 'X-Variante-Prompt': 'v0' }), deps)
+  assert.deepEqual(await cuerpoDe(r), { ...PROPUESTA_OK, consultasRestantes: 19, fallosRestantes: 5 })
+  assert.deepEqual(proveedor.opciones, [undefined])
+})
+
+test('con modo experimentos: la variante se pasa al proveedor y la respuesta trae el uso (solo numeros)', async () => {
+  const { deps, proveedor } = montar()
+  deps.experimentos = true
+  proveedor.uso = { entrada: 700, salida: 40, razonamiento: 5, total: 745 }
+  const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }, { Authorization: 'Bearer t', 'X-Variante-Prompt': 'v0' }), deps)
+  assert.deepEqual(await cuerpoDe(r), { ...PROPUESTA_OK, consultasRestantes: 19, fallosRestantes: 5, uso: { entrada: 700, salida: 40, razonamiento: 5, total: 745 } })
+  assert.deepEqual(proveedor.opciones, [{ variante: 'v0' }])
+})
+
+test('con modo experimentos: una cabecera de variante rara se ignora', async () => {
+  const { deps, proveedor } = montar()
+  deps.experimentos = true
+  for (const v of ['V0', 'v0;x', 'variante-muy-larga-123', '', 'v 2']) await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }, { Authorization: 'Bearer t', 'X-Variante-Prompt': v }), deps)
+  assert.deepEqual(proveedor.opciones, [undefined, undefined, undefined, undefined, undefined])
+})
+
+test('con modo experimentos pero sin uso informado: no hay campo uso', async () => {
+  const { deps } = montar()
+  deps.experimentos = true
+  const r = await manejarPeticion(peticion({ pregunta: PREGUNTA_OK }), deps)
+  assert.equal('uso' in (await cuerpoDe(r)), false)
 })

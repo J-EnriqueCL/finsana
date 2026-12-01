@@ -6,9 +6,9 @@
 //    (en unas es `thinkingBudget`, en otras `thinkingLevel`), por eso se recibe como objeto y se coloca en `generationConfig.thinkingConfig`.
 //  - Los errores llevan SOLO un codigo fijo: nunca el cuerpo de la respuesta (podria repetir la pregunta), ni la clave.
 
-import { ESQUEMA_DE_SALIDA, INSTRUCCIONES } from './prompt.ts'
+import { ESQUEMA_DE_SALIDA, instruccionesDe } from './prompt.ts'
 import { ErrorDeProveedor } from './proveedor.ts'
-import type { ProveedorDeModelo } from './proveedor.ts'
+import type { OpcionesDeConsulta, ProveedorDeModelo, RespuestaDelProveedor, UsoDeTokens } from './proveedor.ts'
 
 export const TIEMPO_LIMITE_MS = 10_000
 export const MAXIMO_DE_TOKENS_DE_SALIDA = 256
@@ -73,7 +73,7 @@ export class ProveedorGemini implements ProveedorDeModelo {
     this.tiempoMs = o.tiempoMs ?? TIEMPO_LIMITE_MS
   }
 
-  async proponer(preguntaEnmascarada: string): Promise<unknown> {
+  async proponer(preguntaEnmascarada: string, opciones?: OpcionesDeConsulta): Promise<RespuestaDelProveedor> {
     const control = new AbortController()
     const temporizador = setTimeout(() => control.abort(), this.tiempoMs)
     try {
@@ -82,10 +82,11 @@ export class ProveedorGemini implements ProveedorDeModelo {
         const respuesta = await this.fetch(`${this.urlBase}/${this.modelo}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.clave },
-          body: JSON.stringify(this.cuerpo(preguntaEnmascarada)),
+          body: JSON.stringify(this.cuerpo(preguntaEnmascarada, instruccionesDe(opciones?.variante))),
           signal: control.signal,
         })
-        if (!respuesta.ok) throw new ErrorDeProveedor('PROVEEDOR')
+        // Solo el ESTADO HTTP sale del error (nunca el cuerpo). 429 = limite de peticiones de la clave: no es culpa de la persona.
+        if (!respuesta.ok) throw new ErrorDeProveedor(respuesta.status === 429 ? 'LIMITE_PROVEEDOR' : 'PROVEEDOR', respuesta.status)
         texto = await respuesta.text()
       } catch (e) {
         if (e instanceof ErrorDeProveedor) throw e
@@ -97,9 +98,9 @@ export class ProveedorGemini implements ProveedorDeModelo {
     }
   }
 
-  private cuerpo(pregunta: string) {
+  private cuerpo(pregunta: string, instrucciones: string) {
     return {
-      systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
+      systemInstruction: { parts: [{ text: instrucciones }] },
       contents: [{ role: 'user', parts: [{ text: pregunta }] }],
       generationConfig: {
         temperature: 0,
@@ -111,8 +112,8 @@ export class ProveedorGemini implements ProveedorDeModelo {
     }
   }
 
-  /** El JSON que propuso el modelo, o `RESPUESTA_INVALIDA`. Una respuesta bloqueada o cortada tambien lo es. */
-  private leer(texto: string): unknown {
+  /** El JSON que propuso el modelo y el uso de tokens, o `RESPUESTA_INVALIDA`. Una respuesta bloqueada o cortada tambien lo es. */
+  private leer(texto: string): RespuestaDelProveedor {
     let externo: any
     try {
       externo = JSON.parse(texto)
@@ -125,10 +126,20 @@ export class ProveedorGemini implements ProveedorDeModelo {
     const partes = candidato.content?.parts
     const parte = Array.isArray(partes) ? partes.find((p: any) => typeof p?.text === 'string' && p.thought !== true) : undefined
     if (!parte) throw new ErrorDeProveedor('RESPUESTA_INVALIDA')
+    let propuesta: unknown
     try {
-      return JSON.parse(parte.text)
+      propuesta = JSON.parse(parte.text)
     } catch {
       throw new ErrorDeProveedor('RESPUESTA_INVALIDA')
     }
+    return { propuesta, uso: leerUso(externo?.usageMetadata) }
   }
+}
+
+/** Solo NUMEROS enteros y razonables de `usageMetadata`; cualquier otra cosa se ignora. `null` si no viene. */
+export function leerUso(um: unknown): UsoDeTokens | null {
+  if (typeof um !== 'object' || um === null) return null
+  const n = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10_000_000 ? (v as number) : 0)
+  const o = um as Record<string, unknown>
+  return { entrada: n(o.promptTokenCount), salida: n(o.candidatesTokenCount), razonamiento: n(o.thoughtsTokenCount), total: n(o.totalTokenCount) }
 }

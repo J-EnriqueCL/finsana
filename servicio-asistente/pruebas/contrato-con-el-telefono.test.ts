@@ -36,10 +36,10 @@ test('los nombres de las herramientas coinciden con el interprete del telefono',
 
 test('los nombres de los parametros coinciden con el interprete del telefono', () => {
   const k = kotlin('InterpreteDeLlamadaPropuesta.kt')
-  assert.deepEqual(
-    [constante(k, 'P_IMPORTE'), constante(k, 'P_MESES'), constante(k, 'P_ANIO'), constante(k, 'P_MES')].sort(),
-    [...PARAMETROS].sort(),
-  )
+  // El proxy envia solo importe y meses; el telefono ademas entiende anio y mes (forma que el proxy ya no usa): lo enviado debe ser un SUBCONJUNTO.
+  const delTelefono = [constante(k, 'P_IMPORTE'), constante(k, 'P_MESES'), constante(k, 'P_ANIO'), constante(k, 'P_MES')]
+  for (const nombre of PARAMETROS) assert.ok(delTelefono.includes(nombre), 'el telefono no entiende el parametro ' + nombre)
+  assert.deepEqual([...PARAMETROS].sort(), ['importe', 'meses'])
 })
 
 test('la longitud maxima de valores coincide con MAX_TEXTO del interprete', () => {

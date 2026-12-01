@@ -147,11 +147,24 @@ test('flujo completo sobre SQL real: consultas, fallo y agotamiento sin guardar 
   const deps = { cuotas: repo, proveedor, ahora: relojFijo('2026-11-29T20:00:00Z') }
   assert.equal((await procesarConsulta({ uid: UID_A, pregunta: PREGUNTA_OK }, deps)).tipo, 'PROPUESTA')
   proveedor.cola.push(new ErrorDeProveedor('TIEMPO_AGOTADO'))
-  assert.deepEqual(await procesarConsulta({ uid: UID_A, pregunta: PREGUNTA_OK }, deps), { tipo: 'FALLO', fallo: 'TIEMPO_AGOTADO' })
+  assert.deepEqual(await procesarConsulta({ uid: UID_A, pregunta: PREGUNTA_OK }, deps), { tipo: 'FALLO', fallo: 'TIEMPO_AGOTADO', estadoHttp: null })
   const fila = (await sql('select * from cuota_asistente', []))[0]
   assert.deepEqual(Object.keys(fila).sort(), ['consultas', 'dia', 'fallos', 'id_ofuscado'])
   assert.equal(fila.consultas, 1)
   assert.equal(fila.fallos, 1)
   assert.ok(!JSON.stringify(fila).includes('Puedo gastar'))
   assert.ok(!JSON.stringify(fila).includes(UID_A))
+})
+
+test('devolverConsulta devuelve UNA consulta, no suma fallos y nunca baja de 0', opcion, async () => {
+  const { repo, sql } = await baseNueva()
+  const a = await idOfuscado(UID_A)
+  await repo.reservar(a, DIA)
+  await repo.reservar(a, DIA)
+  await repo.devolverConsulta(a, DIA)
+  assert.deepEqual((await sql('select consultas, fallos from cuota_asistente where id_ofuscado = $1', [a]))[0], { consultas: 1, fallos: 0 })
+  for (let i = 0; i < 5; i++) await repo.devolverConsulta(a, DIA)
+  assert.deepEqual((await sql('select consultas, fallos from cuota_asistente where id_ofuscado = $1', [a]))[0], { consultas: 0, fallos: 0 })
+  await repo.devolverConsulta(await idOfuscado(UID_B), DIA) // sin fila: no crea nada ni falla
+  assert.equal((await sql('select count(*)::int as n from cuota_asistente', []))[0].n, 1)
 })

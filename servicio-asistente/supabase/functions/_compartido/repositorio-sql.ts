@@ -36,6 +36,10 @@ export class RepositorioSql implements Cuotas {
     return f && Number(f.fallos) >= FALLOS_POR_DIA ? { estado: 'FALLOS_AGOTADOS' } : { estado: 'CONSULTAS_AGOTADAS' }
   }
 
+  async devolverConsulta(idOfuscado: string, dia: string): Promise<void> {
+    await this.sql('update public.cuota_asistente set consultas = greatest(consultas - 1, 0) where id_ofuscado = $1 and dia = $2', [idOfuscado, dia])
+  }
+
   async registrarFallo(idOfuscado: string, dia: string): Promise<void> {
     await this.sql(
       `update public.cuota_asistente set consultas = greatest(consultas - 1, 0), fallos = least(fallos + 1, $3)

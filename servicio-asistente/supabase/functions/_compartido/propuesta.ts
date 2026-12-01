@@ -2,7 +2,7 @@
 // (InterpreteDeLlamadaPropuesta.kt) y descarta todo lo demas. El telefono vuelve a validarla: esta es una defensa adicional, no la unica.
 
 export const HERRAMIENTAS = ['resolver_fecha', 'simular_gasto', 'fuera_de_lista'] as const
-export const PARAMETROS = ['importe', 'meses', 'anio', 'mes'] as const
+export const PARAMETROS = ['importe', 'meses'] as const
 
 /** Longitud maxima de un nombre o un valor (igual que MAX_TEXTO del interprete del nucleo). */
 export const LONGITUD_MAXIMA_VALOR = 40
@@ -15,13 +15,12 @@ export interface Propuesta {
 const MARCADOR = /^\{IMPORTE_\d{1,2}}$/
 const FORMATO: Record<string, RegExp> = {
   importe: MARCADOR,
-  meses: /^[0-9]{1,4}$/,
-  anio: /^[0-9]{4}$/,
-  mes: /^[0-9]{1,2}$/,
+  // Hasta 3 digitos: un valor de 4 digitos en «meses» (p. ej. 2027) es un anio mal colocado, no una cantidad de meses.
+  meses: /^[0-9]{1,3}$/,
 }
 const CLAVES_POR_HERRAMIENTA: Record<string, readonly string[]> = {
-  resolver_fecha: ['meses', 'anio', 'mes'],
-  simular_gasto: ['importe', 'meses', 'anio', 'mes'],
+  resolver_fecha: ['meses'],
+  simular_gasto: ['importe', 'meses'],
   fuera_de_lista: [],
 }
 
@@ -43,6 +42,11 @@ export function normalizarPropuesta(x: unknown): Propuesta | null {
     if (!permitidas.includes(clave)) return null
     if (typeof valor !== 'string' || valor.length > LONGITUD_MAXIMA_VALOR || !FORMATO[clave].test(valor)) return null
     parametros[clave] = valor
+  }
+  if (herramienta !== 'fuera_de_lista') {
+    // La fecha es SIEMPRE «meses» (las fechas de calendario las calcula fecha-calendario.ts, no el modelo).
+    if (!('meses' in parametros)) return null
+    if (herramienta === 'simular_gasto' && !('importe' in parametros)) return null
   }
   return { herramienta, parametros }
 }

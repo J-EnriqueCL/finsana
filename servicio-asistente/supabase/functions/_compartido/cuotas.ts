@@ -17,4 +17,6 @@ export interface Cuotas {
   reservar(idOfuscado: string, dia: string): Promise<Reserva>
   /** Una consulta reservada fallo: se devuelve a la cuota de 20 y se suma un fallo (tope 5). */
   registrarFallo(idOfuscado: string, dia: string): Promise<void>
+  /** Una consulta reservada NO se pudo atender por el LIMITE DEL PROVEEDOR (no por culpa de la persona): se devuelve a la cuota de 20 y NO se suma ningun fallo. */
+  devolverConsulta(idOfuscado: string, dia: string): Promise<void>
 }

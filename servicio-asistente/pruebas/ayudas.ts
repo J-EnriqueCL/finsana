@@ -1,7 +1,7 @@
 // Ayudas de las pruebas: proveedor y cuotas en memoria, y peticiones HTTP. Nada de esto toca la red ni credenciales reales.
 import { CONSULTAS_POR_DIA, FALLOS_POR_DIA } from '../supabase/functions/_compartido/cuotas.ts'
 import type { Cuotas, Reserva } from '../supabase/functions/_compartido/cuotas.ts'
-import type { ProveedorDeModelo } from '../supabase/functions/_compartido/proveedor.ts'
+import type { OpcionesDeConsulta, ProveedorDeModelo, RespuestaDelProveedor, UsoDeTokens } from '../supabase/functions/_compartido/proveedor.ts'
 
 export const UID_A = 'aaaaaaaa-0000-4000-8000-000000000001'
 export const UID_B = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -14,11 +14,16 @@ export class ProveedorSimulado implements ProveedorDeModelo {
   cola: Array<unknown> = []
   porOmision: unknown = PROPUESTA_OK
   preguntas: string[] = []
-  async proponer(pregunta: string): Promise<unknown> {
+  /** Las opciones (variante) con las que se llamo, en orden. */
+  opciones: Array<OpcionesDeConsulta | undefined> = []
+  /** El uso de tokens que informa el proveedor simulado (por omision, ninguno). */
+  uso: UsoDeTokens | null = null
+  async proponer(pregunta: string, opciones?: OpcionesDeConsulta): Promise<RespuestaDelProveedor> {
     this.preguntas.push(pregunta)
+    this.opciones.push(opciones)
     const r = this.cola.length > 0 ? this.cola.shift() : this.porOmision
     if (r instanceof Error) throw r
-    return r
+    return { propuesta: r, uso: this.uso }
   }
 }
 
@@ -40,6 +45,10 @@ export class CuotasMemoria implements Cuotas {
     if (!f) return
     f.consultas = Math.max(f.consultas - 1, 0)
     f.fallos = Math.min(f.fallos + 1, FALLOS_POR_DIA)
+  }
+  async devolverConsulta(id: string, dia: string): Promise<void> {
+    const f = this.filas.get(this.clave(id, dia))
+    if (f) f.consultas = Math.max(f.consultas - 1, 0)
   }
   estado(id: string, dia: string) { return this.filas.get(this.clave(id, dia)) }
 }

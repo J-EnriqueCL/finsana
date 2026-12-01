@@ -88,19 +88,21 @@ test('el proxy manda la clave en la cabecera: con otra clave el Gemini falso res
   })
   m.deps.proveedor = otro
   const r = await m.consultar(PREGUNTA_OK)
-  assert.deepEqual([r.estado, r.cuerpo], [502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: 'PROVEEDOR' }])
+  assert.deepEqual([r.estado, r.cuerpo], [502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: 'PROVEEDOR', estadoProveedor: 403 }])
   assert.equal(m.gemini.llamadas(), 0, 'el falso no cuenta las llamadas con clave equivocada')
 })
 
 test('cada tipo de fallo da 502 con su tipo y se cuenta como fallo sin gastar la cuota de 20', opcion, async () => {
   const casos: Array<[string, string]> = [
-    ['FALLAHTTP', 'PROVEEDOR'], ['FALLALIMITE', 'PROVEEDOR'], ['BASURA', 'RESPUESTA_INVALIDA'], ['BLOQUEADA', 'RESPUESTA_INVALIDA'],
+    ['FALLAHTTP', 'PROVEEDOR'], ['BASURA', 'RESPUESTA_INVALIDA'], ['BLOQUEADA', 'RESPUESTA_INVALIDA'],
     ['CORTADA', 'RESPUESTA_INVALIDA'], ['PROPUESTAMALA', 'RESPUESTA_INVALIDA'],
   ]
   for (const [clave, tipo] of casos) {
     const m = await montar()
     const r = await m.consultar(`¿Qué mes es dentro de 2 meses? ${clave}`)
-    assert.deepEqual([r.estado, r.cuerpo], [502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: tipo }], clave)
+    assert.equal(r.estado, 502, clave)
+    assert.equal(r.cuerpo.codigo, 'FALLO_DEL_PROVEEDOR', clave)
+    assert.equal(r.cuerpo.fallo, tipo, clave)
     assert.deepEqual(await fila(m), { consultas: 0, fallos: 1 }, clave)
   }
 })
@@ -109,7 +111,7 @@ test('tiempo agotado: el proxy corta la espera y lo cuenta como fallo', opcion, 
   const m = await montar({ tiempoMs: 300, demoraLentoMs: 3000 })
   const t0 = Date.now()
   const r = await m.consultar('¿Qué mes es dentro de 2 meses? LENTO')
-  assert.deepEqual([r.estado, r.cuerpo], [502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: 'TIEMPO_AGOTADO' }])
+  assert.deepEqual([r.estado, r.cuerpo], [502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: 'TIEMPO_AGOTADO', estadoProveedor: null }])
   assert.ok(Date.now() - t0 < 2500, 'no debe esperar a la respuesta lenta')
   assert.deepEqual(await fila(m), { consultas: 0, fallos: 1 })
 })
@@ -196,4 +198,15 @@ test('el Gemini falso rechaza rutas desconocidas y claves distintas', async () =
   assert.equal((await fetch(`${base}/v1beta/models/m:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': 'mala' }, body: '{}' })).status, 403)
   assert.equal((await fetch(`${base}/v1beta/models/m:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': CLAVE_FALSA }, body: 'no es json' })).status, 400)
   assert.deepEqual(await (await fetch(`${base}/__estado`)).json(), { llamadas: 1 }) // solo cuenta las llamadas con la clave correcta
+})
+
+test('el limite del proveedor (429) de extremo a extremo: 503, sin fallo y sin gastar la consulta', opcion, async () => {
+  const m = await montar()
+  const r = await m.consultar('¿Qué mes es dentro de 2 meses? FALLALIMITE')
+  assert.deepEqual([r.estado, r.cuerpo], [503, { codigo: 'PROVEEDOR_SATURADO', estadoProveedor: 429 }])
+  assert.deepEqual(await fila(m), { consultas: 0, fallos: 0 })
+  // Repetirlo muchas veces nunca agota los fallos de la persona.
+  for (let i = 0; i < 8; i++) assert.equal((await m.consultar('¿Qué mes es dentro de 2 meses? FALLALIMITE')).estado, 503)
+  assert.deepEqual(await fila(m), { consultas: 0, fallos: 0 })
+  assert.equal((await m.consultar(PREGUNTA_OK)).estado, 200)
 })

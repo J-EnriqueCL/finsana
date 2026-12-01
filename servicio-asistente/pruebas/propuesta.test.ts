@@ -12,9 +12,7 @@ const p = (herramienta: unknown, parametros: unknown) => ({ herramienta, paramet
 
 test('acepta las tres herramientas con parametros bien formados', () => {
   assert.deepEqual(valida(p('simular_gasto', { importe: '{IMPORTE_1}', meses: '2' })), p('simular_gasto', { importe: '{IMPORTE_1}', meses: '2' }))
-  assert.deepEqual(valida(p('simular_gasto', { importe: '{IMPORTE_2}', anio: '2027', mes: '3' })).parametros, { importe: '{IMPORTE_2}', anio: '2027', mes: '3' })
   assert.deepEqual(valida(p('resolver_fecha', { meses: '0' })).parametros, { meses: '0' })
-  assert.deepEqual(valida(p('resolver_fecha', { anio: '2027', mes: '12' })).parametros, { anio: '2027', mes: '12' })
   assert.deepEqual(valida(p('fuera_de_lista', {})), p('fuera_de_lista', {}))
   assert.deepEqual([...HERRAMIENTAS], ['resolver_fecha', 'simular_gasto', 'fuera_de_lista'])
 })

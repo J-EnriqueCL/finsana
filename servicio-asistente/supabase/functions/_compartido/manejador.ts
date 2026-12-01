@@ -10,6 +10,11 @@ export interface DependenciasHttp extends Dependencias {
   autenticar(req: Request): Promise<string | null>
   /** Registro de eventos: SOLO codigos fijos, nunca datos de la persona. */
   registrar(codigo: string): void
+  /**
+   * Modo EXPERIMENTOS (`ASISTENTE_EXPERIMENTOS=1`; apagado por omision): permite elegir la variante del prompt con la cabecera `X-Variante-Prompt` y
+   * devuelve el uso de tokens (solo numeros) en la respuesta. Solo para medir con el modelo real; nunca debe estar encendido en produccion.
+   */
+  experimentos?: boolean
 }
 
 /** Tamano maximo del cuerpo: una pregunta de 500 caracteres cabe de sobra. */
@@ -20,6 +25,12 @@ export function responder(estado: number, cuerpo?: unknown): Response {
     status: estado,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   })
+}
+
+/** Solo letras minusculas y digitos (hasta 8): el nombre de una variante del prompt. Otra cosa se ignora. */
+const varianteDeLaCabecera = (req: Request): string | undefined => {
+  const v = req.headers.get('X-Variante-Prompt')
+  return v !== null && /^[a-z0-9]{1,8}$/.test(v) ? v : undefined
 }
 
 export async function manejarPeticion(req: Request, deps: DependenciasHttp): Promise<Response> {
@@ -40,7 +51,8 @@ export async function manejarPeticion(req: Request, deps: DependenciasHttp): Pro
       return responder(400, { codigo: 'CUERPO_INVALIDO' })
     }
 
-    const r = await procesarConsulta({ uid, pregunta: cuerpo.pregunta }, deps)
+    const variante = deps.experimentos === true ? varianteDeLaCabecera(req) : undefined
+    const r = await procesarConsulta({ uid, pregunta: cuerpo.pregunta, variante }, deps)
     switch (r.tipo) {
       case 'PREGUNTA_INVALIDA':
         deps.registrar('ASISTENTE_PREGUNTA_INVALIDA')
@@ -50,7 +62,9 @@ export async function manejarPeticion(req: Request, deps: DependenciasHttp): Pro
         return responder(429, { codigo: 'CUOTA_AGOTADA', motivo: r.motivo })
       case 'FALLO':
         deps.registrar(`ASISTENTE_FALLO_${r.fallo}`)
-        return responder(502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: r.fallo })
+        // El limite del proveedor (429) no es un fallo de la persona: 503, sin gastar ni su consulta ni su cuota de fallos.
+        if (r.fallo === 'LIMITE_PROVEEDOR') return responder(503, { codigo: 'PROVEEDOR_SATURADO', estadoProveedor: r.estadoHttp })
+        return responder(502, { codigo: 'FALLO_DEL_PROVEEDOR', fallo: r.fallo, estadoProveedor: r.estadoHttp })
       case 'PROPUESTA':
         deps.registrar('ASISTENTE_OK')
         return responder(200, {
@@ -58,6 +72,7 @@ export async function manejarPeticion(req: Request, deps: DependenciasHttp): Pro
           parametros: r.propuesta.parametros,
           consultasRestantes: r.consultasRestantes,
           fallosRestantes: r.fallosRestantes,
+          ...(deps.experimentos === true && r.uso !== null ? { uso: r.uso } : {}),
         })
     }
   } catch {
