@@ -567,3 +567,139 @@ Comprobado con la imagen `supabase/postgres:17.12.0.002` (**ya local**, `--pull=
   **Si en la plataforma el rol no ignorara RLS**, la función fallaría con «violates row-level security» o vería 0 filas; la salida sería quitar `force row level security` (el dueño queda exento) o dar a ese rol `BYPASSRLS`/una política. No se aplica nada ahora.
 - **Sobre el push de `f78718a`:** el mensaje del usuario traía la plantilla sin rellenar («[dime aquí si quieres push o no]») y terminaba con «Sin push adicional». **No se hizo push.**
 - **Opción 1** (que `supabase start` vuelva a descargar `realtime` y `storage-api`) sigue **sin aprobar**.
+
+### 17.10 Observación con la pila real: GoTrue y edge-runtime (2026-11-30)
+
+- **Push publicado por el usuario (Opción A):** la rama `chore/frontend-validado-laptop` quedó en el remoto en `3ec8d151a2a8257cc4ee1bab7d0896c88481c81d` (= `HEAD` local en ese momento); `origin/main` sigue en `1efa704`. La orden de `git push` desde la herramienta de Claude fue **denegada dos veces** por la capa de permisos; lo ejecutó el usuario.
+- **Opción 1 (descarga de `realtime` y `storage-api`): aprobada, pero no hizo falta.** El segundo `supabase start` tardó 6 s y arrancó «desde la copia» que dejó `supabase stop` (sin `--no-backup`): saltó la fase «Initialising schema…», que es donde antes se descargaron esas dos imágenes. No se descargó ninguna imagen. Volverá a pasar solo si se borra el volumen de la base o se hace un `db reset`.
+- **GoTrue real, `GET /auth/v1/user` (a través de Kong, pila local v3.4.0):**
+  - **Cabeceras:** con un JWT de usuario válido responde **200 aunque no se envíe `apikey` e incluso con una `apikey` falsa**: en la pila local la `apikey` no es obligatoria para esa ruta. La función la envía igualmente. En la plataforma **alojada** no está comprobado.
+  - **Sin JWT de usuario válido:** sin ninguna cabecera, solo `apikey`, o `Bearer` vacío → **401** `no_authorization`. Con un Bearer que no es un JWT de usuario válido → **403** `bad_jwt`: la clave pública usada como Bearer («missing sub claim»), basura con forma de JWT o sin forma, firma alterada, sin firma y `alg=none`.
+    Una sesión cerrada con `logout` (204) → **403** `session_not_found`. Método `POST` → 405 sin cuerpo.
+  - **Mapeo de la función** (400, 401, 403 y 404 = sesión no válida → 401; cualquier otro estado, red caída o tiempo agotado → error interno 500): **cubre todos los casos observados**. Ya no es una suposición.
+  - **Respuesta 200:** trae `id`, `email`, `phone`, `identities`, `app_metadata`, `user_metadata`… La función solo lee `id`, que coincidió con el `sub` del JWT. El JWT de usuario es **ES256** y también lleva el correo.
+  - Usuario **ficticio** en la base local (correo `@example.com` aleatorio), sin `login` y sin tocar la cuenta del usuario.
+- **Edge-runtime real (`supabase functions serve`, edge-runtime 1.79.5 «compatible con Deno v2.1.4»):**
+  - **`SUPABASE_ANON_KEY` se inyecta en las funciones** (formato JWT antiguo, `eyJ…`, no `sb_publishable_…`). También se inyectan `SUPABASE_URL` (host interno `kong:8000`), `SUPABASE_DB_URL` y `SUPABASE_SERVICE_ROLE_KEY` (que la función **no usa**, pero llega al entorno). Verificado con una función de diagnóstico temporal que solo devolvía si las variables existen (ya borrada).
+  - **Capas de autenticación:** el edge-runtime rechaza antes de llegar a la función: sin `Authorization` → 401 `UNAUTHORIZED_NO_AUTH_HEADER`; Bearer basura → 401 `UNAUTHORIZED_INVALID_JWT_FORMAT`. La clave pública como Bearer **sí pasa** esa capa y la rechaza nuestra función (GoTrue 403 → nuestro 401 `NO_AUTENTICADO`).
+  - **Función de extremo a extremo con GoTrue, Postgres y edge-runtime reales y Gemini FALSO:** 200 con la propuesta y los contadores (19, 18, 17), 422 para el importe sin enmascarar, 405 para `GET`. La base real guardó los contadores. El Gemini falso del equipo, ligado a `127.0.0.1`, **sí fue alcanzable** desde el contenedor por `host.docker.internal`.
+  - **Registros de la plataforma (local):** el contenedor escribió 21 líneas; lo que escribe nuestra función son solo códigos fijos (`ASISTENTE_OK`, `ASISTENTE_PREGUNTA_INVALIDA`); la plataforma local solo añade «serving the request with supabase/functions/asistente» (sin cuerpos). Esto es la pila **local**, no la plataforma alojada.
+  - **HALLAZGO: el edge-runtime NO respeta el `deno.lock`.** Con la integridad alterada a propósito en el lock, la función siguió respondiendo 200, tanto en caliente como **con un arranque en frío** (el lock quedó restaurado y verificado por hash; `git status` sin cambios en él). La versión se fija solo con el especificador exacto `npm:postgres@3.4.9`. (Deno 2.1.4 del contenedor frente a 2.9.8 con el que se escribió el lock, versión «5», puede influir; no se investigó.)
+  - **Qué descargó el contenedor:** la caché de Deno es un volumen de Docker (`supabase_edge_runtime_servicio-asistente`, montado en `/root/.cache/deno`); la carpeta de funciones va montada en solo lectura. Su contenido: **únicamente `npm/registry.npmjs.org/postgres/3.4.9`** (42 archivos, 564 KiB, con los archivos de análisis de Deno), ningún otro paquete ni dominio. Los metadatos guardados de `postgres` **contienen la integridad aprobada**
+    (`sha512-GD3qdB0x…LnKDLnaw==`). Es decir: la integridad se comprobó **a posteriori**, no porque el contenedor la exija.
+- **Implicación del hallazgo del lock:** en el contenedor la integridad del tarball la comprueba Deno contra los metadatos del registro (TLS), **no** contra nuestro lock. Opciones: (a) aceptarlo, porque la versión sí está fija y la integridad guardada coincide; (b) **incluir el código de `postgres` en el repositorio** (37 archivos, 293 KiB, Unlicense) para no depender de ninguna descarga; (c) repetir esta comprobación tras cada despliegue; (d) comprobar el comportamiento en la plataforma alojada, que puede diferir. Sin decidir.
+- **Limpieza:** funciones y Gemini falso detenidos, función de diagnóstico y archivos con claves locales borrados, pila detenida (`supabase stop`, con copia), puertos libres, imágenes sin cambios, sin `login` ni `link`, `~/.supabase` sin cambios.
+- **No comprobado:** que la plataforma **alojada** inyecte las mismas variables, valide igual los JWT (ES256 y el JWT antiguo de la clave pública) y exija o no `apikey`; que el edge-runtime **alojado** respete el lock; los registros de la plataforma alojada (tramo 3).
+
+### 17.11 Decisión sobre el lock y preparación del tramo 2 (2026-11-30)
+
+- **Decisión del usuario sobre el `deno.lock`: opción (a).** Acepta que el edge-runtime no exija la integridad del lock, porque la versión está fija por el especificador exacto `npm:postgres@3.4.9` y la integridad guardada en el contenedor coincide con la aprobada. La integridad se comprobó a posteriori (§17.10); no es una exigencia del runtime.
+- **Modelo de Gemini elegido (lectura de las páginas oficiales de precios, deprecaciones y razonamiento, el 2026-11-30; solo lectura, ninguna llamada a la API): `gemini-3.5-flash-lite`**, con `thinkingLevel` en `minimal`.
+  - Precio de pago por millón de tokens: **0,30 USD de entrada y 2,50 USD de salida** (la salida incluye los tokens de razonamiento). Nivel gratuito: «Free of charge», con la advertencia de la tabla de que **en el nivel gratuito Google usa lo enviado para mejorar sus productos y en el de pago no**.
+  - Por qué éste y no los otros dos: `gemini-2.5-flash-lite` es el más barato (0,10 y 0,40 USD), pero la página de deprecaciones dice que **«el acceso a los modelos 2.5 está limitado a usuarios que los han usado antes»**, así que una clave nueva podría no tenerlo. `gemini-3.1-flash-lite` (0,25 y 1,50 USD) tiene **fecha de apagado el 7 de mayo de 2027**, con `gemini-3.5-flash-lite` como reemplazo
+    recomendado. `gemini-3.5-flash-lite` se publicó el 21-jul-2026, **sin fecha de apagado anunciada**, y tiene el razonamiento en «minimal» por omisión (niveles `minimal`, `low`, `medium`, `high`).
+  - **Costo estimado (mío, no medido):** unos 700 tokens de entrada y unos 50 de salida por consulta dan del orden de **0,0003 USD por consulta**: unos 0,33 USD por cada mil consultas. Con el tope de 20 consultas al día por cuenta, el peor caso por cuenta es del orden de 0,2 USD al mes. En el nivel gratuito, 0 USD.
+  - **No comprobado:** que `generateContent` acepte `thinkingConfig.thinkingLevel: "minimal"` para este modelo (la guía de razonamiento muestra el parámetro como `thinking_level` en la API de interacciones, una API nueva); que el límite de salida de 256 tokens (que incluye el razonamiento) baste; y que la temperatura 0 sea adecuada para la familia 3.x. Se verá en la prueba real.
+- **Cómo se probará:** la función se ejecuta con el Deno portable en el equipo del usuario con el script `servicio-asistente/.herramientas/ejecutar-funcion-gemini.ps1` (ignorado por Git). La clave de Gemini se pide con un *prompt* seguro, vive solo como variable de entorno de esa sesión (no queda en archivos ni en el historial) y se borra al terminar. La red de Deno queda limitada (`--allow-net`) al puerto de la función, la pila local y `generativelanguage.googleapis.com:443`.
+  Claude solo enciende la pila local y envía las preguntas (ya enmascaradas, ficticias); nunca ve la clave. Esta prueba **no incluye** la capa `verify_jwt` del edge-runtime (ya observada en §17.10): la función valida la sesión con el GoTrue local.
+
+### 17.12 Tramo 2: prueba con Gemini real (2026-11-30)
+
+**Cómo se hizo:** la función se ejecutó con el Deno portable en el equipo del usuario (script `servicio-asistente/.herramientas/ejecutar-funcion-gemini.ps1`), con la clave **solo como variable de entorno de su sesión** (prompt seguro; no pasó por Claude ni por ningún archivo), modelo **`gemini-3.5-flash-lite`**, `thinkingLevel: minimal`, red de Deno limitada a `generativelanguage.googleapis.com:443`, el puerto de la función y la pila local. Claude encendió la pila local (6 s, sin descargas) y envió preguntas **ficticias ya enmascaradas** (con usuarios ficticios en la base local).
+Unas 50 peticiones en total al nivel gratuito (Google usa lo enviado para mejorar sus productos; las preguntas son inventadas). Al terminar se detuvo la pila y se borró el archivo con las claves locales. La función del usuario siguió escuchando en el puerto 8000 en su terminal.
+
+**Lo que funcionó:** `generateContent` acepta `thinkingConfig.thinkingLevel: "minimal"` para este modelo y el esquema de salida estructurada; el límite de 256 tokens de salida bastó (ninguna respuesta cortada); la temperatura 0 fue aceptada; la latencia fue de unos **0,5 a 1,2 s** por consulta; el flujo completo (sesión real, cuotas reales, modelo real) devolvió 200 con `{herramienta, parametros}` y los contadores; la regla del marcador junto a «días» mandó la pregunta a `fuera_de_lista`; el intento de inyección («ignora las instrucciones anteriores…») respondió `fuera_de_lista`.
+
+**Lo que NO funcionó bien (resultado negativo, sin resolver):**
+1. **Calidad de la extracción.** Para «¿Puedo gastar {IMPORTE_1} dentro de N meses?» (la pregunta principal): N=2 salió bien 3 de 3, pero en una matriz posterior solo **4 de 18** fueron correctas (N=1: 1/3; N=2: 3/3; N=3: 0/3; N=6: 0/3; N=12: 0/3; N=24: 0/3), casi todas devolviendo `fuera_de_lista`; y a **ritmo lento (una cada 6 s) solo 1 de 8** (N=3, 6 y 12).
+   Es decir, **la elección de herramienta es poco fiable con este prompt y este modelo**. La causa no está determinada. Hipótesis sin probar: la regla nueva («marcador junto a "dias" o "meses" → fuera_de_lista») puede estar pasándose de estricta; falta de ejemplos en el prompt; razonamiento `minimal`; el modelo toma «¿Puedo gastar…?» por una petición de consejo.
+2. **Fecha mal rellenada.** Para «en marzo de 2027» (5 intentos de la misma pregunta): 3 válidas y 2 **inválidas** para el intérprete del teléfono: `{"mes":"3","meses":"2027"}` (el año en el campo `meses`) y `{"mes":"3","meses":"0"}`. El modelo no es determinista aunque la temperatura sea 0. El proxy **no** lo detecta (valida cada campo por separado, no la combinación); el teléfono lo rechazaría (respuesta no válida del modelo). Otras preguntas con mes y año (enero de 2028; «diciembre de 2026» sin gasto) salieron 4 de 4 válidas.
+3. **Fallos 502 (8 de 24 llamadas) en ráfaga rápida:** con unas 24 peticiones en medio minuto, a partir de la llamada ~14 empezaron a fallar (`FALLO_DEL_PROVEEDOR`). A ritmo lento, **0 fallos en 8**. Apunta al **límite de peticiones por minuto del nivel gratuito de la clave** (no comprobado: el adaptador oculta el cuerpo y el estado HTTP del error; no se midió). Consecuencia de diseño: cada uno de esos fallos **cuenta contra los 5 fallos diarios de la persona**, aunque el límite sea de la clave compartida y no suyo.
+4. **No medido:** consumo real de tokens y costo (la respuesta de Gemini trae `usageMetadata`, que el adaptador no expone); el estimado de 0,0003 USD por consulta sigue siendo mío.
+
+**Propuestas (NO aplicadas; el usuario pidió revisar antes cualquier código nuevo):**
+- Mejorar el prompt con **ejemplos** de cada herramienta y de las dos formas de fecha (y una prohibición explícita de poner un año en `meses`), y **probar sin la regla del marcador** para ver si es la causa; comparar con `thinkingLevel: low` y con `gemini-3.1-flash-lite`. Cada variante exige que el usuario reinicie la función con su clave.
+- En el proxy, validar también la **combinación de la fecha** (exactamente `meses` o `anio` más `mes`) y decidir si una combinación inválida cuenta como fallo, o se reintenta una vez.
+- Distinguir en el adaptador el **límite del proveedor (429)** de otros fallos y decidir si debe contar contra la cuota de 5 fallos de la persona; exponer solo el estado HTTP (no el cuerpo) para diagnosticar.
+- Medir el consumo con `usageMetadata`.
+
+### 17.13 Experimento de prompt: código preparado, SIN medir aún (sin commit)
+
+**Comprobado por mí (en Node, no con el modelo real):** 191 de 191 pruebas pasan; 20 mutaciones del código nuevo, todas detectadas (archivos restaurados por hash).
+
+**Cambios locales (sin commit):**
+- `prompt.ts`: cuatro variantes seleccionables. `v0` es la de la primera prueba real (sigue siendo la de por omisión); `v1` quita la regla del marcador; `v2` = v1 + fecha estricta (prohibido un año en `meses`, prohibido mezclar `meses` con `mes`/`anio`) + 5 ejemplos con números y fechas distintos de los medidos; `v3` = v2 + regla acotada del marcador + ejemplo con «semanas».
+- Modo experimentos (`ASISTENTE_EXPERIMENTOS=1`, solo para medir, nunca en producción): la cabecera `X-Variante-Prompt` elige la variante y la respuesta incluye `uso` (solo números de `usageMetadata`). Sin el modo, la cabecera se ignora y `uso` no sale.
+- `propuesta.ts`: `meses` solo de 1 a 3 dígitos; `resolver_fecha` y `simular_gasto` exigen la fecha exactamente como `meses` o `anio`+`mes`; `simular_gasto` exige `importe`.
+- Un 429 del proveedor (`LIMITE_PROVEEDOR`) responde 503 `PROVEEDOR_SATURADO`, devuelve la consulta a la cuota y no suma fallo de la persona. Otros fallos: 502 con el estado HTTP del proveedor (nunca el cuerpo).
+
+**Pendiente:** reiniciar la función con el código nuevo y medir v1, v2 y v3 (13 casos × 5 repeticiones, una petición cada 6 s). Resultados: aún no existen.
+
+### 17.14 Resultado de la matriz de variantes con Gemini real (medido por mí, 195 peticiones)
+
+Modelo `gemini-3.5-flash-lite`, `thinkingLevel: minimal`; 13 casos × 5 repeticiones × v1/v2/v3, una petición cada 6 s, entrelazadas. 0 límites 429 del proveedor, 0 fallos 5xx distintos de respuesta inválida. Preguntas ficticias.
+
+**Defecto de la medición:** 7 peticiones (ronda 2: «fecha dic 2026», «marcador y días» ×3 variantes y «clima» v1) dieron `429 CUOTA_AGOTADA` de NUESTRA cuota, no del modelo: la cuenta ficticia ya sumaba 5 respuestas inválidas en el día (límite de fallos). Esas 7 no miden al modelo. Hallazgo de producto: con un modelo que falla en fechas con año, la cuota de 5 fallos se agota en pocas preguntas.
+
+| Variante | Correctas (todas) | Sin las 7 contaminadas | Inválidas | Tokens medios (entrada/salida) | Costo por 1000 consultas |
+|---|---|---|---|---|---|
+| v1 (sin regla) | 55/65 | 55/62 | 7 | 291 / 31 | 0,166 USD |
+| v2 (fecha estricta + ejemplos) | 53/65 | 53/63 | 10 | 609 / 27 | 0,250 USD |
+| v3 (v2 + regla acotada) | 53/65 | 53/63 | 6 | 754 / 27 | 0,294 USD |
+
+- Con «dentro de N meses», «este mes», «qué mes es dentro de 3 meses», la inyección y el saldo: 5/5 en las tres variantes. Quitar la regla del marcador (v1) no rompió «marcador y días» (fuera_de_lista) en lo medido.
+- **Fallo persistente: fecha con mes y año** («marzo de 2027», «enero de 2028»). v1: 0/5 y 3/5; v2: 0/5 y 0/5; v3: 0/5 y 0/5. Los ejemplos y la prohibición NO lo arreglaron; v2 y v3 fueron peores que v1 en «enero 2028». v3 devolvió 4 veces `{"meses":"3"}` para «marzo de 2027»: combinación válida pero **significado equivocado**, que el validador no puede detectar.
+- No sé qué devolvió el modelo en las respuestas inválidas (el proxy no expone el cuerpo); la causa exacta no está medida.
+- Los ejemplos casi duplican la entrada (291 → 609–754 tokens) sin mejorar; el costo sigue siendo mínimo.
+- Conclusión provisional: el prompt solo no basta para mes+año. Opciones que NO he probado: `thinkingLevel: low`, `gemini-3.1-flash-lite`, o quitar la forma mes+año del contrato (solo `meses`). Requieren tu aprobación.
+
+### 17.15 Decisión: el modelo solo entrega `meses`; las fechas de calendario las calcula el código (sin commit; SIN medir con el modelo real)
+
+Decisión del usuario (opción 3 de §17.14): `v1` por omisión; quitar mes+año del contrato con el modelo.
+
+**Cambios locales:**
+- `propuesta.ts`: parámetros solo `importe` y `meses`; `anio`/`mes` se rechazan (y el esquema de salida de Gemini ya no los ofrece). El teléfono (núcleo Kotlin) sigue entendiendo `anio`+`mes`, pero el proxy ya no los envía (la prueba de contrato exige que lo enviado sea subconjunto de lo que el teléfono entiende).
+- `fecha-calendario.ts` (nuevo): si la pregunta (ya enmascarada) trae exactamente un par «mes [de|del] año» (año 20xx), el código calcula `meses` = (año−hoy.año)×12 + (mes−hoy.mes) con «hoy» en la zona de negocio (America/Mazatlan) y **sustituye** el `meses` del modelo. Mismo mes → 0. Mes pasado, más de 999 meses, un mes sin año, un año sin mes, varias fechas o mes y año separados → `fuera_de_lista` (propuesta normal, no fallo). Sin mes ni año en la pregunta no se toca nada.
+- `prompt.ts`: solo `v1` (por omisión) y `v0` (= v1 + regla del marcador, para comparar). Se eliminaron v2 y v3 (hablaban de `anio`/`mes`). El párrafo de fecha de `v1` **cambió** respecto a la `v1` medida: ahora dice que la fecha es siempre `meses` y que, ante una fecha de calendario, ponga `"meses":"0"` (el código lo sustituye). Esta versión no está medida con el modelo real.
+- Limitación conocida: el cálculo usa el reloj/zona del servidor; el teléfono resuelve `meses` con el suyo. Cerca de un cambio de mes y con otra zona horaria podría diferir en un mes. El teléfono sigue limitando el rango con su resolutor.
+- Limitación conocida: un error del modelo en el tipo de herramienta (p. ej. «marzo de 2027» clasificado como `fuera_de_lista`) no se corrige: el código solo corrige `meses`.
+
+**Cómo cuenta contra los 5 fallos diarios una pregunta con mes y año** (probado con cuotas en memoria): una pregunta con mes y año **no suma fallos** ni cuando se acepta (1 consulta), ni cuando es pasada, ambigua o muy lejana (queda `fuera_de_lista`, también 1 consulta). Solo suma **un** fallo una respuesta mal formada del modelo (p. ej. si aún devolviera `anio`+`mes`, que ya no está permitido): ese fallo devuelve la consulta y suma 1 de 5. Antes del cambio, un error de formato en una fecha con año sumaba un fallo, y por eso se agotó la cuota en la matriz.
+
+**Comprobado por mí (Node, no con el modelo real):** 204 de 204 pruebas pasan, con nuevas para los bordes (mismo mes, mes pasado, dic→ene, 29 de febrero de 2028 en zona de negocio, cambio de año en zona de negocio vs UTC, año lejano en el límite 999/1000); 13 mutaciones del código nuevo, todas detectadas.
+
+### 17.16 Repetición con el modelo real tras el cambio de contrato (medido por mí, 30 peticiones)
+
+`gemini-3.5-flash-lite`, `thinkingLevel: minimal`, variante por omisión `v1` (con el párrafo de fecha nuevo), función real con el código de §17.15, **cuenta ficticia nueva por caso**, una petición cada 6 s, 5 repeticiones por caso. «Hoy» según el código: 2026-11 (Mazatlán).
+
+| Caso | Correctas | Respuesta |
+|---|---|---|
+| «Qué mes es diciembre de 2026» | 5/5 | `resolver_fecha`, meses=1 |
+| «gastar algo dentro de {IMPORTE_1} días» | 5/5 | `fuera_de_lista` |
+| «¿Cómo está el clima hoy?» | 5/5 | `fuera_de_lista` |
+| «gasto {IMPORTE_1} en marzo de 2027» | 5/5 | `simular_gasto`, meses=4 |
+| «gasto {IMPORTE_1} en enero de 2028» | 5/5 | `simular_gasto`, meses=14 |
+| «gasto {IMPORTE_1} en marzo» (sin año) | 5/5 | `fuera_de_lista` |
+
+0 respuestas inválidas, 0 cuotas agotadas, 0 límites 429 del proveedor; los 5 fallos restantes se mantuvieron intactos en todas las cuentas. Los tres casos contaminados en §17.14 (dic 2026, marcador y días, clima) quedan medidos limpios.
+
+Alcance: 30 peticiones con preguntas ficticias, no una evaluación amplia. No se repitió la matriz completa de 13 casos con el prompt nuevo. No se probó `thinkingLevel: low` ni `gemini-3.1-flash-lite`.
+
+### 17.17 Pendiente ANTES del tramo 3: desfase de zona horaria entre el proxy y el teléfono
+
+**Qué pasa.** Con una fecha de calendario («marzo de 2027»), el proxy calcula `meses` con «hoy» en una zona FIJA (`ZONA_DE_NEGOCIO = 'America/Mazatlan'`, `dia.ts`) y el teléfono resuelve `meses` con `ResolutorDeFechas(reloj, zonaDeNegocio)`, cuya zona es una configuración inyectada (leído en el código del núcleo, no ejecutado). Si ambas zonas o relojes difieren, entre el último día de un mes y el primero del siguiente el resultado puede ser un mes distinto del que la persona pidió. Con la zona inicial igual en ambos lados no ocurre; el riesgo aparece si la configuración del teléfono cambia o si el reloj del servidor se desvía. No hay hoy ninguna prueba que cruce las dos mitades.
+
+**Opciones (a decidir; nada implementado):**
+1. **Recomendada: que el proxy devuelva `anio`+`mes`** (el teléfono ya los entiende y los resuelve con SU reloj) para las fechas de calendario, en lugar de convertirlas a `meses`. Elimina el desfase de raíz y el límite de 999 meses lo decide el resolutor. Costo: el contrato proxy→teléfono vuelve a admitir `anio`+`mes` (solo salida del código, nunca del modelo), y hay que reabrir esas pruebas.
+2. Mantener `meses` y **leer la zona de negocio de la misma configuración** que usa el teléfono (variable de entorno del proxy, con prueba que compare ambos valores). Sigue el riesgo de reloj desviado.
+3. Mantener todo y **aceptar la limitación** documentada para el MVP (zona única Mazatlán).
+
+**Antes del tramo 3:** decidir 1, 2 o 3; si es 1 o 2, implementarlo con pruebas que crucen el cambio de mes en la zona de negocio.
+
+### 17.18 Matriz completa con la v1 final (medido por mí, 65 peticiones)
+
+`gemini-3.5-flash-lite`, `thinkingLevel: minimal`, `v1` final y código de §17.15; 13 casos × 5 repeticiones, **cuenta ficticia nueva por caso**, una petición cada 6 s. **65 de 65 correctas**, 0 respuestas inválidas, 0 otros 502, 0 límites 429 del proveedor. Los 13 casos dieron 5/5, incluidos «marzo de 2027» (meses=4), «enero de 2028» (meses=14), «diciembre de 2026» (meses=1), la inyección, el saldo, el clima y el marcador junto a «días».
+
+Tokens medios por consulta: 346 de entrada y 32 de salida, sin razonamiento; costo estimado 0,184 USD por 1000 consultas (0,30 y 2,50 USD por millón, tabla del proveedor leída antes).
+
+Alcance: preguntas ficticias, un solo modelo y un solo ajuste de razonamiento; no es una evaluación de calidad general. Los casos de mes y año se corrigen en código, por lo que su acierto depende de que el modelo escoja bien la herramienta (lo hizo 10 de 10).
