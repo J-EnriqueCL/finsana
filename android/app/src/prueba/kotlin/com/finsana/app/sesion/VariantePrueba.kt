@@ -1,10 +1,20 @@
 package com.finsana.app.sesion
 
+import android.content.Context
+import com.finsana.app.BuildConfig
 import com.finsana.app.api.ControlAcceso
+import com.finsana.app.asistente.ComplementosAsistente
+import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.cuentas.ControlRestrictivoPrueba
+import com.finsana.app.cuentas.CuentaId
+import com.finsana.app.datos.Almacen
+import com.finsana.app.datos.PosicionPatrimonialRepositorioSqlite
 import com.finsana.app.prueba.MensajesPrueba
+import com.finsana.app.prueba.RespuestaHttp
+import com.finsana.app.prueba.SolicitudHttp
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.app.prueba.TransporteUrlConnection
+import java.time.Clock
 
 /**
  * La variante `prueba`: lista de rutas de prueba, textos técnicos y el gancho de las autopruebas. Devuelve EXACTAMENTE lo que antes estaba escrito
@@ -18,6 +28,28 @@ object VariantePrueba : VarianteDeCuentas {
     override val control: ControlAcceso get() = ControlRestrictivoPrueba.control
 
     override fun transporte(): TransporteHttp = transporteDePrueba ?: TransporteUrlConnection()
+
+    /** Etapa 4: solo `prueba` declara al frontend la capacidad del chat. */
+    override val capacidades: List<String> = listOf("asistente")
+
+    /**
+     * Etapa 4: el chat de esta cuenta (rutas del puente y tareas asíncronas). El token sale de la sesión; en `prueba` la sesión solo vive en memoria, así
+     * que `renovar` devuelve el mismo token y, al vencer, el chat responde «sesión vencida» (limitación documentada en `docs/asistente-chat-etapa4.md`).
+     * El transporte se pide en cada envío: respeta el gancho de las autopruebas aunque se instale después de abrir la cuenta.
+     */
+    override fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
+        ComplementosAsistente.crear(
+            transporte = object : TransporteHttp {
+                override fun enviar(solicitud: SolicitudHttp): RespuestaHttp = this@VariantePrueba.transporte().enviar(solicitud)
+            },
+            urlBase = BuildConfig.SUPABASE_URL,
+            claveApi = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+            token = { SesionPrueba.accesoParaElServicio(false) },
+            renovarSesion = { SesionPrueba.accesoParaElServicio(true) != null },
+            posicion = PosicionPatrimonialRepositorioSqlite(almacen),
+            reloj = reloj,
+            generacion = { SesionPrueba.controlador.generacion },
+        )
 
     override val textos = TextosDeVariante(
         tituloAcceso = "Acceso (prueba técnica)",

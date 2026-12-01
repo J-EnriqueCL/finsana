@@ -11,7 +11,30 @@ import com.finsana.finanzas.domain.ResultadoInterpretacion
 import com.finsana.finanzas.domain.TextoDeRespuesta
 
 /**
- * ETAPA 4 (bloque 4.1), SOLO variante `prueba`: el flujo de una pregunta escrita, de punta a punta, SIN red ni Android.
+ * Los TRES pasos de una pregunta, separados porque corren en hilos distintos (`docs/asistente-chat-etapa4.md` §7):
+ *  - [preparar]: hilo de DATOS. Extrae y enmascara los importes; si el mensaje no se puede enviar, responde sin red.
+ *  - [consultarProxy]: hilo de RED. Es el único paso que bloquea (hasta unos 25 s, y hasta ~50 s si hay que renovar la sesión). NO toca la base.
+ *  - [completar]: hilo de DATOS. Valida la propuesta, ejecuta las herramientas (leen la base, que exige el hilo de datos) y redacta.
+ */
+interface PasosDeConsulta {
+    fun preparar(texto: String): Preparacion
+
+    fun consultarProxy(extraccion: ResultadoExtraccion.Enmascarada): RespuestaDelProxy
+
+    fun completar(extraccion: ResultadoExtraccion.Enmascarada, respuesta: RespuestaDelProxy): ResultadoDeConsulta
+}
+
+/** El resultado de [PasosDeConsulta.preparar]: responder ya, o consultar al proxy (y guardar la extracción para [PasosDeConsulta.completar]). */
+sealed interface Preparacion {
+    /** Se responde sin llamar al proxy (mensaje rechazado en el teléfono). */
+    class Local(val resultado: ResultadoDeConsulta) : Preparacion
+
+    /** Hay que consultar al proxy con [ResultadoExtraccion.Enmascarada.textoSeguro]. La extracción guarda los importes reales: no sale del teléfono. */
+    class AlProxy(val extraccion: ResultadoExtraccion.Enmascarada) : Preparacion
+}
+
+/**
+ * ETAPA 4 (bloques 4.1 y 4.3), SOLO variante `prueba`: el flujo de una pregunta escrita, de punta a punta.
  *
  *  1. El teléfono extrae y enmascara los importes. Si el mensaje no se puede enviar (palabras, formato no reconocido, llaves, vacío, largo) se responde
  *     aquí mismo y **no se llama al proxy**.
@@ -21,7 +44,8 @@ import com.finsana.finanzas.domain.TextoDeRespuesta
  *  4. Toda salida del proxy que no es una propuesta (cuota, rechazo, sesión, red, servicio caído) se convierte en una respuesta local con su aviso.
  *
  * Los textos son los de las plantillas del núcleo y los de [AvisosDelAsistente] (provisionales). Esta clase no registra ni guarda nada.
- * [ClienteDelProxy.consultar] puede bloquear hasta el tiempo límite: el orquestador completo debe ejecutarse FUERA del hilo de datos (bloque 4.3).
+ * [consultar] ejecuta los tres pasos seguidos en el hilo que lo llame (las pruebas y el uso síncrono); en la app los pasos se reparten entre hilos
+ * con [TareasDelAsistente].
  */
 class OrquestadorDeConsulta(
     private val extractor: ExtractorDeImportes,
@@ -29,20 +53,29 @@ class OrquestadorDeConsulta(
     private val asistente: AsistenteGuiado,
     private val avisos: AvisosDelAsistente,
     private val cliente: ClienteDelProxy,
-) {
+) : PasosDeConsulta {
 
-    fun consultar(texto: String): ResultadoDeConsulta {
-        val extraccion = when (val e = extractor.enmascarar(texto)) {
-            is ResultadoExtraccion.Rechazada -> return rechazada(asistente.mensajeRechazado(e.motivo))
-            is ResultadoExtraccion.Enmascarada -> e
+    /** Los tres pasos seguidos, en el hilo actual. */
+    fun consultar(texto: String): ResultadoDeConsulta = when (val p = preparar(texto)) {
+        is Preparacion.Local -> p.resultado
+        is Preparacion.AlProxy -> completar(p.extraccion, consultarProxy(p.extraccion))
+    }
+
+    override fun preparar(texto: String): Preparacion =
+        when (val e = extractor.enmascarar(texto)) {
+            is ResultadoExtraccion.Rechazada -> Preparacion.Local(rechazada(asistente.mensajeRechazado(e.motivo)))
+            is ResultadoExtraccion.Enmascarada -> Preparacion.AlProxy(e)
         }
-        val respuesta = try {
-            cliente.consultar(extraccion.textoSeguro)
-        } catch (e: Exception) {
-            // Ni el mensaje ni la causa de la excepción salen de aquí: podrían llevar texto de la pregunta.
-            RespuestaDelProxy.ServicioNoDisponible("CLIENTE_ERROR")
-        }
-        return when (respuesta) {
+
+    override fun consultarProxy(extraccion: ResultadoExtraccion.Enmascarada): RespuestaDelProxy = try {
+        cliente.consultar(extraccion.textoSeguro)
+    } catch (e: Exception) {
+        // Ni el mensaje ni la causa de la excepción salen de aquí: podrían llevar texto de la pregunta.
+        RespuestaDelProxy.ServicioNoDisponible("CLIENTE_ERROR")
+    }
+
+    override fun completar(extraccion: ResultadoExtraccion.Enmascarada, respuesta: RespuestaDelProxy): ResultadoDeConsulta =
+        when (respuesta) {
             is RespuestaDelProxy.Propuesta -> deLaPropuesta(respuesta, extraccion)
             is RespuestaDelProxy.PreguntaInvalida -> rechazada(textoDelRechazoDelProxy(respuesta.motivo))
             is RespuestaDelProxy.CuotaAgotada -> local(
@@ -53,7 +86,6 @@ class OrquestadorDeConsulta(
             RespuestaDelProxy.SesionVencida -> local(AvisoDelAsistente.SESION, avisos.sesionVencida())
             RespuestaDelProxy.SinRed -> local(AvisoDelAsistente.SIN_RED, avisos.sinConexion())
         }
-    }
 
     private fun deLaPropuesta(p: RespuestaDelProxy.Propuesta, extraccion: ResultadoExtraccion.Enmascarada): ResultadoDeConsulta {
         val texto: TextoDeRespuesta

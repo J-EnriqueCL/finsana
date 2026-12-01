@@ -139,3 +139,32 @@ Herramientas para medir (`aapt2`, `apkanalyzer`): **no verificado que estén ins
 - **D8.** Límite de gasto de la clave de Gemini nueva y si se rota al terminar.
 - **D9.** Dónde enlazar la pantalla en la interfaz (propuesto: página «Más») y el nombre en pantalla (hoy «Asistente» ya nombra a «Analizar mes»; propongo «Chat financiero» o similar).
 - **D10.** Si se adelanta la primera pasada de 4.8 (no regresión) justo tras 4.3, como se propone.
+
+## 7. Notas de implementación del bloque 4.3 (2026-12-01)
+
+Leído en el código y comprobado con pruebas de JVM (nada se ejecutó en un teléfono ni contra el proxy alojado).
+
+### Los hilos: el orquestador se parte en tres pasos
+- **[L]** Todo acceso a SQLite exige estar en el único hilo de datos (`EjecutorDatos.exigirHilo`, la comprobación que usa `Almacen`). Las herramientas del asistente leen la base, y la llamada al proxy puede tardar decenas de segundos.
+- Por eso `OrquestadorDeConsulta` quedó en tres pasos (`PasosDeConsulta`): `preparar` (hilo de datos: extrae importes; un mensaje rechazado se responde sin red), `consultarProxy` (hilo de red: **no toca la base**) y `completar` (hilo de datos: intérprete, herramientas y plantillas). `TareasDelAsistente` los reparte; `consultar(texto)` los ejecuta seguidos para las pruebas.
+- Una consulta es una **tarea**: `POST /asistente/mensajes` responde `202` con un `tarea` (o `200` con la respuesta si el mensaje se rechaza en el teléfono) y la pantalla pregunta con `GET /asistente/mensajes/{tarea}`; `completar` corre en esa pregunta, nunca en la red.
+
+### Tiempos de espera (a tener en cuenta en la pantalla, bloque 4.4)
+- **[L]** `TransporteUrlConnection` usa 10 s de conexión más 15 s de lectura: una sola llamada puede tardar **unos 25 s** (no los 15 s que suponía el plan).
+- **[L]** Ante un `401` el cliente renueva la sesión una vez y reintenta una vez: hasta **dos envíos más la renovación, del orden de 50 s** en el peor caso.
+- El cliente no tiene un límite global por consulta; la pantalla debe esperar **más que ese peor caso** (propuesta: un tope de 60 s con aviso de «sigue consultando») y ofrecer el modo guiado mientras tanto. **[S]** No se midió ningún tiempo real.
+
+### Limitación de la sesión en `prueba`
+- **[L]** En `prueba` la sesión solo vive en memoria (`SoloEnMemoria`, `persistente = false`) y `SesionPrueba.accesoParaElServicio(renovar = true)` devuelve **el mismo token** en ese caso: no hay renovación real.
+- Consecuencia: pasado el vencimiento del token de acceso (**[S]** en Supabase suele ser 1 h; no verificado en este proyecto) el chat responde «sesión vencida» y hay que cerrar sesión y volver a entrar. Se acepta como limitación de la variante de prueba; arreglarlo exigiría editar `SesionPrueba` en `src/cuentas`, que también compilan las variantes comerciales, y no se hizo.
+
+### Otras reglas del 4.3
+- Una sola consulta en la red por cuenta (`409 ASISTENTE_OCUPADO`); hasta 20 tareas por cuenta, caducan a los 10 minutos y se descartan al cerrar la cuenta; el identificador es un UUID aleatorio.
+- Una respuesta del proxy que llega con la cuenta cerrada o con otra generación de sesión **se descarta sin ejecutar `completar`**; se comprueba al llegar y otra vez al consultar. Una tarea terminada solo conserva el resultado (se suelta la extracción con los importes reales).
+- Rutas nuevas en esta etapa: `POST /asistente/mensajes` y `GET /asistente/mensajes/{tarea}` (el modo guiado del bloque 4.5 añadirá `GET /asistente/menu` y `POST /asistente/guiado`). Van en `ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE`, **aparte** de las 38 de `RUTAS_PERMITIDAS` (que siguen siendo exactamente las mismas, con las 6 denegadas): el control de `prueba` permite 40.
+- `AvisosProvisionales` (sesión vencida, sin conexión, servicio no disponible y carácter no permitido) existe solo para que el cableado funcione; los textos se revisan y se fijan en el bloque 4.6.
+- La zona de negocio del asistente es una constante duplicada (`America/Mazatlan`) porque `Composicion.ZONA` es privada.
+- **No hay prueba de unidad de `VariantePrueba.complementos(...)`** (necesita un `Almacen` de Android): su cableado real queda para la prueba de extremo a extremo (4.7).
+
+### Cuidado con las pruebas de mutación en PowerShell 5.1
+Al preparar este bloque se descubrió que `Start-Process -PassThru` seguido de `WaitForExit(tiempo)` deja `ExitCode` vacío, y que un veredicto basado en `ExitCode -ne 0` marcaba «detectada» sin que ninguna prueba fallara. El veredicto correcto se toma del texto `BUILD SUCCESSFUL` / `BUILD FAILED`. Con ese método se **repitieron** las mutaciones del bloque 4.2 (13 de las 14 originales más 2 reescritas, todas detectadas) y se hicieron las del 4.3.

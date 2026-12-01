@@ -277,4 +277,48 @@ class OrquestadorDeConsultaTest {
         orquestador(cliente).consultar("¿Qué mes es dentro de 12 meses?")
         assertEquals(listOf("¿Qué mes es dentro de 12 meses?"), cliente.enviados)
     }
+
+    // ---- bloque 4.3: los tres pasos por separado -------------------------------------------------------------------------------
+
+    @Test
+    fun `preparar rechaza en local sin llamar al cliente y prepara para el proxy lo demas`() {
+        val cliente = ClienteFalso { error("no debe llamarse") }
+        val o = orquestador(cliente)
+        val local = o.preparar("Quiero gastar cinco mil pesos") as Preparacion.Local
+        assertEquals(AvisoDelAsistente.MENSAJE_RECHAZADO, local.resultado.aviso)
+        val alProxy = o.preparar("¿Puedo gastar 5,000 dentro de 2 meses?") as Preparacion.AlProxy
+        assertEquals("¿Puedo gastar {IMPORTE_1} dentro de 2 meses?", alProxy.extraccion.textoSeguro)
+        assertTrue("preparar no llama al cliente", cliente.enviados.isEmpty())
+    }
+
+    @Test
+    fun `consultarProxy solo llama al cliente con el texto seguro y convierte una excepcion en servicio no disponible`() {
+        val o = orquestador(ClienteFalso { gasto2Meses })
+        val e = (o.preparar("¿Puedo gastar 5,000 dentro de 2 meses?") as Preparacion.AlProxy).extraccion
+        assertEquals(gasto2Meses, o.consultarProxy(e))
+        val roto = orquestador(ClienteFalso { throw IllegalStateException("TEXTO_QUE_NO_DEBE_SALIR") })
+        assertEquals(RespuestaDelProxy.ServicioNoDisponible("CLIENTE_ERROR"), roto.consultarProxy(e))
+    }
+
+    @Test
+    fun `completar usa el importe real que guardo preparar y es lo mismo que consultar de una vez`() {
+        val cliente = ClienteFalso { gasto2Meses }
+        val o = orquestador(cliente)
+        val e = (o.preparar("¿Puedo gastar 5,000 dentro de 2 meses?") as Preparacion.AlProxy).extraccion
+        val porPasos = o.completar(e, o.consultarProxy(e))
+        assertEquals(asistente.simularGasto(BigDecimal(5000), EnMeses(2)), porPasos.respuesta)
+        assertEquals(porPasos, orquestador(ClienteFalso { gasto2Meses }).consultar("¿Puedo gastar 5,000 dentro de 2 meses?"))
+    }
+
+    @Test
+    fun `completar convierte cada respuesta del proxy que no es propuesta en su aviso sin tocar el cliente`() {
+        val cliente = ClienteFalso { error("no debe llamarse") }
+        val o = orquestador(cliente)
+        val e = (o.preparar("¿Qué mes es dentro de 3 meses?") as Preparacion.AlProxy).extraccion
+        assertEquals(AvisoDelAsistente.CUOTA_FALLOS, o.completar(e, RespuestaDelProxy.CuotaAgotada(MotivoCuotaAgotada.FALLOS)).aviso)
+        assertEquals(AvisoDelAsistente.SESION, o.completar(e, RespuestaDelProxy.SesionVencida).aviso)
+        assertEquals(AvisoDelAsistente.SIN_RED, o.completar(e, RespuestaDelProxy.SinRed).aviso)
+        assertEquals(AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, o.completar(e, RespuestaDelProxy.ServicioNoDisponible("X")).aviso)
+        assertTrue(cliente.enviados.isEmpty())
+    }
 }
