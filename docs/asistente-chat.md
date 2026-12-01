@@ -718,3 +718,13 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 **No comprobado:** no se ejecutó el intérprete ni el resolutor Kotlin con la salida real del proxy (solo se compara forma y nombres); no hubo prueba de extremo a extremo con el teléfono.
 
 **¿Hay que repetir la medición del modelo?** No para el modelo: su entrada, el prompt y el esquema son los mismos, y la sustitución ocurre después de su respuesta. Lo que sí valdría la pena antes del tramo 3 es una comprobación de extremo a extremo con el núcleo Kotlin real (p. ej. una prueba que alimente `InterpreteDeLlamadaPropuesta` y `ResolutorDeFechas` con las salidas de este proxy), que no he hecho.
+
+### 17.20 Prueba de extremo a extremo proxy → núcleo Kotlin para fechas de calendario (sin commit)
+
+`backend/src/test/kotlin/com/finsana/finanzas/domain/ProxyYTelefonoFechasTest.kt` alimenta al `InterpreteDeLlamadaPropuesta` y al `ResolutorDeFechas` **reales** (sin modificarlos) con las salidas reales del proxy (`procesarConsulta` con un modelo simulado), guardadas en `servicio-asistente/pruebas/salidas-del-proxy.json`. La prueba de Node `salidas-del-proxy.test.ts` falla si ese JSON está desactualizado (se regenera con `node pruebas/salidas-del-proxy.ts --escribir`).
+
+**Resultado medido por mí (Gradle `--offline`, sin descargas): 9 de 9 pasan, 0 fallos; no se encontró ningún defecto.** Cubre: marzo de 2027 (importe real 5000, 4 meses desde el 29-nov-2026), mes actual (0), mes pasado (`MES_PASADO`), diciembre→enero (1 mes desde el 15-dic; 2 desde el 29-nov), cambio de mes por zona de negocio y no por UTC (2027-01-01T05:00Z sigue siendo diciembre en Mazatlán), horizonte (24 meses sí; 25 y 2099 → `FUERA_DE_HORIZONTE`), `resolver_fecha`, mes sin año (`fuera_de_lista`) y fecha relativa. También comprueba que el enmascarado del teléfono (`ExtractorDeImportes`) produce exactamente la pregunta que vio el proxy. Mutación: cambiar `mes` 3→4 en el JSON hace fallar la prueba.
+
+**Cuidado:** Gradle no considera el JSON entrada de la tarea `test`: si solo cambia el JSON, `gradlew test` puede decir «UP-TO-DATE» y no ejecutar nada (lo observé). Para forzarla: `.\gradlew.bat cleanTest test --tests "com.finsana.finanzas.domain.ProxyYTelefonoFechasTest"`.
+
+**Límites:** el modelo es simulado y el JSON se lee de un archivo; no hay red, ni Gemini, ni teléfono real, ni se ejecutó la suite completa del backend.
