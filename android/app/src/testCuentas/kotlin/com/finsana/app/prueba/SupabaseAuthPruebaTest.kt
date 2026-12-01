@@ -18,6 +18,8 @@ class SupabaseAuthPruebaTest {
 
     private val url = "https://proyecto-ficticio.supabase.co"
     private val clave = "sb_publishable_CLAVE_FICTICIA_DE_PRUEBA"
+    /** Marcador FALSO: lo unico que importa es el prefijo, que es lo que el codigo rechaza. No es una clave. */
+    private val claveSecretaFalsa = "sb_secret_" + "SOLO_PARA_PRUEBAS_NO_ES_UNA_CLAVE"
     private val contrasena = "contraseña \"rara\" \\ con ñ y 日本"
     private val tokenFicticio = "TOKEN_DE_ACCESO_FICTICIO_123"
 
@@ -134,7 +136,7 @@ class SupabaseAuthPruebaTest {
     fun `una URL no https o una clave secreta se rechazan antes de enviar nada`() {
         val t = responde(200, exitoJson)
         assertEquals(ProblemaConfig.URL_NO_SEGURA, (cliente(t, "http://x.supabase.co").iniciarSesion("a@b.c", "x") as ResultadoAcceso.SinConfiguracion).problema)
-        assertEquals(ProblemaConfig.CLAVE_SECRETA, (cliente(t, url, "sb_secret_ALGO").iniciarSesion("a@b.c", "x") as ResultadoAcceso.SinConfiguracion).problema)
+        assertEquals(ProblemaConfig.CLAVE_SECRETA, (cliente(t, url, claveSecretaFalsa).iniciarSesion("a@b.c", "x") as ResultadoAcceso.SinConfiguracion).problema)
         val cuerpoJwt = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"role":"service_role"}""".toByteArray())
         assertEquals(ProblemaConfig.CLAVE_SECRETA, (cliente(t, url, "eyJhbGciOiJIUzI1NiJ9.$cuerpoJwt.firma").iniciarSesion("a@b.c", "x") as ResultadoAcceso.SinConfiguracion).problema)
         val anon = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"role":"anon"}""".toByteArray())
