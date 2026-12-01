@@ -774,7 +774,7 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 
 **Decisiones que le tocan al usuario**
 1. Proyecto de Supabase: propuesta de un proyecto **nuevo y desechable**, sin datos reales, que se borra al terminar (límites del plan gratuito en §9: pausa tras una semana sin actividad).
-2. Token de acceso de alcance limitado: confirmar en la documentación oficial si el token personal puede limitarse a un proyecto u organización (no está comprobado); el usuario lo crea y lo pone solo en su sesión de terminal, nunca en archivos ni en esta conversación.
+2. Token de acceso: la ayuda de `login` (CLI 3.4.0) solo acepta un token **de usuario** y rechaza los de proyecto u organización. **No está verificado** si un token se puede limitar a un proyecto. Mitigación a registrar: usar una cuenta u organización de Supabase **aparte**, solo con el proyecto desechable, y **revocar el token al terminar**. El usuario lo crea y lo pone solo en su sesión de terminal, nunca en archivos ni en esta conversación.
 3. `.claude/settings.json`: decidir si se conserva `defaultMode: acceptEdits` y la política de permisos, se revierte o se compromete aparte. Hasta entonces nadie lo toca.
 4. Aprobar el uso de red hacia el proyecto de Supabase y hacia `generativelanguage.googleapis.com`.
 
@@ -786,15 +786,18 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 - La migración `cuota_asistente` (RLS forzada sin políticas) y que el rol de conexión de `SUPABASE_DB_URL` pueda usar la tabla.
 - Que los límites del nivel gratuito de Gemini y de Supabase no se toquen con el ritmo de prueba (una petición cada 6 s).
 
-**Comandos que se usarían (solo listados; validar las opciones con `--help` de la versión instalada, v3.4.0 local, antes de ejecutar)**
+**Comandos que se usarían (solo listados; NO validados: las opciones solo se vieron en `--help` del CLI 3.4.0 local, sin ejecutar ningún comando)**
 ```
-supabase login                                   (lo ejecuta el usuario)
-supabase projects create <nombre> --org-id <id> --region <region>
+supabase login                                   (lo ejecuta el usuario; solo token de usuario)
+supabase projects create <nombre> --org-id <id> --db-password <CONTRASEÑA> --region <region>   (el ejemplo de la ayuda usa --db-password; <CONTRASEÑA> es un marcador)
 supabase link --project-ref <ref>
-supabase db push                                 (aplica la migración de cuota_asistente)
+supabase db push --dry-run --remote              (PRIMERO, para ver qué se aplicaría; sin --remote apunta a la base LOCAL)
+supabase db push --remote                        (aplica la migración de cuota_asistente en el proyecto alojado; solo tras el --dry-run)
 supabase secrets set GEMINI_API_KEY=<CLAVE> GEMINI_MODELO=gemini-3.5-flash-lite GEMINI_RAZONAMIENTO='{"thinkingLevel":"minimal"}'   (lo ejecuta el usuario; <CLAVE> es un marcador)
-supabase functions deploy asistente              (sin desactivar la verificación de JWT hasta decidirlo)
-supabase functions logs asistente                (comprobar registros sin cuerpos)
+supabase functions deploy asistente              (sin --no-verify-jwt hasta decidirlo; con --use-api se empaqueta sin Docker)
+supabase logs --remote --service <servicio>      (comprobar registros sin cuerpos; el servicio exacto de la función NO está confirmado: lo lista «supabase logs sources»)
 supabase projects delete <ref>                   (al terminar, con permiso expreso)
 ```
-Condiciones: sin `--yes`, sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
+`supabase functions logs` NO se usa: no está validado en esta versión.
+
+Condiciones: la ayuda indica que los cambios alojados solo aceptan `--yes` o `SUPABASE_YES` exportado en la terminal; **no se sabe** si es obligatorio en cada cambio o solo sin terminal interactiva. **Decisión: no se permite `--yes` de forma general**; cada cambio alojado lo aprueba el usuario uno a uno, tras `--dry-run` cuando exista. Además: sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
