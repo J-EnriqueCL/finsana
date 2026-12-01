@@ -728,3 +728,73 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 **Cuidado:** Gradle no considera el JSON entrada de la tarea `test`: si solo cambia el JSON, `gradlew test` puede decir «UP-TO-DATE» y no ejecutar nada (lo observé). Para forzarla: `.\gradlew.bat cleanTest test --tests "com.finsana.finanzas.domain.ProxyYTelefonoFechasTest"`.
 
 **Límites:** el modelo es simulado y el JSON se lee de un archivo; no hay red, ni Gemini, ni teléfono real, ni se ejecutó la suite completa del backend.
+
+### 17.21 Cierre de la sesión y punto de partida (sesión del 2026-11-30; revisado el 2026-12-01)
+
+**Estado de Git (verificado el 2026-12-01 con `git fetch`, `git status -sb` y `git log`):** rama `chore/frontend-validado-laptop` en `020451e`; tras el `git fetch` de ese día la rama coincide con el remoto real (`origin/chore/frontend-validado-laptop` también en `020451e`, 0 adelante, 0 atrás). Commits de esta etapa: `daefdd6` (contrato solo con meses), `16dcdfb` (documentación §17.10–17.18), `abff3ee` (fecha de calendario como `anio`+`mes`), `020451e` (prueba Kotlin y salidas del proxy). `main` y `origin/main` siguen en `1efa704`. Este cierre (§17.21) se comprometió aparte, después de la revisión y aprobación del usuario (su hash lo da `git log`); tras él y tras el commit aparte de la prueba de Android, solo quedan sin comprometer tres rutas ajenas (ver abajo).
+
+**Decisiones tomadas**
+- Contrato con el modelo: solo `meses`. Las fechas de calendario («marzo de 2027») no las interpreta el modelo.
+- Una fecha de calendario se entrega al teléfono como `anio` y `mes` y la resuelve el teléfono con su reloj y su zona de negocio (el proxy no usa reloj; no hay desfase de zona). Pasada o a más de 24 meses: la rechaza el resolutor del teléfono con su mensaje.
+- Prompt: variante `v1` por omisión (sin la regla del marcador); `v0` solo para comparar.
+- Modelo `gemini-3.5-flash-lite` con `thinkingLevel: minimal`, configurados por variables de entorno, no fijados en código.
+
+**Mediciones (todas con preguntas ficticias, un solo modelo y un solo ajuste de razonamiento; no son una evaluación general)**
+- Matriz completa con la `v1` final: **65 de 65** (13 casos × 5 repeticiones, cuenta nueva por caso, ritmo lento).
+- Repetición de casos contaminados y de mes+año: **30 de 30**.
+- Antes del cambio de contrato (v1, v2, v3 con mes+año): «marzo de 2027» 0 de 5 en las tres; ver §17.14.
+- Costo **estimado** (no medido directamente): unos **0,184 USD por 1000 consultas**. Los tokens sí se midieron con `usageMetadata` (346 de entrada y 32 de salida de media); el costo sale de multiplicarlos por los precios de la tabla del proveedor (0,30 y 2,50 USD por millón de tokens).
+
+**Pruebas**
+- Node: **202 de 202**, la última ejecución completa, previa a `020451e` (no hubo cambios de código después, pero no se repitió la suite tras ese commit). Mutaciones en tres rondas (20, 13 y 8) sobre el código nuevo: las 41 detectadas; el código de cada ronda se restauró por hash.
+- Kotlin: `ProxyYTelefonoFechasTest` **9 de 9** con Gradle `--offline` y `cleanTest` (el JSON no es entrada de la tarea `test`).
+- Android: solo la clase `SupabaseAuthPruebaTest`, **33 de 33** (`testPruebaUnitTest --offline`), tras sustituir su marcador `sb_secret_` por una constante claramente falsa; no se ejecutó ninguna otra prueba de Android.
+
+**Qué NO se ha probado**
+- `thinkingLevel: low` y `gemini-3.1-flash-lite` (requieren permiso del usuario).
+- La suite completa del backend (Kotlin/Spring/Testcontainers) tras estos cambios.
+- La app en un teléfono real, tráfico real o carga, ni Supabase alojado.
+- Un Gemini con datos reales (por decisión: solo datos ficticios).
+
+**Riesgos abiertos**
+- El modelo no es determinista aunque la temperatura sea 0; 65 de 65 no garantiza el resultado futuro.
+- La herramienta que elige el modelo no se corrige en código: el código solo sustituye la fecha. Si clasifica mal («marzo de 2027» como `fuera_de_lista`), la persona recibe esa respuesta.
+- La cuota de 5 fallos diarios se agota rápido si el modelo devuelve respuestas inválidas (se vio en la matriz de §17.14).
+- El comportamiento de Supabase alojado está sin comprobar (inyección de variables, JWT, `apikey`, lock, registros).
+- Un 429 del proveedor responde 503 sin sumar fallo; su efecto con muchos usuarios (clave compartida) no se midió.
+
+**Archivos fuera de Git (y por qué)**
+- `.claude/settings.json` (modificado): cambios locales anteriores a esta sesión (última modificación 2026-11-05 00:35); añade `defaultMode: acceptEdits` y una política de permisos (`git push` denegado, `git commit` con confirmación). No es de este trabajo; no se sabe quién lo cambió.
+- `.claude/tarea-noche.txt`: encargo de una sesión nocturna anterior.
+- `servicio-derechos/supabase/.temp/`: restos del CLI de Supabase de otro servicio.
+- Ignorados por `.gitignore`: `servicio-asistente/.herramientas/` (Deno y CLI de Supabase portables con su SHA-256 verificado, cachés y los scripts de ejecución; el script de la función pide la clave de Gemini con un prompt seguro y no la guarda), `supabase/.temp/`, `supabase/.branches/` y `android/local.properties`.
+- Comprobación de claves en disco (patrones de claves de Google, JWT y de Supabase) en el repositorio y en mis archivos temporales: no hay copias de la clave de Gemini, ni archivo de salida del arranque de la pila, ni claves de la pila. Hallazgo ajeno a esta etapa: `android/app/src/testCuentas/.../SupabaseAuthPruebaTest.kt` y `RenovadorDeSesionTest.kt` (versionados) contienen una cadena con prefijo `sb_publishable_`, y la primera además tenía un marcador `sb_secret_` de 4 caracteres (no era una clave real; se sustituyó por una constante claramente falsa en un commit aparte); `android/local.properties` (ignorado) contiene una `sb_publishable_`. Las claves publicables son públicas por diseño, pero no se verificó de qué proyecto son. No se tocaron.
+
+### Lista de comprobación del tramo 3 (NO ejecutada; no se ha empezado)
+
+**Decisiones que le tocan al usuario**
+1. Proyecto de Supabase: propuesta de un proyecto **nuevo y desechable**, sin datos reales, que se borra al terminar (límites del plan gratuito en §9: pausa tras una semana sin actividad).
+2. Token de acceso de alcance limitado: confirmar en la documentación oficial si el token personal puede limitarse a un proyecto u organización (no está comprobado); el usuario lo crea y lo pone solo en su sesión de terminal, nunca en archivos ni en esta conversación.
+3. `.claude/settings.json`: decidir si se conserva `defaultMode: acceptEdits` y la política de permisos, se revierte o se compromete aparte. Hasta entonces nadie lo toca.
+4. Aprobar el uso de red hacia el proyecto de Supabase y hacia `generativelanguage.googleapis.com`.
+
+**Qué verificar en el entorno alojado**
+- Variables inyectadas en la función (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`) y que `GEMINI_API_KEY`, `GEMINI_MODELO` y `GEMINI_RAZONAMIENTO` llegan; que `ASISTENTE_EXPERIMENTOS` **no** esté definida.
+- Validación del JWT: si la plataforma la exige por omisión y si el proxy, que valida la sesión con `GET {SUPABASE_URL}/auth/v1/user`, necesita la cabecera `apikey`.
+- Si el edge-runtime alojado respeta `deno.lock` (el local no lo hace).
+- Que los registros de la función no guarden cuerpos de las consultas ni claves (solo códigos `ASISTENTE_*`).
+- La migración `cuota_asistente` (RLS forzada sin políticas) y que el rol de conexión de `SUPABASE_DB_URL` pueda usar la tabla.
+- Que los límites del nivel gratuito de Gemini y de Supabase no se toquen con el ritmo de prueba (una petición cada 6 s).
+
+**Comandos que se usarían (solo listados; validar las opciones con `--help` de la versión instalada, v3.4.0 local, antes de ejecutar)**
+```
+supabase login                                   (lo ejecuta el usuario)
+supabase projects create <nombre> --org-id <id> --region <region>
+supabase link --project-ref <ref>
+supabase db push                                 (aplica la migración de cuota_asistente)
+supabase secrets set GEMINI_API_KEY=<CLAVE> GEMINI_MODELO=gemini-3.5-flash-lite GEMINI_RAZONAMIENTO='{"thinkingLevel":"minimal"}'   (lo ejecuta el usuario; <CLAVE> es un marcador)
+supabase functions deploy asistente              (sin desactivar la verificación de JWT hasta decidirlo)
+supabase functions logs asistente                (comprobar registros sin cuerpos)
+supabase projects delete <ref>                   (al terminar, con permiso expreso)
+```
+Condiciones: sin `--yes`, sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
