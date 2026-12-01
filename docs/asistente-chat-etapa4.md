@@ -1,0 +1,141 @@
+# Plan de la Etapa 4: el asistente de chat en la variante `prueba` (2026-12-01)
+
+Estado: **borrador para aprobación del usuario. No hay código ni cambios de comportamiento; nada de esto está implementado ni probado.**
+Alcance: solo la variante `com.finsana.app.prueba`, con una cuenta de Supabase nueva y un proyecto desechable, datos ficticios y sin Play Store.
+La app personal (`com.finsana.app`) no se toca. Contexto y decisiones previas: `docs/asistente-chat.md` (en especial §3, §5, §10 y §17.21).
+
+Leyenda de lo que sigue: **[L]** = verificado leyendo el código o la ayuda local en esta sesión (no ejecutado); **[S]** = suposición o diseño propuesto, sin verificar.
+
+## 0. Hechos de partida
+
+- **[L]** Hoy no existe nada del chat en Android: no hay cliente del proxy, ni rutas del puente, ni pantalla. Existen en el núcleo `ExtractorDeImportes`, `InterpreteDeLlamadaPropuesta`, `ResolutorDeFechas`, `SimuladorDeGasto`, `HerramientasDeLectura`, `PlantillasDeRespuesta` y `AsistenteGuiado`. El proxy (`servicio-asistente/`) está probado en local con un Gemini real, pero no desplegado.
+- **[L]** La variante `prueba` es un tipo de compilación (`create("prueba")` en `android/app/build.gradle.kts`) que compila `src/main` (compartido con la personal) más `src/cuentas`, `src/prueba` y `src/simulacion`. **`src/cuentas` también lo compilan `comercial` y `comercialDepuracion`**: el código solo de `prueba` debe ir en **`src/prueba`** (pruebas en `src/testPrueba`), no en `src/cuentas`.
+- **[L]** El manifiesto de `src/main` **no** declara `INTERNET`; sí lo declaran `prueba`, `comercial` y `comercialDepuracion`. La URL del proyecto y la clave publicable ya llegan a `prueba` por `BuildConfig` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`); no hace falta un campo nuevo: la URL del proxy es `SUPABASE_URL` + `/functions/v1/asistente`.
+- **[L]** Puntos de enganche que permiten **cero archivos en `src/main` de Android**:
+  - `VarianteDeCuentas.complementos(...)` devuelve un `ComplementosDeCuenta` con `rutas` adicionales (el router las suma en `FabricaServiciosDeCuenta`). `VariantePrueba` (en `src/prueba`) hoy no lo sobrescribe.
+  - `VarianteDeCuentas.capacidades` (lista de nombres) llega a `CapacidadesWeb.script(...)`, que inyecta `window.finsanaCapacidades`.
+  - `ControlRestrictivoPrueba.RUTAS_PERMITIDAS` (en `src/prueba`) es la lista de rutas nativas permitidas; una prueba del emulador exige que cada ruta del router esté en la lista de permitidas o de denegadas.
+  - El transporte HTTP es una interfaz (`TransporteHttp`, con `TransporteUrlConnection` real y simulaciones), así que el cliente del proxy se prueba sin red.
+- **[L]** En el frontend, una pantalla condicionada se hace con `tieneCapacidad('...')` (patrón de `mi-acceso` en `App.tsx` con `'derechos'`). Ese tipo es `CapacidadDeCuenta = 'exportacion' | 'derechos'` en `frontend/src/api/capacidades.ts`: **añadir `'asistente'` exige editar ese archivo compartido** (cambio mínimo). La capacidad solo vale dentro de un objeto que declare `personalizacion: true`.
+- **[L]** El frontend es **un solo paquete** (`dist` copiado a `main/assets/www`, ignorado por Git) que usan todas las variantes. Cualquier página de chat viajaría en la personal salvo que se excluya al construir (ver decisión D2).
+- **[L]** `FuenteDePosicionActual` (lo que `HerramientasDeLectura` necesita para simular un gasto) **no tiene implementación en Android**: solo existe la interfaz en el núcleo y una de prueba en el backend. Hay que escribirla.
+- **[L]** Las rutas del puente son síncronas (`Ruta.manejador: (Peticion) -> Respuesta`) y el despachador las ejecuta en el hilo de datos de la cuenta; el cierre de cuenta espera a la petición en curso. **Una llamada de red de hasta 15 s dentro de un manejador bloquearía todas las demás peticiones y el cierre de la cuenta.** El plan lo resuelve con tareas asíncronas (§3).
+- **[L]** Contrato real del proxy (`servicio-asistente/.../manejador.ts`): ver §3.B.
+
+## 1. Bloques, orden, dependencias y prueba de cierre
+
+Cada bloque termina con parada y aprobación. «T3» es el tramo 3 (proxy alojado), previo a esta etapa y con su propio plan en `docs/asistente-chat.md` §17.21.
+
+| Bloque | Qué se construye | Depende de | Prueba que lo cierra |
+|---|---|---|---|
+| **4.1** | `FuentePosicionDeCuenta` (lee los saldos declarados de la cuenta, solo lectura) y el **orquestador** puro: texto → extractor → (rechazo local \| proxy) → intérprete → herramientas → plantillas. Con un `ClienteDelProxy` falso | Nada de T3 | Pruebas unitarias en `testPrueba`: cada fila de la tabla de §3.B tiene una prueba; rechazos locales no llaman al cliente; propuesta inválida → plantilla «respuesta inválida del modelo» |
+| **4.2** | `ClienteDelProxyHttp` sobre `TransporteHttp`: cabeceras, tiempo límite de 15 s, mapeo de respuestas HTTP a resultados tipados, renovación de sesión una vez ante 401 | 4.1 | Pruebas con transporte falso: tabla de §3.B completa; **ningún cuerpo enviado contiene el importe original** en 30 preguntas con los 5 formatos; ningún registro contiene texto de la pregunta |
+| **4.3** | `ComplementosAsistente` con las rutas del puente y las **tareas asíncronas** (§3.A), `capacidades = ["asistente"]` en `VariantePrueba`, rutas añadidas a `ControlRestrictivoPrueba` | 4.1, 4.2 | Pruebas de ruta con `ApiLocal`; la prueba existente de «cada ruta del router está en una lista» sigue verde; sin sesión → 401; una respuesta tardía tras cerrar la cuenta se descarta |
+| **4.4** | Página de chat en React, gated por `tieneCapacidad('asistente')`, y su entrada en la página «Más» | 4.3 (contrato) y Node para `vitest` | `vitest`: sin capacidad no hay ruta ni enlace; con capacidad sí; envío, espera con consulta periódica, errores y modo local |
+| **4.5** | Modo guiado en la pantalla (formularios de «Simular un gasto» y «Resolver una fecha») y sus rutas | 4.3, 4.4 | `vitest` y pruebas de ruta: el modo guiado no usa red (transporte falso sin llamadas) |
+| **4.6** | Textos que faltan (ver D5): sesión vencida, sin conexión, servicio no disponible, carácter no permitido | Aprobación del usuario | Prueba que fija cada texto; sigue marcado «provisional» |
+| **4.7** | Pruebas de extremo a extremo en dispositivo con el proxy alojado y datos ficticios (escenarios de §5) | T3 terminado, 4.1 a 4.6 | Los escenarios de §5 con evidencia (sin imprimir tokens ni preguntas reales) |
+| **4.8** | No regresión de la app personal (§4.C), que se puede **adelantar** a 4.3 y 4.4 y se repite al final | 4.3 | Los controles medibles de §4.C |
+| **4.9** | `docs/ESTADO.md`, cierre: borrar el proyecto de Supabase, revocar el token, rotar la clave de Gemini | 4.7, 4.8 | Lista de cierre firmada por el usuario |
+
+Orden recomendado: 4.1 → 4.2 → 4.3 → 4.8 (primera pasada) → 4.4 → 4.5 → 4.6 → (T3 si aún no) → 4.7 → 4.8 (segunda pasada) → 4.9. Los bloques 4.1 a 4.6 no necesitan red ni Supabase; solo 4.7 lo necesita.
+
+## 2. Archivos por bloque
+
+Marcas: **[MAIN]** = `android/app/src/main` (compartido con la personal); **[FRONT]** = `frontend/src`, un solo paquete para todas las variantes; **[PRUEBA]** = `src/prueba` o `src/testPrueba` (solo esa variante). **Objetivo: cero [MAIN].**
+
+- **4.1** (todo [PRUEBA], rutas nuevas): `android/app/src/prueba/kotlin/com/finsana/app/asistente/` → `FuentePosicionDeCuenta.kt`, `OrquestadorDeConsulta.kt`, `ClienteDelProxy.kt` (interfaz y tipos de resultado). Pruebas en `android/app/src/testPrueba/kotlin/com/finsana/app/asistente/`. **Lee** clases de `main` (repositorios de patrimonio) sin editarlas.
+- **4.2** ([PRUEBA]): `ClienteDelProxyHttp.kt` y sus pruebas. Reutiliza `TransporteHttp` (en `src/cuentas`, solo se lee).
+- **4.3** ([PRUEBA]): `ComplementosAsistente.kt`, `TareasDelAsistente.kt`; **ediciones** en `prueba/.../sesion/VariantePrueba.kt` (sobrescribir `capacidades` y `complementos`) y en `prueba/.../cuentas/ControlRestrictivo.kt` (rutas nuevas). Se confirma que `src/cuentas` y `src/main` no cambian.
+- **4.4** ([FRONT], inevitable): nuevos `pages/Asistente.tsx`, `api/asistente.ts` y pruebas; **ediciones mínimas** en `api/capacidades.ts` (añadir `'asistente'` al tipo), `App.tsx` (una ruta) y `pages/Mas.tsx` (un enlace condicionado).
+- **4.5** ([FRONT] y [PRUEBA]): componentes del modo guiado en `pages/Asistente.tsx` o un componente nuevo; rutas del modo guiado en `ComplementosAsistente.kt`.
+- **4.6**: textos en un archivo nuevo de `src/prueba` (los de las plantillas del núcleo no se tocan salvo que el usuario decida D5).
+- **4.7**: solo scripts de prueba (fuera del repositorio) y documentación.
+- **4.8**: ninguno (solo mide). Si D2 = opción B, `android/compilar.ps1` y la configuración de construcción del frontend cambian para entregar el chat solo en `prueba` (no es `src/main`, pero sí un archivo compartido de construcción).
+- **Archivos compartidos que este plan SÍ toca**: `frontend/src/api/capacidades.ts`, `frontend/src/App.tsx`, `frontend/src/pages/Mas.tsx` y, según D2, el script de construcción. **Ninguno en `android/app/src/main`.**
+
+## 3. Contrato
+
+### A. Pantalla de chat ↔ puente nativo (rutas locales bajo `/api/v1`, solo con la capacidad)
+
+El puente es de petición y respuesta; como la llamada al proxy puede tardar hasta 15 s, **se usa una tarea asíncrona** (propuesta [S]):
+
+- `POST /asistente/mensajes` — cuerpo `{"texto": string}` (máx. 500 caracteres). El teléfono extrae los importes y valida; responde de inmediato:
+  - `200` `{"estado":"LISTA","modo":"LOCAL","aviso":"MENSAJE_RECHAZADO","respuesta":{...}}` si el mensaje se rechaza en el teléfono (palabras, formato no reconocido, llaves, vacío, largo): **no sale nada a la red**.
+  - `202` `{"tarea":"<id>"}` si salió a consulta: el trabajo corre en un hilo de red propio, no en el hilo de datos.
+- `GET /asistente/mensajes/{tarea}` — `200` `{"estado":"PENDIENTE"}` o `{"estado":"LISTA","modo":"MODELO"|"LOCAL","aviso":null|"CUOTA_CONSULTAS"|"CUOTA_FALLOS"|"SIN_RED"|"SESION"|"SERVICIO_NO_DISPONIBLE"|"RESPUESTA_INVALIDA"|"MENSAJE_RECHAZADO","respuesta":{"lineas":[...],"supuestos":[...],"descargo":"..."},"consultasRestantes":int|null,"fallosRestantes":int|null}`; `404` si la tarea no existe o es de otra cuenta. La pantalla consulta cada ~500 ms con un tope.
+- `GET /asistente/menu` — `{"opciones":[{"codigo":"SIMULAR_GASTO","titulo":"Simular un gasto"},{"codigo":"RESOLVER_FECHA","titulo":"Resolver una fecha"}]}` (de `AsistenteGuiado.menu()`).
+- `POST /asistente/guiado` — `{"opcion":"SIMULAR_GASTO","importe":"5000.00","fecha":{"meses":4}}` o con `{"anio":2027,"mes":3}`; el importe va como **cadena decimal** (regla del proyecto). Respuesta `200` `{"modo":"LOCAL","respuesta":{...}}`. No usa red.
+- Errores del puente con la forma ya vigente `{codigo, mensaje, detalles}`: `401 NO_AUTENTICADO` (sin sesión), `400 CUERPO_INVALIDO`, `404`. **Los resultados de negocio (cuota, mensaje rechazado, servicio caído) NO son errores HTTP del puente:** son `200` con `aviso`, porque siempre hay un texto de plantilla que mostrar (decisión D4).
+- Si la cuenta se cierra mientras la tarea corre, su resultado **se descarta** (principio ya vigente del despachador).
+
+### B. Teléfono ↔ proxy (hecho, **[L]** en `manejador.ts`; no probado contra el alojado)
+
+Petición: `POST {SUPABASE_URL}/functions/v1/asistente`, `Authorization: Bearer <token de acceso>`, `Content-Type: application/json`, cuerpo **exactamente** `{"pregunta": "<texto con marcadores {IMPORTE_n}>"}` (una sola clave; el proxy rechaza cualquier otra con 400; máx. 4096 caracteres). Si el proyecto alojado exige la cabecera `apikey` **no está verificado** (se mide en T3).
+
+| Respuesta del proxy | Significado | Acción del teléfono |
+|---|---|---|
+| `200` `{herramienta, parametros, consultasRestantes, fallosRestantes}` | Propuesta válida (el proxy ya normalizó: solo `meses`, o `anio`+`mes` para fechas de calendario) | Intérprete → herramientas → plantillas |
+| `401 NO_AUTENTICADO` | Token vencido o inválido | Renovar la sesión **una vez** y reintentar **una vez**; si falla, `aviso: SESION` |
+| `400 CUERPO_INVALIDO`, `413 CUERPO_DEMASIADO_GRANDE`, `405 METODO_NO_PERMITIDO` | Error del cliente (un defecto nuestro) | `aviso: SERVICIO_NO_DISPONIBLE`; registrar solo el código |
+| `422 PREGUNTA_INVALIDA` + `motivo` ∈ {`NO_ES_TEXTO`, `VACIA`, `DEMASIADO_LARGA`, `CARACTERES_NO_PERMITIDOS`, `LLAVES_NO_PERMITIDAS`, `CONTIENE_IMPORTE`} | El proxy rechaza lo que el teléfono debió filtrar (defensa doble) | Mapear a `MotivoRechazoMensaje`: `VACIA`/`NO_ES_TEXTO`→`MENSAJE_VACIO`, `DEMASIADA_LARGA`→`MENSAJE_DEMASIADO_LARGO`, `LLAVES_NO_PERMITIDAS`→`MARCADOR_EN_TEXTO`, `CONTIENE_IMPORTE`→`FORMATO_NO_RECONOCIDO`. **`CARACTERES_NO_PERMITIDOS` no tiene texto**: falta (D5). No cuenta como fallo |
+| `429 CUOTA_AGOTADA` + `motivo` ∈ {`CONSULTAS`, `FALLOS`} | 20 consultas o 5 fallos del día (día de `America/Mazatlan`) | `AsistenteGuiado.cuotaAgotada(motivo)` y **modo local** sin más llamadas ese día |
+| `503 PROVEEDOR_SATURADO` | Límite de la clave compartida del proveedor; no gasta cuota | `aviso: SERVICIO_NO_DISPONIBLE`; sin reintento automático (D6); ofrecer modo local |
+| `502 FALLO_DEL_PROVEEDOR` + `fallo` | Error del proveedor, tiempo agotado o respuesta inválida; **suma un fallo** | Igual que 503, y avisar que quedan `fallosRestantes` si se conoce |
+| `500 ERROR_INTERNO` | Fallo del proxy | `aviso: SERVICIO_NO_DISPONIBLE` |
+| Sin respuesta (tiempo de 15 s, sin red) | No se sabe qué contó el proxy | `aviso: SIN_RED` y modo local; no se reintenta solo |
+
+Reglas del cliente: nunca se envía una cifra real ni un texto sin enmascarar; el teléfono revalida el largo (500) antes de salir; si el modelo propone un marcador que no existe, o una herramienta fuera de lista, **el teléfono lo rechaza** con la plantilla de respuesta inválida (el proxy ya lo contó como correcto: limitación aceptada y documentada).
+
+## 4. Activación solo con la capacidad `asistente` y comprobación de la app personal
+
+### A. Cómo se activa
+1. `VariantePrueba.capacidades = listOf("asistente")` → `CapacidadesWeb.script(...)` añade `asistente:true` dentro del objeto congelado `finsanaCapacidades` (que ya declara `personalizacion:true`).
+2. `frontend/src/api/capacidades.ts`: `CapacidadDeCuenta` pasa a incluir `'asistente'`.
+3. `App.tsx`: `<Route path="asistente" element={tieneCapacidad('asistente') ? <Asistente /> : <Navigate to="/" replace />} />` y en `Mas.tsx` el enlace aparece solo con la capacidad.
+4. En el lado nativo la **autoridad** son las rutas: solo existen en el router de `prueba` y están en `RUTAS_PERMITIDAS`. La interfaz oculta o muestra por comodidad, no por seguridad.
+
+### B. Por qué la personal no puede usarla aunque el paquete web fuera el mismo
+- Sin script de capacidades no hay `finsanaCapacidades`, así que `tieneCapacidad('asistente')` es falso.
+- El router de la personal no tiene rutas `/asistente/*` (el código vive en `src/prueba`).
+- La personal no tiene permiso `INTERNET` en el manifiesto.
+
+### C. Controles medibles de no regresión (se ejecutan en 4.8; hoy **no se ha ejecutado ninguno**)
+1. **Permisos:** el conjunto de permisos del manifiesto fusionado de la personal (`debug` y `release`) es **idéntico antes y después**, y sigue sin `INTERNET`.
+2. **Clases:** el APK personal después del cambio **no contiene ninguna clase cuyo nombre incluya `asistente`** (`src/prueba` no se compila en la personal) y su lista de clases coincide con la de antes.
+3. **Rutas:** una prueba en `src/test` confirma que la lista de rutas del router de la personal no contiene `/asistente`.
+4. **Frontend:** `vitest` confirma que sin `finsanaCapacidades`, o sin `personalizacion:true`, no hay ruta ni enlace del asistente.
+5. **Paquete web:** con la opción A de D2 el APK personal **sí contendrá el código de la página** (inalcanzable); con la B no. Se mide listando los archivos del APK.
+6. **Pruebas:** la suite de Android de la personal (`testDebugUnitTest`) y la de `prueba` pasan igual que antes. Hoy solo se ejecutó una clase de Android (33 de 33).
+Herramientas para medir (`aapt2`, `apkanalyzer`): **no verificado que estén instaladas**; se confirma antes de 4.8.
+
+## 5. Criterios de aceptación medibles
+
+- **Pruebas automáticas:** las 202 del proxy en Node y las 9 de `ProxyYTelefonoFechasTest` siguen pasando; cada fila de la tabla de §3.B y cada ruta de §3.A tiene al menos una prueba; mutaciones sobre el orquestador y el cliente: todas detectadas (se reporta el número).
+- **Privacidad:** (a) en 30 preguntas con importes en los 5 formatos ningún cuerpo enviado al proxy contiene el importe real (prueba con transporte falso); (b) tras la prueba E2E, **0 coincidencias** de un marcador conocido en los registros del proyecto (ventana de 1 día del plan gratuito; se mide justo después); (c) cero registros del teléfono con texto de preguntas.
+- **Extremo a extremo (4.7), todo con datos ficticios, 12 escenarios, todos deben dar el resultado esperado:** simular gasto con «dentro de N meses»; con «marzo de 2027»; «¿qué mes es dentro de 3 meses?»; fuera de lista (clima); importe con palabras (rechazo local, **sin llamada de red**); formato no reconocido; mes pasado; más de 24 meses; la consulta número 21 (modo local, **cero llamadas de red a partir de ahí**); 5 fallos provocados; sesión vencida; sin conexión.
+- **Cuota y costo:** 20 consultas del día consumidas exactamente; gasto de Gemini de la prueba por debajo del límite que fije el usuario (D8); costo estimado por consulta comparado con los 0,184 USD por 1000 de §17.18 (no es criterio de aprobación, es un dato).
+- **No regresión:** los seis controles de §4.C cumplidos.
+- **Documentación:** cada resultado se anota en `docs/ESTADO.md` diferenciando lo que ejecutó Claude de lo que reportó el usuario.
+
+### Qué NO se ha verificado al escribir este plan
+- No se compiló ni ejecutó nada de Android ni de frontend en esta sesión (solo lectura).
+- **[S]** Cómo obtiene el complemento el token de acceso vigente y cómo renueva la sesión (`SesionPrueba`/`ControladorDeSesion`): se leyó que existen, no su interfaz.
+- **[S]** Si el proyecto alojado exige `apikey` o si `verify_jwt` rechaza los tokens de usuario (se mide en T3).
+- **[S]** Si la conexión de la función alojada a la base funciona con `SUPABASE_DB_URL` y `postgres.js` sin `prepare:false`.
+- **[S]** Que `FuentePosicionDeCuenta` pueda construirse solo con clases de `main` sin editarlas.
+- **[S]** Que existan `aapt2` y `apkanalyzer` y que Node esté instalado (el frontend se valida con `vitest`).
+- **[S]** Que un emulador o teléfono físico esté disponible y que el WebView soporte la consulta periódica sin problemas de energía.
+
+## 6. Decisiones del usuario que faltan
+
+- **D1.** Proyecto y cuenta de Supabase: cuenta nueva u organización aparte, región y quién crea el usuario de prueba con correo y contraseña (pendiente desde §17.21).
+- **D2.** Paquete web: **A)** el código del chat viaja en el paquete único y se oculta por capacidad (simple; la personal lleva código inalcanzable), o **B)** el chat se construye como un trozo aparte que solo se entrega a `prueba` (la personal no lo incluye de verdad; cambia `compilar.ps1` y la construcción del frontend). Recomiendo B si «no la incluye» debe cumplirse literalmente.
+- **D3.** Dispositivo para 4.7: emulador o teléfono físico; versión de Node instalada.
+- **D4.** Tratar cuota agotada, mensaje rechazado y servicio caído como `200` con `aviso` (propuesto) o como errores HTTP del puente.
+- **D5.** Textos nuevos o provisionales: sesión vencida, sin conexión, servicio no disponible y `CARACTERES_NO_PERMITIDOS`, que hoy **no tiene plantilla**; confirmar que el resto de textos de §13 sigue provisional para la prueba (decidido: sí).
+- **D6.** ¿Reintento automático ante `503 PROVEEDOR_SATURADO`? (propuesto: no).
+- **D7.** Diseño asíncrono del puente (propuesto en §3.A) frente a ampliar el tiempo de la petición del puente.
+- **D8.** Límite de gasto de la clave de Gemini nueva y si se rota al terminar.
+- **D9.** Dónde enlazar la pantalla en la interfaz (propuesto: página «Más») y el nombre en pantalla (hoy «Asistente» ya nombra a «Analizar mes»; propongo «Chat financiero» o similar).
+- **D10.** Si se adelanta la primera pasada de 4.8 (no regresión) justo tras 4.3, como se propone.
