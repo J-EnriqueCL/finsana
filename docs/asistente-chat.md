@@ -774,7 +774,7 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 
 **Decisiones que le tocan al usuario**
 1. Proyecto de Supabase: propuesta de un proyecto **nuevo y desechable**, sin datos reales, que se borra al terminar (límites del plan gratuito en §9: pausa tras una semana sin actividad).
-2. Token de acceso: la ayuda de `login` (CLI 3.4.0) solo acepta un token **de usuario** y rechaza los de proyecto u organización. **No está verificado** si un token se puede limitar a un proyecto. Mitigación a registrar: usar una cuenta u organización de Supabase **aparte**, solo con el proyecto desechable, y **revocar el token al terminar**. El usuario lo crea y lo pone solo en su sesión de terminal, nunca en archivos ni en esta conversación.
+2. Token de acceso — **decisión del usuario (2026-12-01): se acepta lo propuesto en §9.** El token va en `SUPABASE_ACCESS_TOKEN`, **solo en la sesión de terminal** del usuario (nunca en archivos ni en esta conversación), con `SUPABASE_HOME` apuntando a una carpeta aislada (`servicio-asistente/.herramientas/home-supabase`), y **sin `supabase login` ni `supabase link`** (guardarían credenciales en el llavero del sistema, que es por usuario de Windows y no por carpeta). Los comandos alojados llevan `--remote=<ref>` en lugar de depender de un proyecto enlazado. La ayuda de `login` (CLI 3.4.0) solo acepta un token **de usuario** y rechaza los de proyecto u organización; **no está verificado** que un token se pueda limitar a un proyecto, ni que los demás comandos acepten `SUPABASE_ACCESS_TOKEN` tal como dice la documentación oficial (§9) en esta versión. Mitigación a registrar: usar una cuenta u organización de Supabase **aparte**, solo con el proyecto desechable, y **revocar el token al terminar**.
 3. `.claude/settings.json`: decidir si se conserva `defaultMode: acceptEdits` y la política de permisos, se revierte o se compromete aparte. Hasta entonces nadie lo toca.
 4. Aprobar el uso de red hacia el proyecto de Supabase y hacia `generativelanguage.googleapis.com`.
 
@@ -788,16 +788,15 @@ Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resue
 
 **Comandos que se usarían (solo listados; NO validados: las opciones solo se vieron en `--help` del CLI 3.4.0 local, sin ejecutar ningún comando)**
 ```
-supabase login                                   (lo ejecuta el usuario; solo token de usuario)
-supabase projects create <nombre> --org-id <id> --db-password <CONTRASEÑA> --region <region>   (el ejemplo de la ayuda usa --db-password; <CONTRASEÑA> es un marcador)
-supabase link --project-ref <ref>
-supabase db push --dry-run --remote              (PRIMERO, para ver qué se aplicaría; sin --remote apunta a la base LOCAL)
-supabase db push --remote                        (aplica la migración de cuota_asistente en el proyecto alojado; solo tras el --dry-run)
-supabase secrets set GEMINI_API_KEY=<CLAVE> GEMINI_MODELO=gemini-3.5-flash-lite GEMINI_RAZONAMIENTO='{"thinkingLevel":"minimal"}'   (lo ejecuta el usuario; <CLAVE> es un marcador)
-supabase functions deploy asistente              (sin --no-verify-jwt hasta decidirlo; con --use-api se empaqueta sin Docker)
-supabase logs --remote --service <servicio>      (comprobar registros sin cuerpos; el servicio exacto de la función NO está confirmado: lo lista «supabase logs sources»)
+(en la sesión de terminal del usuario, antes de cualquier comando alojado:  $env:SUPABASE_HOME = '<ruta aislada>' ; $env:SUPABASE_ACCESS_TOKEN = <token>  — el token se pone sin escribirlo en archivos)
+supabase projects create <nombre> --org-id <id> --db-password <CONTRASEÑA> --region <region>   (o desde el panel; el ejemplo de la ayuda usa --db-password; <CONTRASEÑA> es un marcador)
+supabase db push --dry-run --remote=<ref>        (PRIMERO, para ver qué se aplicaría; sin --remote apunta a la base LOCAL)
+supabase db push --remote=<ref>                  (aplica la migración de cuota_asistente en el proyecto alojado; solo tras el --dry-run)
+supabase secrets set --remote=<ref> GEMINI_API_KEY=<CLAVE> GEMINI_MODELO=gemini-3.5-flash-lite GEMINI_RAZONAMIENTO='{"thinkingLevel":"minimal"}'   (lo ejecuta el usuario; <CLAVE> es un marcador)
+supabase functions deploy asistente --remote=<ref>   (sin --no-verify-jwt hasta decidirlo; con --use-api se empaqueta sin Docker)
+supabase logs --remote=<ref> --service <servicio>    (comprobar registros sin cuerpos; el servicio exacto de la función NO está confirmado: lo lista «supabase logs sources»)
 supabase projects delete <ref>                   (al terminar, con permiso expreso)
 ```
-`supabase functions logs` NO se usa: no está validado en esta versión.
+**NO se usan `supabase login` ni `supabase link`** (decisión del usuario, ver el punto 2) ni `supabase functions logs` (no validado en esta versión). La contraseña de la base de datos la fija el usuario; cómo pasársela al CLI en `db push --remote` (la ayuda ofrece `--password`) **no está validado** y debe evitar dejarla en el historial de la terminal.
 
 Condiciones: la ayuda indica que los cambios alojados solo aceptan `--yes` o `SUPABASE_YES` exportado en la terminal; **no se sabe** si es obligatorio en cada cambio o solo sin terminal interactiva. **Decisión: no se permite `--yes` de forma general**; cada cambio alojado lo aprueba el usuario uno a uno, tras `--dry-run` cuando exista. Además: sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
