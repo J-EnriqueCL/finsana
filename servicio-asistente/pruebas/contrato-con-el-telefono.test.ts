@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { CONSULTAS_POR_DIA, FALLOS_POR_DIA } from '../supabase/functions/_compartido/cuotas.ts'
+import { aplicarFechaCalendario } from '../supabase/functions/_compartido/fecha-calendario.ts'
 import { HERRAMIENTAS, LONGITUD_MAXIMA_VALOR, PARAMETROS } from '../supabase/functions/_compartido/propuesta.ts'
 import { LONGITUD_MAXIMA, PATRON_MARCADOR } from '../supabase/functions/_compartido/pregunta.ts'
 import { ZONA_DE_NEGOCIO } from '../supabase/functions/_compartido/dia.ts'
@@ -36,10 +37,12 @@ test('los nombres de las herramientas coinciden con el interprete del telefono',
 
 test('los nombres de los parametros coinciden con el interprete del telefono', () => {
   const k = kotlin('InterpreteDeLlamadaPropuesta.kt')
-  // El proxy envia solo importe y meses; el telefono ademas entiende anio y mes (forma que el proxy ya no usa): lo enviado debe ser un SUBCONJUNTO.
+  // El MODELO solo puede pedir importe y meses. El CODIGO del proxy puede ademas entregar anio y mes (fechas de calendario, fecha-calendario.ts); el telefono entiende los cuatro.
   const delTelefono = [constante(k, 'P_IMPORTE'), constante(k, 'P_MESES'), constante(k, 'P_ANIO'), constante(k, 'P_MES')]
   for (const nombre of PARAMETROS) assert.ok(delTelefono.includes(nombre), 'el telefono no entiende el parametro ' + nombre)
   assert.deepEqual([...PARAMETROS].sort(), ['importe', 'meses'])
+  const salida = aplicarFechaCalendario('¿Qué pasa si gasto {IMPORTE_1} en marzo de 2027?', { herramienta: 'simular_gasto', parametros: { importe: '{IMPORTE_1}', meses: '0' } })
+  assert.deepEqual(Object.keys(salida.parametros).sort(), [constante(k, 'P_ANIO'), constante(k, 'P_IMPORTE'), constante(k, 'P_MES')].sort())
 })
 
 test('la longitud maxima de valores coincide con MAX_TEXTO del interprete', () => {

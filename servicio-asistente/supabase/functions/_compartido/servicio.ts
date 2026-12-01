@@ -7,7 +7,7 @@
 import { CONSULTAS_POR_DIA, FALLOS_POR_DIA } from './cuotas.ts'
 import type { Cuotas } from './cuotas.ts'
 import { diaDeNegocio } from './dia.ts'
-import { aplicarFechaCalendario, mesDeNegocio } from './fecha-calendario.ts'
+import { aplicarFechaCalendario } from './fecha-calendario.ts'
 import { idOfuscado } from './identificador.ts'
 import { normalizarPropuesta } from './propuesta.ts'
 import type { Propuesta } from './propuesta.ts'
@@ -54,7 +54,7 @@ export async function procesarConsulta(entrada: { uid: string; pregunta: unknown
     propuesta = normalizarPropuesta(r.propuesta)
     if (propuesta === null) fallo = 'RESPUESTA_INVALIDA'
     // Una fecha de calendario en la pregunta («marzo de 2027») la calcula el codigo, no el modelo; si no se puede, queda fuera_de_lista (no es un fallo).
-    else propuesta = aplicarFechaCalendario(validada.pregunta, propuesta, mesDeNegocio(deps.ahora()))
+    else propuesta = aplicarFechaCalendario(validada.pregunta, propuesta)
   } catch (e) {
     // Cualquier error se reduce a un codigo fijo (y, si lo hay, al numero de estado HTTP): su mensaje podria llevar texto de la pregunta o de la respuesta.
     fallo = e instanceof ErrorDeProveedor ? e.tipo : 'PROVEEDOR'

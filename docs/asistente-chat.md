@@ -703,3 +703,18 @@ Alcance: 30 peticiones con preguntas ficticias, no una evaluación amplia. No se
 Tokens medios por consulta: 346 de entrada y 32 de salida, sin razonamiento; costo estimado 0,184 USD por 1000 consultas (0,30 y 2,50 USD por millón, tabla del proveedor leída antes).
 
 Alcance: preguntas ficticias, un solo modelo y un solo ajuste de razonamiento; no es una evaluación de calidad general. Los casos de mes y año se corrigen en código, por lo que su acierto depende de que el modelo escoja bien la herramienta (lo hizo 10 de 10).
+
+### 17.19 Zona horaria: se aplica la opción 1 de §17.17 (cambio aparte, sin commit)
+
+Decisión del usuario: el proxy devuelve `anio` y `mes` y el teléfono los resuelve con su reloj. **Sustituye** a lo dicho en §17.15 sobre calcular `meses` en el proxy.
+
+- `fecha-calendario.ts`: ya no calcula diferencias ni usa reloj. Con un par «mes [de] año» en la pregunta, sustituye el `meses` del modelo por `anio` y `mes` (conserva el importe y la herramienta). Un mes sin año, un año sin mes, varias fechas o mes y año separados siguen dando `fuera_de_lista` sin fallo.
+- Una fecha pasada, de más de 24 meses o imposible **ya no se descarta en el proxy**: se entrega y la rechaza el resolutor del teléfono con su mensaje (`MES_PASADO`, `FUERA_DE_HORIZONTE`, leído en `ResolutorDeFechas.kt`; no ejecutado por mí). Se eliminó el límite de 999 meses del proxy.
+- El contrato con el **modelo** no cambia: sigue solo `meses` (prompt y esquema intactos).
+- El teléfono ya entendía `anio`+`mes` (`P_ANIO`, `P_MES`); la prueba de contrato comprueba que los nombres que envía el proxy son los constantes del intérprete Kotlin.
+
+**Comprobado por mí (Node):** 200 de 200 pruebas; la salida es idéntica con relojes alrededor de cambios de mes y de año (UTC y zona de negocio), y los bordes (mes actual, pasado, dic→ene, bisiesto, 2099) se pasan tal cual; 8 mutaciones del cambio, todas detectadas.
+
+**No comprobado:** no se ejecutó el intérprete ni el resolutor Kotlin con la salida real del proxy (solo se compara forma y nombres); no hubo prueba de extremo a extremo con el teléfono.
+
+**¿Hay que repetir la medición del modelo?** No para el modelo: su entrada, el prompt y el esquema son los mismos, y la sustitución ocurre después de su respuesta. Lo que sí valdría la pena antes del tramo 3 es una comprobación de extremo a extremo con el núcleo Kotlin real (p. ej. una prueba que alimente `InterpreteDeLlamadaPropuesta` y `ResolutorDeFechas` con las salidas de este proxy), que no he hecho.
