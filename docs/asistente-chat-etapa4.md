@@ -261,3 +261,12 @@ Solo frontend (`frontend/src`) y `android/compilar.ps1`; **nada en `android/app/
 - La pantalla en un WebView o teléfono real (apariencia, teclado, tema claro y oscuro).
 - El contenedor `Chat` (estado, la carga del menú, los temporizadores): solo su tipado; la vista y la lógica sí están probadas.
 - La integración con el puente real de extremo a extremo (bloque 4.7) y el proxy alojado.
+
+## 11. Notas de implementación del bloque 4.6 (2026-12-01): textos de los avisos
+
+Tocan `src/prueba` (el texto) y `src/testPrueba` (su prueba), más una prueba del frontend; **nada en `src/main`, `src/cuentas` ni `src/comercial*`**. Los textos siguen siendo **provisionales** para la prueba (decisión del usuario), pero ya están fijados por pruebas.
+
+- Cambian los 4 textos de `AvisosProvisionales.kt` (los 3 de canal y el de caracteres). Los 3 textos de cuota y respuesta inválida viven en `PlantillasDeRespuesta.kt` (núcleo) y **no se tocaron** (D5: solo si el usuario lo decide).
+- Regla de diseño: sesión, conexión y servicio remiten al modo guiado (una mención cada uno, que la pantalla convierte en el botón); caracteres no permitidos **no** lo menciona, porque lo que se corrige es el texto de la persona.
+- `AvisosProvisionalesTest` (7 pruebas): cada texto exacto, una mención en los tres de canal y ninguna en el de caracteres, descargo exacto, sin supuestos, sin cifras.
+- La prueba de «6 avisos» del frontend ahora cuenta solo textos (no comentarios del código) y comprueba **aviso por aviso** que la función de Kotlin menciona el modo guiado si y solo si el aviso ofrece el botón.

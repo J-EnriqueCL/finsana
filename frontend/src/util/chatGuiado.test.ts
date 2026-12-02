@@ -193,7 +193,9 @@ describe('descripción de la pregunta en la conversación', () => {
 
 describe('los textos que dicen «modo guiado» llevan a un control real', () => {
   const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA']
-  const menciones = (t: string) => (t.match(/modo guiado/gi) ?? []).length
+  // se cuentan solo los textos, no los comentarios del código (un comentario puede explicar el modo guiado sin ser un texto de la pantalla)
+  const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const menciones = (t: string) => (sinComentarios(t).match(/modo guiado/gi) ?? []).length
 
   it('el nombre en pantalla es el mismo que usan los textos', () => {
     expect(ETIQUETA_MODO_GUIADO.toLowerCase()).toBe('modo guiado')
@@ -206,6 +208,20 @@ describe('los textos que dicen «modo guiado» llevan a un control real', () => 
     const remiten = todos.filter((a) => ofreceModoGuiado(a))
     expect(remiten.sort()).toEqual(['CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'RESPUESTA_INVALIDA', 'SERVICIO_NO_DISPONIBLE', 'SESION', 'SIN_RED'])
     expect(remiten.length).toBe(enKotlin)
+  })
+
+  it('aviso por aviso: el texto de Kotlin de cada función menciona el modo guiado si y solo si ese aviso ofrece el botón', () => {
+    // (bloque 4.6) cada función de AvisosProvisionales.kt produce un aviso del chat; se separa el cuerpo de cada una y se mira su propio texto
+    const porFuncion: Record<string, AvisoChat> = {
+      sesionVencida: 'SESION', sinConexion: 'SIN_RED', servicioNoDisponible: 'SERVICIO_NO_DISPONIBLE', caracteresNoPermitidos: 'MENSAJE_RECHAZADO',
+    }
+    const cuerpos = avisosKotlin.split(/override fun /).slice(1)
+    expect(cuerpos.length).toBe(Object.keys(porFuncion).length)
+    for (const cuerpo of cuerpos) {
+      const nombre = cuerpo.match(/^(\w+)\(\)/)![1]
+      expect(porFuncion[nombre], `función sin aviso asignado: ${nombre}`).toBeDefined()
+      expect(menciones(cuerpo) > 0, `${nombre}`).toBe(ofreceModoGuiado(porFuncion[nombre]))
+    }
   })
 
   it('una respuesta normal, el mensaje rechazado y la ausencia de aviso no lo ofrecen', () => {
