@@ -1,8 +1,8 @@
 # Personalización de FinSana: cuestionario de primer uso (alcance A)
 
-**Estado:** especificación de diseño. **Nada de lo descrito aquí está implementado.** Base de la revisión: rama
-`chore/frontend-validado-laptop`, commit `7f690f0`; fecha de redacción 2026-11-16. La implementación requiere una
-autorización aparte.
+**Estado:** **implementado y verificado** (bloques B1 a B5, commits `17dccdb`, `69e09e1`, `442c1e1`, `2fcffd7`, `203329c` y
+`417caef`, del 16 y 17 de noviembre de 2026; ver «Estado de implementación y verificación» al final del §14). Base de la
+redacción de esta especificación: rama `chore/frontend-validado-laptop`, commit `7f690f0`, 2026-11-16.
 
 ## 0. Qué es y qué no es este documento
 
@@ -225,7 +225,10 @@ que el botón «Atrás» de la pantalla:
 
 `FinanzasPruebaActivity` inyecta, al inicio de cada documento y solo para el origen local, un objeto de solo lectura
 `window.finsanaCapacidades = { personalizacion: true, personalizacionPospuesta: <booleano> }`. El valor de
-`personalizacionPospuesta` se lee del estado de la apertura (§9) cada vez que se crea una WebView.
+`personalizacionPospuesta` se lee del estado de la apertura (§9) cada vez que se crea una WebView. Cada variante puede añadir
+capacidades de nombre simple mediante `CapacidadesWeb.script(pospuesta, extras)`: la variante `prueba` añade `asistente`
+(Etapa 4 del chat, 2026-12-01) y las comerciales `exportacion` y `derechos`. El lector del frontend solo interpreta las dos claves
+de este documento e ignora las demás.
 
 **Bajo la capacidad** (los siete cambios nuevos):
 1. La oferta del cuestionario en primer uso.
@@ -251,10 +254,11 @@ comportamiento de hoy.
 - Se llama **antes** de `loadUrl()`, con las mismas reglas de origen que `addWebMessageListener`. El script debe ser corto,
   porque bloquea la carga de la página hasta terminar.
 
-**Pendiente de verificar al implementar:** que la WebView del dispositivo soporte la función. La documentación oficial no fija
-una versión mínima de WebView, así que el soporte solo se conoce en tiempo de ejecución; la comprobación se hará con una
-prueba del emulador. Si no está soportada, la capacidad queda ausente y rige el comportamiento por defecto (sin cuestionario).
-No es un error.
+**Verificado en tiempo de ejecución (2026-12-02):** la WebView del emulador Pixel_9 (Android 17, SDK 37, Chrome/157.0.8103.50)
+soporta `DOCUMENT_START_SCRIPT` y la capacidad existe tras la carga (`capacidades-prueba.mjs`, 10 de 10). La documentación
+oficial no fija una versión mínima de WebView, así que en otros dispositivos solo se sabrá en tiempo de ejecución. Si no está
+soportada, la capacidad queda ausente y rige el comportamiento por defecto (sin cuestionario). No es un error. Un teléfono real
+sigue sin verificar.
 
 ## 9. Estado «pospuesto» y ciclo de vida
 
@@ -494,6 +498,25 @@ aceptable de tamaño y batería. Se desconoce si habrá volumen suficiente de mo
 30. El botón «Analizar» de Inicio respeta el perfil bajo la capacidad y queda como hoy sin ella.
 31. La pestaña inicial de Mis cuentas es la primera habilitada, nunca una oculta.
 
+### Estado de implementación y verificación
+
+Verificado el 2026-12-02 en el emulador Pixel_9 (Android 17), con Supabase simulado y APK compilados del árbol de esa fecha.
+
+| Bloque | Commit | Pruebas que lo cubren (resultado) |
+|---|---|---|
+| B1 reglas | `17dccdb` | Vitest `personalizacion.test.ts` (parte de 823 de 823) |
+| B2 capacidad y «pospuesto» | `69e09e1` | `capacidades-prueba.mjs` 10 de 10; `capacidades-personal.mjs` 4 de 4; `SuitePerfil` 8 de 8; `SuiteSesion` 4 de 4 |
+| B3 cuestionario | `442c1e1` | `cuestionario-prueba.mjs` 17 de 17; `cuestionario-atras.mjs` 5 de 5; `cuestionario-personal.mjs` 4 de 4 |
+| B4a accesos | `2fcffd7` | `modulos-prueba.mjs` 17 de 17; `modulos-personal.mjs` 7 de 7 |
+| B4b presentación | `203329c` | `presentacion-prueba.mjs` 10 de 10; `presentacion-personal.mjs` 5 de 5 |
+| B5 regresión | `417caef` | `regresion-prueba.mjs` 11 de 11; `sesion-prueba.mjs` 15 de 15 |
+
+Además, pruebas JVM (101 en depuración, 379 en `prueba`), Vitest 823 de 823 y `tsc` sin errores. El APK personal de depuración no
+contiene las clases `EstadoDeApertura` ni `CapacidadesWeb`. La cadena de la ruta `personalizacion/pospuesto` aparece en un solo
+archivo dex de ese APK, el mismo que contiene `SuitePerfil` y `AutopruebasActivity`; que sea el literal de la prueba negativa de
+depuración (`SuitePerfil`) es una **inferencia por coincidencia de dex, no una comprobación símbolo a símbolo**. **Límites:** un solo
+emulador, sin teléfono real, sin APK `release`; no se probó la muerte real del proceso durante el guardado del perfil.
+
 ## 15. Restricciones temporales y pendientes
 
 **Restricciones temporales (se mantienen por decisión):**
@@ -502,8 +525,8 @@ aceptable de tamaño y batería. Se desconoce si habrá volumen suficiente de mo
 - Sin sincronización, respaldo ni persistencia de sesión: se vuelve a ofrecer el cuestionario en cada inicio de sesión **mientras el perfil siga sin configurar** y la apertura no esté pospuesta (D9). Un perfil confirmado y conservado en la base evita repetirlo.
 
 **Pendientes y riesgos:**
-- Confirmar al planificar la implementación las ubicaciones concretas de los efectos (D13) y los detalles de §10.
-- Verificar en tiempo de ejecución que la WebView soporte `addDocumentStartJavaScript` (§8). La dependencia y el envío de un `PUT` sin cuerpo desde `http.ts` ya se comprobaron por lectura (§4); falta una prueba Vitest del `PUT` sin cuerpo.
+- ~~Confirmar al planificar la implementación las ubicaciones concretas de los efectos (D13) y los detalles de §10.~~ Implementado en B2 a B4 (commits `69e09e1`, `442c1e1`, `2fcffd7` y `203329c`); no se contrastó D13 ni §10 línea a línea.
+- ~~Verificar en tiempo de ejecución que la WebView soporte `addDocumentStartJavaScript` (§8).~~ Cerrado para el emulador Pixel_9 (ver §8). El envío de un `PUT` sin cuerpo desde `http.ts` ya tiene su prueba Vitest (`frontend/src/api/capacidades.test.ts:109`) y su e2e (`capacidades-prueba.mjs`, paso «PUT /personalizacion/pospuesto sin cuerpo: 204»).
 - El frontend compartido llevará código inactivo en el APK personal y la web (§8).
 - Si se añaden preferencias con efecto real que hoy no existen, es diseño nuevo, aquí acotado a la presentación.
 - La interfaz compartida no tiene revisión de textos legales.
