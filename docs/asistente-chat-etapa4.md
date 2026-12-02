@@ -202,3 +202,25 @@ Medido con Node 26, Vitest 4.1.12 y Vite 6.4.5 en `finsana-tramo3` (`npm ci` hec
 
 ### Un error mío de método que conviene no repetir
 La lectura del código de salida con `%errorlevel%` dentro de `cmd /c "... & echo %errorlevel%"` se expande **antes** de ejecutar y da siempre 0 (con `tsc` fallando, imprimía 0). Se usa `&& echo 0 || echo 1`. Las conclusiones de la línea base (`tsc` sin errores y 734 pruebas) no dependían de ese número: salían del texto de la ejecución y de que `vite build` (que encadena `tsc` con `&&`) terminó.
+
+## 9. Notas de implementación del bloque 4.5a (2026-12-01): el modo guiado en el teléfono (sin pantalla todavía)
+
+Solo Kotlin en `src/prueba` y `src/testPrueba`; los formularios de la pantalla (4.5b) son el siguiente commit. Comprobado con pruebas de JVM; nada se ejecutó en un teléfono.
+
+### Las dos rutas nuevas (bajo `/api/v1`)
+- `GET /asistente/menu`: `{"opciones":[{"codigo":"SIMULAR_GASTO","titulo":"Simular un gasto"},{"codigo":"RESOLVER_FECHA","titulo":"Resolver una fecha"}]}`. Cualquier parámetro de consulta es `400 PARAMETRO_INVALIDO`.
+- `POST /asistente/guiado`: `{"opcion":"SIMULAR_GASTO","importe":"5000.00","fecha":{...}}` o `{"opcion":"RESOLVER_FECHA","fecha":{...}}`, con `fecha` = `{"meses":N}` o `{"anio":A,"mes":M}`. Responde `200` con la misma forma que el chat (`modo` siempre `LOCAL`, `aviso` nulo, sin contadores).
+- **`400 CUERPO_INVALIDO`** (con el campo en `detalles`, sin llegar a las herramientas ni cambiar nada): cuerpo ausente o con claves de más (también dentro de `fecha`); `opcion` ausente, nula, no textual, en minúsculas o desconocida; `importe` ausente al simular, presente al resolver, que no sea cadena, o que no cumpla `[0-9]{1,12}(\.[0-9]{1,2})?` y sea mayor que cero (fuera quedan negativos, cero, `+5`, `5,000`, `5k`, espacios, exponentes y más de 2 decimales); `fecha` ausente, vacía, con las dos formas mezcladas o incompleta; `meses` que no sea un entero de 0 a 9999; `anio` que no sea un entero de 1 a 9999; `mes` que no sea un entero de 1 a 12.
+- **`200` con el texto del núcleo (no son errores de forma):** un mes pasado, más de 24 meses y «sin saldos declarados».
+
+### Garantías (todas con prueba)
+- Corre en el hilo de datos y **nunca** usa el transporte, el cliente del proxy, las tareas ni el hilo de red: funciona con la cuota agotada o sin conexión. Es de solo lectura (el repositorio de posición solo tiene `actual()`); solo las simulaciones leen la base. Una prueba lee el código fuente (sin comentarios) y exige que no mencione red, hilos, tareas ni almacenamiento.
+- Las rutas nuevas van en `ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE` (ahora 4), **aparte** de las 38 de `RUTAS_PERMITIDAS`, que siguen siendo exactamente las mismas junto a las 6 denegadas. El control de `prueba` permite **42**. Ninguna ruta del asistente aparece en `ControlRestrictivoComercial`, `src/main`, `src/cuentas` ni `src/comercial*`.
+
+### Pruebas (medidas por mí)
+- Suite completa de `prueba` (`testPruebaUnitTest --offline`): **35 clases, 372 pruebas, 0 fallos** (antes 34 y 358). `compileComercialUnitTestKotlin` y `compileComercialDepuracionUnitTestKotlin` compilan.
+- Entradas inválidas: **45 casos**, cada uno da `400` y deja intactos el transporte, el repositorio, el hilo de red y las tareas.
+- Mutaciones (veredicto por el texto `BUILD SUCCESSFUL/FAILED`, con ruta absoluta del worktree): **18 de 18 detectadas**.
+
+### No probado
+- La pantalla del modo guiado (bloque 4.5b), un teléfono real y el sondeo real. Los textos provisionales de aviso del chat hablan de «usa el modo guiado»: **ya existe en el teléfono, pero la pantalla todavía no lo ofrece**.

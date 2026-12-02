@@ -40,11 +40,13 @@ object ControlRestrictivoPrueba {
 
     /**
      * Rutas del chat (Etapa 4, `docs/asistente-chat-etapa4.md`): solo existen en el router de `prueba`. Van en una lista APARTE para no tocar las 38 de
-     * [RUTAS_PERMITIDAS] (sus pruebas fijan ese número). El modo guiado (bloque 4.5) añadirá `GET /asistente/menu` y `POST /asistente/guiado`.
+     * [RUTAS_PERMITIDAS] (sus pruebas fijan ese número). Las dos primeras son el chat con el servicio; las dos últimas, el modo guiado (sin red).
      */
     val RUTAS_DEL_ASISTENTE: List<Pair<String, String>> = listOf(
         "POST" to "/asistente/mensajes",
         "GET" to "/asistente/mensajes/{tarea}",
+        "GET" to "/asistente/menu",
+        "POST" to "/asistente/guiado",
     )
 
     val control: ControlAcceso = ControlPorLista(RUTAS_PERMITIDAS + RUTAS_DEL_ASISTENTE)

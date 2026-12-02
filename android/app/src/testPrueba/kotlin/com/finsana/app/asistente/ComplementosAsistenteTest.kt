@@ -199,7 +199,7 @@ class ComplementosAsistenteTest {
         val r = api.manejar(s("GET", "/asistente/mensajes/inventada"))
         assertEquals(404, r.estado)
         assertEquals("TAREA_NO_ENCONTRADA", mapa(r)["codigo"])
-        for ((m, ruta) in listOf("PUT" to "/asistente/mensajes", "DELETE" to "/asistente/mensajes/x", "GET" to "/asistente/mensajes", "POST" to "/asistente/mensajes/x", "GET" to "/asistente/menu")) {
+        for ((m, ruta) in listOf("PUT" to "/asistente/mensajes", "DELETE" to "/asistente/mensajes/x", "GET" to "/asistente/mensajes", "POST" to "/asistente/mensajes/x", "POST" to "/asistente/menu", "GET" to "/asistente/guiado")) {
             assertEquals("$m $ruta", 401, api.manejar(s(m, ruta)).estado)
         }
     }

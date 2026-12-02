@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Bloque 4.3: las rutas del chat NO cambian las que ya existían y NO llegan a otras variantes. Las 38 permitidas y las 6 denegadas siguen EXACTAMENTE como
- * estaban; el control de `prueba` permite 40 (las 38 más las 2 del asistente); y ninguna ruta del asistente aparece en el control comercial ni en
+ * estaban; el control de `prueba` permite 42 (las 38 más las 4 del asistente); y ninguna ruta del asistente aparece en el control comercial ni en
  * `src/main`, `src/cuentas`, `src/comercial*` (se comprueba leyendo el código fuente, desde la carpeta del módulo).
  */
 class ControlRestrictivoAsistenteTest {
@@ -58,12 +58,20 @@ class ControlRestrictivoAsistenteTest {
     }
 
     @Test
-    fun `el control de prueba permite 40 rutas, las 38 de siempre y las 2 del asistente`() {
-        assertEquals(2, ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE.size)
+    fun `el control de prueba permite 42 rutas, las 38 de siempre y las 4 del asistente`() {
+        assertEquals(4, ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE.size)
         val todas = ControlRestrictivoPrueba.RUTAS_PERMITIDAS + ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE
-        assertEquals(40, todas.size)
-        assertEquals("sin duplicados", 40, todas.toSet().size)
+        assertEquals(42, todas.size)
+        assertEquals("sin duplicados", 42, todas.toSet().size)
         for ((m, t) in todas) assertTrue("$m $t", control.permite(concreta(m, t)))
+    }
+
+    @Test
+    fun `las 4 rutas del asistente son exactamente estas, dos del chat con el servicio y dos del modo guiado`() {
+        assertEquals(
+            listOf("POST" to "/asistente/mensajes", "GET" to "/asistente/mensajes/{tarea}", "GET" to "/asistente/menu", "POST" to "/asistente/guiado"),
+            ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE,
+        )
     }
 
     @Test
@@ -74,7 +82,8 @@ class ControlRestrictivoAsistenteTest {
         }
         for ((m, t) in listOf(
             "PUT" to "/asistente/mensajes", "DELETE" to "/asistente/mensajes/x", "GET" to "/asistente/mensajes", "POST" to "/asistente/mensajes/x",
-            "GET" to "/asistente/menu", "POST" to "/asistente/guiado", "GET" to "/asistente", "GET" to "/asistente/mensajes/x/y",
+            "POST" to "/asistente/menu", "GET" to "/asistente/guiado", "PUT" to "/asistente/guiado", "DELETE" to "/asistente/menu",
+            "GET" to "/asistente/menu/x", "POST" to "/asistente/guiado/x", "GET" to "/asistente", "GET" to "/asistente/mensajes/x/y",
         )) {
             assertFalse("$m $t", control.permite(Solicitud("n", m, t, emptyMap(), null)))
         }

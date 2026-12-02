@@ -22,9 +22,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * ETAPA 4 (bloque 4.3), SOLO variante `prueba`: lo que el chat añade a UNA cuenta abierta. Las rutas del puente (hoy solo `POST /asistente/mensajes` y
- * `GET /asistente/mensajes/{tarea}`; el modo guiado llega en el bloque 4.5) y las tareas asíncronas que las sostienen. Al cerrar la cuenta, las tareas se
- * descartan y el hilo de red se detiene.
+ * ETAPA 4 (bloques 4.3 y 4.5a), SOLO variante `prueba`: lo que el chat añade a UNA cuenta abierta. Las rutas del puente (`POST /asistente/mensajes` y
+ * `GET /asistente/mensajes/{tarea}`, más el modo guiado sin red: `GET /asistente/menu` y `POST /asistente/guiado`) y las tareas asíncronas que sostienen
+ * las dos primeras. Al cerrar la cuenta, las tareas se descartan y el hilo de red se detiene.
  *
  * Es un [ComplementosDeCuenta]: el router de la cuenta suma [rutas] a las suyas, y SOLO `prueba` lo instala (`VariantePrueba.complementos`). Las demás
  * partes del complemento (archivos, puerta del análisis) son las de siempre.
@@ -33,9 +33,10 @@ class ComplementosAsistente(
     private val tareas: TareasDelAsistente,
     private val redes: ExecutorService,
     private val vivo: AtomicBoolean,
+    guiado: AsistenteGuiado,
 ) : ComplementosDeCuenta() {
 
-    override val rutas: List<Ruta> = rutasDelAsistente(tareas)
+    override val rutas: List<Ruta> = rutasDelAsistente(tareas, guiado)
 
     /** Hilo de datos, al cerrar la cuenta. */
     override fun cerrar() {
@@ -74,16 +75,16 @@ class ComplementosAsistente(
             val orquestador = OrquestadorDeConsulta(ExtractorDeImportes(), InterpreteDeLlamadaPropuesta(), asistente, avisos, cliente)
             val vivo = AtomicBoolean(true)
             val tareas = TareasDelAsistente(orquestador, redes, reloj, vigente = vivo::get, generacion = generacion)
-            return ComplementosAsistente(tareas, redes, vivo)
+            return ComplementosAsistente(tareas, redes, vivo, asistente)
         }
     }
 }
 
-/** Las rutas del puente del chat (bajo `/api/v1`). Ver `docs/asistente-chat-etapa4.md` §3.A. */
-fun rutasDelAsistente(tareas: TareasDelAsistente): List<Ruta> = listOf(
+/** Las rutas del puente del chat (bajo `/api/v1`), en el mismo orden que `ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE`. Ver `docs/asistente-chat-etapa4.md` §3.A. */
+fun rutasDelAsistente(tareas: TareasDelAsistente, guiado: AsistenteGuiado): List<Ruta> = listOf(
     Ruta("POST", "/asistente/mensajes") { p -> crearTarea(tareas, p) },
     Ruta("GET", "/asistente/mensajes/{tarea}") { p -> consultarTarea(tareas, p.parametros.getValue("tarea")) },
-)
+) + rutasGuiadas(guiado)
 
 private fun crearTarea(tareas: TareasDelAsistente, p: Peticion): Respuesta {
     val texto = textoDelCuerpo(p.solicitud.cuerpo)
