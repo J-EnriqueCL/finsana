@@ -1,6 +1,6 @@
 # FinSana
 
-Análisis financiero personal con lógica difusa. Backend Spring Boot + Kotlin; frontend React PWA (código escrito, sin compilar ni probar: falta Node.js).
+Análisis financiero personal con lógica difusa. Backend Spring Boot + Kotlin; frontend React PWA (compilado y probado con tsc, Vitest y build; Node 26.13.0).
 Visión y estado: [README.md](README.md) · [docs/ESTADO.md](docs/ESTADO.md) · [docs/frontend-pwa.md](docs/frontend-pwa.md)
 · [docs/contrato-dashboard.md](docs/contrato-dashboard.md).
 
@@ -49,7 +49,7 @@ cd backend
   núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` (app aislada de verificación) consume el JAR del núcleo con `includeBuild("../nucleo")`, sin copiar el dominio
   (`docs/ESTADO.md` §18); su `TransaccionesRegistradora` solo registra el uso del puerto: no valida atomicidad ni persistencia.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
-- `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)
+- `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; compilado y probado; ver `docs/frontend.md`)
 
 ## Decisiones estables
 
@@ -138,4 +138,4 @@ cd backend
   sin filtrar correos, anti-abuso, HTTPS y proxies, límite absoluto de sesión, almacén de sesiones compartido.
 
 **Frontend/PWA**: el service worker cachea solo código; `/api/**` va siempre por red; sin datos financieros ni tokens en
-almacenamiento del navegador. Detalle en `docs/frontend-pwa.md`. Implementación y estado en `docs/frontend.md` (Node.js no instalado: nada del frontend verificado; no instalar Node global sin permiso).
+almacenamiento del navegador. Detalle en `docs/frontend-pwa.md`. Implementación y estado en `docs/frontend.md` (Node 26.13.0 disponible; frontend verificado con tsc, Vitest y build; no instalar ni actualizar Node global sin permiso).
