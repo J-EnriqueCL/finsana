@@ -93,11 +93,11 @@ try {
     console.log(`      window.finsanaCapacidades = ${JSON.stringify(c)}`)
   })
 
-  await g.paso('personalizacion es true y personalizacionPospuesta es false en una apertura nueva; solo esas dos claves, ambas booleanas', async () => {
+  await g.paso('personalizacion es true y personalizacionPospuesta es false en una apertura nueva; deben estar exactamente personalizacion, personalizacionPospuesta y asistente', async () => {
     const c = await capacidades()
     afirmar(c.personalizacion === true, 'personalizacion debe ser true')
     afirmar(c.personalizacionPospuesta === false, 'personalizacionPospuesta debe ser false al abrir la cuenta')
-    afirmar(JSON.stringify(Object.keys(c).sort()) === JSON.stringify(['personalizacion', 'personalizacionPospuesta']), 'solo debe haber esas dos claves: ' + Object.keys(c))
+    afirmar(JSON.stringify(Object.keys(c).sort()) === JSON.stringify(['asistente', 'personalizacion', 'personalizacionPospuesta']) && c.asistente === true, 'deben estar exactamente personalizacion, personalizacionPospuesta y asistente (=true, capacidad de la variante prueba): ' + Object.keys(c))
   })
 
   await g.paso('el objeto no puede reasignarse, borrarse ni modificarse (modo estricto lanza; modo normal lo ignora)', async () => {
