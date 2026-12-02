@@ -26,7 +26,7 @@ dispositivo se ve lo mismo. El cliente no guarda datos propios.
 - Diseño **mobile-first**: se diseña para ~360 px y se amplía con breakpoints; el dashboard de escritorio es
   una composición distinta de los mismos componentes, no una app aparte.
 
-Requisito de desarrollo (aún no cumplido en esta máquina): Node.js LTS instalado. Solo lo necesita quien
+Requisito de desarrollo (cumplido en esta máquina: Node 26.13.0): Node.js instalado. Solo lo necesita quien
 desarrolla, nunca el usuario final.
 
 ## 3. Alcance
