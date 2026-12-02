@@ -101,6 +101,6 @@ class InterpreteDeLlamadaPropuesta {
         const val P_MES = "mes"
         private const val MAX_TEXTO = 40
         private const val MAX_PARAMETROS = 6
-        private val MARCADOR = Regex("""\{IMPORTE_\d{1,2}}""")
+        private val MARCADOR = Regex("""\{IMPORTE_\d{1,2}\}""")
     }
 }
