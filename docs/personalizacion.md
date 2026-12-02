@@ -257,8 +257,9 @@ comportamiento de hoy.
 **Verificado en tiempo de ejecución (2026-12-02):** la WebView del emulador Pixel_9 (Android 17, SDK 37, Chrome/157.0.8103.50)
 soporta `DOCUMENT_START_SCRIPT` y la capacidad existe tras la carga (`capacidades-prueba.mjs`, 10 de 10). La documentación
 oficial no fija una versión mínima de WebView, así que en otros dispositivos solo se sabrá en tiempo de ejecución. Si no está
-soportada, la capacidad queda ausente y rige el comportamiento por defecto (sin cuestionario). No es un error. Un teléfono real
-sigue sin verificar.
+soportada, la capacidad queda ausente y rige el comportamiento por defecto (sin cuestionario). No es un error. En un teléfono
+plegable Samsung con Android 17 (WebView 157.0.8103.50) `capacidades-prueba.mjs` también pasó 10 de 10 el 2026-12-02; otros
+dispositivos siguen sin verificar.
 
 ## 9. Estado «pospuesto» y ciclo de vida
 
@@ -514,8 +515,9 @@ Verificado el 2026-12-02 en el emulador Pixel_9 (Android 17), con Supabase simul
 Además, pruebas JVM (101 en depuración, 379 en `prueba`), Vitest 823 de 823 y `tsc` sin errores. El APK personal de depuración no
 contiene las clases `EstadoDeApertura` ni `CapacidadesWeb`. La cadena de la ruta `personalizacion/pospuesto` aparece en un solo
 archivo dex de ese APK, el mismo que contiene `SuitePerfil` y `AutopruebasActivity`; que sea el literal de la prueba negativa de
-depuración (`SuitePerfil`) es una **inferencia por coincidencia de dex, no una comprobación símbolo a símbolo**. **Límites:** un solo
-emulador, sin teléfono real, sin APK `release`; no se probó la muerte real del proceso durante el guardado del perfil.
+depuración (`SuitePerfil`) es una **inferencia por coincidencia de dex, no una comprobación símbolo a símbolo**. **Límites:** la tabla recoge un solo
+emulador; después, el mismo día, siete guiones pasaron también en un teléfono real (ver `docs/ESTADO.md`). Sin APK `release`;
+no se probó la muerte real del proceso durante el guardado del perfil.
 
 ## 15. Restricciones temporales y pendientes
 
@@ -531,7 +533,7 @@ emulador, sin teléfono real, sin APK `release`; no se probó la muerte real del
 - Si se añaden preferencias con efecto real que hoy no existen, es diseño nuevo, aquí acotado a la presentación.
 - La interfaz compartida no tiene revisión de textos legales.
 - **Fuera de este alcance:** corregir en la app personal el botón «Analizar» de Inicio y el acceso a análisis guardados (D15); la suscripción; el rediseño visual general; las funciones neuronales; la explicabilidad de las 54 reglas; respaldo, sincronización y persistencia de sesión.
-- **No verificado:** muerte real del proceso durante el guardado del perfil; comportamiento en teléfono real y otras versiones de Android.
+- **No verificado:** muerte real del proceso durante el guardado del perfil; comportamiento en otros teléfonos y versiones de Android; los guiones de la app personal en un teléfono real.
 
 ## 16. Referencias
 
