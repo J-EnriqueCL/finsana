@@ -22,7 +22,7 @@ $sinFrontend = $args -contains '-SinFrontend'
 $resto = @($args | Where-Object { $_ -ne '-SinFrontend' })
 
 # Marcas del chat financiero (Etapa 4). Deben estar SOLO en el frontend de la variante prueba; el normal no las puede contener.
-$marcasDelChat = @('/asistente/mensajes', 'Chat financiero', 'ASISTENTE_OCUPADO')
+$marcasDelChat = @('/asistente/mensajes', '/asistente/guiado', '/asistente/menu', 'Chat financiero', 'ASISTENTE_OCUPADO')
 function Buscar-MarcasDelChat([string]$carpeta) {
     $hallazgos = @()
     foreach ($archivo in Get-ChildItem $carpeta -Recurse -File -Include *.js, *.html, *.css, *.json, *.webmanifest) {

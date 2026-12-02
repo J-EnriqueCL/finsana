@@ -224,3 +224,40 @@ Solo Kotlin en `src/prueba` y `src/testPrueba`; los formularios de la pantalla (
 
 ### No probado
 - La pantalla del modo guiado (bloque 4.5b), un teléfono real y el sondeo real. Los textos provisionales de aviso del chat hablan de «usa el modo guiado»: **ya existe en el teléfono, pero la pantalla todavía no lo ofrece**.
+
+## 10. Notas de implementación del bloque 4.5b (2026-12-01): el modo guiado en la pantalla
+
+Solo frontend (`frontend/src`) y `android/compilar.ps1`; **nada en `android/app/src`**. Medido con Node 26 y Vitest 4.1.12; no se ejecutó en un WebView ni en un teléfono.
+
+### Qué hay
+- La pantalla «Chat financiero» tiene dos pestañas: **Preguntar** (con el servicio, como en el 4.4) y **Modo guiado** (un formulario que usa `GET /asistente/menu` y `POST /asistente/guiado`, sin red).
+- El formulario: opciones del menú (las da el teléfono), importe (solo al simular), y la fecha como «dentro de N meses» o «un mes concreto» (mes y año). Las respuestas entran en la misma conversación.
+- `util/chatGuiado.ts` (lógica pura, nueva), `api/chat.ts` (menú y modo guiado), `pages/Chat.tsx` (`GuiadoVista` y las pestañas), `pages/chat.css`. Todo cuelga de `pages/Chat.tsx`, que solo existe en la construcción de prueba.
+
+### Las reglas del cliente son las del servidor (comprobado leyendo el Kotlin)
+- El importe es una cadena decimal: la expresión `^[0-9]{1,12}(\.[0-9]{1,2})?$` **es idéntica** a `FORMA_DE_IMPORTE` de `GuiadoDelAsistente.kt` (una prueba extrae el literal del Kotlin y lo compara), y además debe ser mayor que cero. Sobre una colección de 39 importes, el cliente acepta exactamente lo que acepta una implementación independiente de la regla del servidor.
+- Los límites de la fecha (meses 0 a 9999, año 1 a 9999, mes 1 a 12) también se leen del Kotlin y se comparan. El cliente recorta los espacios de los extremos antes de validar y envía el valor ya recortado.
+- El importe viaja siempre como **cadena**; meses, año y mes, como enteros JSON. Una prueba fija el JSON exacto.
+
+### Privacidad
+- Ningún archivo del chat ni del modo guiado menciona `localStorage`, `sessionStorage`, `indexedDB` ni `document.cookie` (la misma comprobación del 4.4, ahora con 4 archivos), ni escribe en la consola (comprobación estática y, además, espías de `console` durante un error simulado).
+- Los errores de validación son textos fijos que **no repiten lo escrito** (probado con importes y números de 5 o más cifras). Un error de la consulta devuelve solo el código del teléfono o `DESCONOCIDO`, nunca su mensaje.
+- Una limitación a saber: la burbuja de la conversación sí muestra el importe que la persona pidió (por ejemplo «Simular un gasto de 5000.00 dentro de 4 meses»); vive solo en la memoria de la pantalla.
+
+### Los textos «usa el modo guiado» llevan a algo real
+- En Kotlin hay exactamente **6** menciones: sesión vencida, sin conexión y servicio no disponible (`AvisosProvisionales.kt`, 3) y cuota de consultas, cuota de fallos y respuesta inválida del modelo (`PlantillasDeRespuesta.kt`, 3). Una prueba cuenta esas menciones en los dos archivos y exige que coincidan con los 6 avisos que ofrecen el botón **«Usar el modo guiado»** (que cambia a la pestaña del modo guiado) y que el nombre en pantalla sea el mismo que el de los textos. Si alguien añade un texto que lo mencione, la prueba falla y obliga a revisarlo.
+- Las respuestas normales y el mensaje rechazado no ofrecen el botón. El botón solo sale tras la última respuesta y en la pestaña «Preguntar».
+
+### La opción B sigue intacta (medido)
+- `compilar.ps1` busca ahora **5 marcas**: `/asistente/mensajes`, `/asistente/guiado`, `/asistente/menu`, `Chat financiero` y `ASISTENTE_OCUPADO`. La función real extraída del script detecta cada una por separado en una carpeta de prueba (1 hallazgo por marca) y no da ninguno en una carpeta limpia.
+- Construcción normal: 11 archivos, **0** apariciones de marcas, sin `Chat-*.js`. Construcción de prueba: 13 archivos, **7** apariciones: en `Chat-*.js` (`/asistente/mensajes` ×2, `/asistente/guiado` ×1, `/asistente/menu` ×1, `Chat financiero` ×1, `ASISTENTE_OCUPADO` ×1) y en el `index` (`Chat financiero` ×1).
+- APK personal (`assembleDebug`): `assets/www` de 11 archivos, **0** marcas, ninguna clase `com/finsana/app/asistente/` en los 12 dex y ningún permiso; salió **idéntico** al anterior (2,090,803 bytes: Gradle lo dio por actualizado porque el paquete base no cambió). APK de prueba (`assemblePrueba`): 15 archivos, 7 apariciones, clases del asistente en 2 de 17 dex y `INTERNET`.
+
+### Pruebas (medidas por mí)
+- `tsc --noEmit`: sin errores. Vitest: **45 archivos y 822 pruebas**, todas pasan (antes 44 y 785).
+- Mutaciones sobre lo nuevo: **24 de 24 detectadas**, con ruta absoluta del worktree y guarda. La W8 (aceptar signo en los enteros) sobrevivía porque el rango ya frena los negativos, salvo `-0`; se añadió ese caso.
+
+### No probado
+- La pantalla en un WebView o teléfono real (apariencia, teclado, tema claro y oscuro).
+- El contenedor `Chat` (estado, la carga del menú, los temporizadores): solo su tipado; la vista y la lógica sí están probadas.
+- La integración con el puente real de extremo a extremo (bloque 4.7) y el proxy alojado.

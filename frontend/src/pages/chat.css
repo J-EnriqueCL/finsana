@@ -116,3 +116,54 @@
   margin: 0;
   color: var(--peligro);
 }
+
+/* Pestañas «Preguntar» y «Modo guiado» y el formulario del modo guiado. */
+.chat-pestanas {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.8rem 0 0;
+}
+
+.chat-pestana {
+  flex: 1;
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.6rem;
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.chat-pestana.activa {
+  border-color: var(--primario);
+  background: var(--primario);
+  color: var(--primario-texto);
+  font-weight: 600;
+}
+
+.chat-remite {
+  margin: 0 0 0.6rem;
+}
+
+.chat-guiado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.chat-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.chat-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
