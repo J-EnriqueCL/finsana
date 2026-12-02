@@ -19,6 +19,13 @@ dist-prueba/
 .env
 *.log
 
+# 4.7: evidencia cruda (capturas, volcados de adb, registros) y secretos locales
+evidencia-4.7/
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Artefactos de compilacion del backend y del nucleo.
 backend/bin/
 nucleo/bin/
