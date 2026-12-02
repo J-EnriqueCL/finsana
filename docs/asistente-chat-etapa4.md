@@ -71,7 +71,7 @@ El puente es de petición y respuesta; como la llamada al proxy puede tardar has
 
 ### B. Teléfono ↔ proxy (hecho, **[L]** en `manejador.ts`; no probado contra el alojado)
 
-Petición: `POST {SUPABASE_URL}/functions/v1/asistente`, `Authorization: Bearer <token de acceso>`, `Content-Type: application/json`, cuerpo **exactamente** `{"pregunta": "<texto con marcadores {IMPORTE_n}>"}` (una sola clave; el proxy rechaza cualquier otra con 400; máx. 4096 caracteres). Si el proyecto alojado exige la cabecera `apikey` **no está verificado** (se mide en T3).
+Petición: `POST {SUPABASE_URL}/functions/v1/asistente`, `Authorization: Bearer <token de acceso>`, `Content-Type: application/json`, cuerpo **exactamente** `{"pregunta": "<texto con marcadores {IMPORTE_n}>"}` (una sola clave; el proxy rechaza cualquier otra con 400; la **pregunta** admite como máximo 500 caracteres, `LONGITUD_MAXIMA` en `pregunta.ts` → 422 `DEMASIADO_LARGA`; el **cuerpo** completo, 4096, `CUERPO_MAXIMO` en `manejador.ts` → 413 `CUERPO_DEMASIADO_GRANDE`; medido en el 4.7). Si el proyecto alojado exige la cabecera `apikey` **no está verificado** (se mide en T3).
 
 | Respuesta del proxy | Significado | Acción del teléfono |
 |---|---|---|
@@ -270,3 +270,33 @@ Tocan `src/prueba` (el texto) y `src/testPrueba` (su prueba), más una prueba de
 - Regla de diseño: sesión, conexión y servicio remiten al modo guiado (una mención cada uno, que la pantalla convierte en el botón); caracteres no permitidos **no** lo menciona, porque lo que se corrige es el texto de la persona.
 - `AvisosProvisionalesTest` (7 pruebas): cada texto exacto, una mención en los tres de canal y ninguna en el de caracteres, descargo exacto, sin supuestos, sin cifras.
 - La prueba de «6 avisos» del frontend ahora cuenta solo textos (no comentarios del código) y comprueba **aviso por aviso** que la función de Kotlin menciona el modo guiado si y solo si el aviso ofrece el botón.
+
+## 12. Notas del bloque 4.7 (2026-12-01): extremo a extremo con el proxy alojado
+
+Proyecto de Supabase **desechable** en West US (North California), creado por la usuaria; usuarios ficticios A y B (`@example.com`); preguntas y saldos ficticios. Las contraseñas, el token del CLI y la clave de Gemini las manejó la usuaria; ninguna aparece en el repo, en el historial de Git ni en estos documentos. Lo marcado **(usuaria)** lo hizo o lo reportó ella; todo lo demás lo ejecuté yo y lo medí.
+
+### Qué se hizo
+- **(usuaria)** Crear el proyecto, aplicar la migración `cuota_asistente` en el editor SQL (las tres comprobaciones —tabla existente, seguridad por fila activa y forzada, sin permisos para `anon` ni `authenticated`— se vieron en sus capturas), fijar `GEMINI_API_KEY`, `GEMINI_MODELO` y `GEMINI_RAZONAMIENTO`, desplegar la función y desactivar «Confirm email» mientras se creaban A y B.
+- Usuarios A y B por el registro público con la clave publicable; inicio de sesión; consultas autenticadas; casos negativos; cuota y aislamiento; APK de `prueba` en el emulador `Pixel_9`.
+
+### Servicio alojado (HTTP, ejecutado por mí)
+- **Autenticación:** sin cabecera, firma manipulada y JWT con `exp` pasada y firma falsa (simulado, no un token realmente caducado) → 401 de la plataforma (`verify_jwt`); solo `apikey`, Bearer vacío o Bearer = clave publicable → 401 `NO_AUTENTICADO` de la propia función (es la prueba de que arranca y recibe sus secretos).
+- **Métodos:** GET, PUT, DELETE, PATCH y OPTIONS → 405 `METODO_NO_PERMITIDO`.
+- **Cuerpos:** no JSON, `{}` y arreglo → 400 `CUERPO_INVALIDO`; clave extra → 400; pregunta no textual, vacía, con importe real, con llaves o con carácter de control → 422 con su motivo; pregunta de 501 caracteres → 422 `DEMASIADO_LARGA`; cuerpo de 4097 caracteres, de ~150 KB y de ~2 MB → 413. Ninguno gastó cuota.
+- **Cuota:** A consumió exactamente 20 consultas (restantes 18 → 0, fallos 5/5) y la 21 recibió 429 `CUOTA_AGOTADA` motivo `CONSULTAS`; sigue rechazada aunque B consuma. **Aislamiento:** B empezó en 19 con A agotada.
+- **Fallos:** con un nombre de modelo inexistente (cambio hecho por la usuaria), 5 llamadas de B → 502 `FALLO_DEL_PROVEEDOR` con estado del proveedor 404 (cuenta como fallo, no es un 429); la sexta → 429 `CUOTA_AGOTADA` motivo `FALLOS`.
+
+### Emulador con el APK de `prueba` (ejecutado por mí; evidencia: árbol de accesibilidad, porque la ventana usa FLAG_SECURE y las capturas salen negras)
+- **Hallazgo grave (corregido en `101f80a`):** la app se cerraba justo al abrir la cuenta, con `PatternSyntaxException` en `\{IMPORTE_\d{1,2}}` (`InterpreteDeLlamadaPropuesta.kt`): la JVM acepta una llave de cierre literal sin escapar, el motor de Android (ICU) no. Las pruebas JVM no podían verlo. Se escapó la llave y se añadió `RegexCompatiblesConAndroidTest` (busca llaves sin escapar en el núcleo y en la variante `prueba`; falló con el código anterior señalando solo esa línea; 5 mutaciones detectadas). **Limitación:** solo cubre llaves; otras diferencias entre ICU y la JVM no están cubiertas. Tras el arreglo B inicia sesión y la app sigue viva.
+- **Escenarios en el dispositivo (todos con el resultado esperado):** chat normal; modo guiado con y sin red; sin conexión (aviso y botón «Usar el modo guiado»); sesión vencida (se revocaron las sesiones de B en el servidor; aviso y botón); consulta 21 con A agotada (aviso de cuota y botón, sin llamada a Gemini); 5 fallos (aviso «tuvo 5 fallos hoy y se pausó hasta mañana» y botón).
+- **Con saldos declarados** (B, un activo líquido ficticio de 20,000.00): simular dentro de 2 meses (de 20,000.00 a 15,000.00 en febrero de 2027), «marzo de 2027» (con aviso de horizonte), «¿qué mes es dentro de 3 meses?» (hoy es 1 de diciembre de 2026), fuera de lista (clima), mes pasado, más de 24 meses. **Sin red:** importe con palabras y formato no reconocido se rechazan localmente (no apareció «sin conexión»).
+- Las bases de A y B en el dispositivo son distintas (identificadores técnicos diferentes).
+
+### Consumo y límites
+- Llamadas reales a Gemini: 23 en la primera pasada y 6 con éxito más 5 fallidas (404, sin coste) en la segunda. Coste **estimado** (no medido): unos 0,005 USD con 0,184 USD por 1000 consultas (§17.18 de `asistente-chat.md`). Topes que me fijé: 40 y 15 llamadas.
+- Cambios de configuración alojada durante las pruebas: todos de la usuaria (secretos, «Confirm email», nombre del modelo). El nombre del modelo se cambió a uno inexistente para provocar los fallos y la usuaria lo restauró a `gemini-3.5-flash-lite`: la huella que ella reporta (`37a58c167b3b`) coincide con el SHA-256 de ese nombre, que calculé yo en local (lo reportado es la huella; lo comprobado por mí, el cálculo). Yo solo revoqué las sesiones de B (estado de un usuario de prueba, no configuración de Auth).
+- AVD `Pixel_9`: `hw.ramSize` de 2048 a 3072 (autorizado por la usuaria; copia del `config.ini` fuera del repo). Con 2 GB el sistema cerraba la app por memoria y el teclado se atascaba; no es un fallo del producto.
+
+### No verificado (queda abierto)
+- **Registros de la función:** no pude leerlos (el token de la usuaria no tiene `analytics_logs_read`); los revisa ella en el panel. El único evento que la función escribe es `{"evento":"<código>"}` (`entorno.ts`); códigos posibles en `manejador.ts`. Hasta tener ese resultado, «los registros no contienen secretos ni datos personales» **no está demostrado**.
+- Que la función use realmente el modelo restaurado: la huella coincide, pero no se hizo ninguna consulta después de restaurarlo (las cuotas de A y B quedaron agotadas hasta la medianoche de Mazatlán), así que el uso real no está verificado; un token realmente caducado; el teléfono real; el estado final de «Confirm email» (el inicio de sesión de A y B funcionó con la sesión nueva, pero eso no distingue si está activado); el gasto real en AI Studio.
