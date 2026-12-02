@@ -1,0 +1,118 @@
+/* Chat financiero (Etapa 4, SOLO variante prueba). Usa las variables de color de styles.css (claro y oscuro); solo lo importa pages/Chat.tsx, así que no entra en la construcción normal. */
+
+.chat-lista {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.chat-mensaje {
+  max-width: 92%;
+}
+
+.chat-persona {
+  align-self: flex-end;
+}
+
+.chat-persona-texto {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem 0.8rem 0.2rem 0.8rem;
+  background: var(--primario);
+  color: var(--primario-texto);
+  overflow-wrap: anywhere;
+}
+
+.chat-asistente,
+.chat-aviso {
+  align-self: flex-start;
+}
+
+.chat-respuesta {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.8rem 0.8rem 0.8rem 0.2rem;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.chat-respuesta p {
+  margin: 0 0 0.4rem;
+}
+
+.chat-info {
+  background: var(--info-fondo);
+  color: var(--info);
+}
+
+.chat-alerta {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+
+.chat-supuestos {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+
+.chat-descargo {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--suave);
+}
+
+.chat-info .chat-descargo,
+.chat-alerta .chat-descargo {
+  color: inherit;
+}
+
+.chat-aviso-texto {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+
+.chat-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.chat-etiqueta {
+  font-weight: 600;
+}
+
+.chat-entrada {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.6rem;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.chat-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.chat-contador {
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+
+.chat-error {
+  margin: 0;
+  color: var(--peligro);
+}

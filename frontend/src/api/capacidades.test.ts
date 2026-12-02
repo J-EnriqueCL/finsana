@@ -1,8 +1,49 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { leerCapacidades, posponerPersonalizacion } from './capacidades'
+import { leerCapacidades, posponerPersonalizacion, tieneCapacidad } from './capacidades'
 import { olvidarCsrf } from './http'
 
 const poner = (valor: unknown) => vi.stubGlobal('window', { finsanaCapacidades: valor })
+
+describe('tieneCapacidad(asistente): el chat financiero de la variante prueba', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('solo con personalizacion y asistente exactamente true', () => {
+    poner({ personalizacion: true, asistente: true })
+    expect(tieneCapacidad('asistente')).toBe(true)
+  })
+
+  it('sin objeto, sin window o con la lectura rota no hay capacidad (app personal, web)', () => {
+    vi.stubGlobal('window', {})
+    expect(tieneCapacidad('asistente')).toBe(false)
+    vi.stubGlobal('window', undefined)
+    expect(tieneCapacidad('asistente')).toBe(false)
+    vi.stubGlobal('window', {
+      get finsanaCapacidades() {
+        throw new Error('no')
+      },
+    })
+    expect(tieneCapacidad('asistente')).toBe(false)
+  })
+
+  it('texto, número, null, objetos o falta de personalización no la habilitan', () => {
+    for (const raro of ['true', 1, null, {}, [], 'si', false]) {
+      poner({ personalizacion: true, asistente: raro })
+      expect(tieneCapacidad('asistente'), String(raro)).toBe(false)
+    }
+    poner({ personalizacion: false, asistente: true })
+    expect(tieneCapacidad('asistente')).toBe(false)
+    poner({ asistente: true })
+    expect(tieneCapacidad('asistente')).toBe(false)
+  })
+
+  it('no se mezcla con las otras capacidades', () => {
+    poner({ personalizacion: true, derechos: true, exportacion: true })
+    expect(tieneCapacidad('asistente')).toBe(false)
+    poner({ personalizacion: true, asistente: true })
+    expect(tieneCapacidad('derechos')).toBe(false)
+    expect(tieneCapacidad('exportacion')).toBe(false)
+  })
+})
 
 describe('lector de capacidades', () => {
   afterEach(() => vi.unstubAllGlobals())

@@ -15,6 +15,9 @@
 # Copia del frontend construido (la genera compilar.ps1 desde ../frontend).
 /app/src/main/assets/www/
 
+# Copia del frontend CON el chat financiero, solo para la variante prueba (la genera compilar.ps1; se entrega por encima de la anterior).
+/app/src/prueba/assets/www/
+
 # Informes de las autopruebas en el emulador.
 /informes/
 

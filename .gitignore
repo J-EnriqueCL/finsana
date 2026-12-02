@@ -12,6 +12,8 @@ build/
 # Frontend
 node_modules/
 dist/
+# Construcción del frontend con el chat financiero (solo variante prueba): la genera `npm run build:prueba`.
+dist-prueba/
 
 # Entorno local
 .env

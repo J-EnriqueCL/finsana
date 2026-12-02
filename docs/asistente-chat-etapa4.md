@@ -168,3 +168,37 @@ Leído en el código y comprobado con pruebas de JVM (nada se ejecutó en un tel
 
 ### Cuidado con las pruebas de mutación en PowerShell 5.1
 Al preparar este bloque se descubrió que `Start-Process -PassThru` seguido de `WaitForExit(tiempo)` deja `ExitCode` vacío, y que un veredicto basado en `ExitCode -ne 0` marcaba «detectada» sin que ninguna prueba fallara. El veredicto correcto se toma del texto `BUILD SUCCESSFUL` / `BUILD FAILED`. Con ese método se **repitieron** las mutaciones del bloque 4.2 (13 de las 14 originales más 2 reescritas, todas detectadas) y se hicieron las del 4.3.
+
+## 8. Notas de implementación del bloque 4.4 (2026-12-01): la pantalla del chat y la opción B
+
+Medido con Node 26, Vitest 4.1.12 y Vite 6.4.5 en `finsana-tramo3` (`npm ci` hecho por el usuario; esbuild 0.25.12 funciona sin aprobar su postinstall).
+
+### Corrección a lo dicho antes
+- Se dijo que no se podían probar componentes sin `jsdom`. **No era del todo cierto:** las pruebas existentes renderizan en el servidor con `renderToStaticMarkup`. Por eso `Chat.tsx` se divide en `ChatVista` (sin estado ni red, probada así) y `Chat` (los hooks). Lo que **no** se prueba es el contenedor `Chat` (estado, sondeo en un WebView), solo su tipado.
+
+### La opción B (D2)
+- **Dos construcciones** del frontend. `npm run build` (la normal) y `npm run build:prueba` (`--mode prueba --outDir dist-prueba`). `CON_CHAT = import.meta.env.MODE === 'prueba'` (`util/chatActivo.ts`) se resuelve al construir y Rollup elimina el chat de la normal.
+- **`compilar.ps1`:** tras copiar la construcción normal a `main/assets/www` **escanea** esa copia y **falla** si aparece alguna marca del chat (`/asistente/mensajes`, `Chat financiero`, `ASISTENTE_OCUPADO`). Si una tarea de Gradle nombra «Prueba», construye además `dist-prueba` y la copia a `app/src/prueba/assets/www` (ignorada por Git; Android la entrega solo al APK de prueba) y comprueba que **sí** lleve el chat. `-SinFrontend` no cambia.
+- **Medido en los paquetes:** normal = 11 archivos, 0 marcas, sin `path:"chat"` ni trozo `Chat-*.js`, unos 50 bytes más que antes (el cableado de la puerta). Prueba = 13 archivos, con `Chat-*.js` y las marcas.
+- **Medido en los APK (leyendo el zip, `aapt2` y bytes del dex):** la personal (`assembleDebug`) tiene `assets/www` de 11 archivos, 0 marcas, ninguna clase `com/finsana/app/asistente/` en los 12 dex y ningún permiso. La de prueba (`assemblePrueba`) tiene 15 archivos en `assets/www`, las marcas, esas clases (en 2 de 17 dex) y `INTERNET`. El `index.html` de la APK de prueba es **el de la superposición** y el de la personal el de `main`.
+- **Cosa a saber:** la APK de prueba contiene **también** el JS de la construcción normal (`index-*.js`, `TendenciaDelMes-*.js`), que ya no usa: Android mezcla ambas carpetas y solo el mismo nombre se sobrescribe. No contiene nada del chat que no tenga ya la de prueba; solo pesa de más.
+- **Cobertura del detector:** si alguien importara el chat siempre (mutación V27), el escaneo de `compilar.ps1` lo detecta (3 marcas en la base). Una ruta `chat` suelta (sin marcas de texto) la detecta una prueba estática de `App.tsx`.
+
+### Archivos
+- **Nuevos (`frontend/src`):** `util/chatActivo.ts` (la puerta; **lo único** del chat que importan `App.tsx` y `Mas.tsx`), `util/chat.ts`, `api/chat.ts`, `pages/Chat.tsx`, `pages/chat.css`, y 5 archivos de pruebas.
+- **Editados:** `api/capacidades.ts` (tipo `'asistente'`), `App.tsx` (carga dinámica y ruta, solo con `CON_CHAT`), `pages/Mas.tsx` (enlace, solo con `CON_CHAT` y la capacidad), `api/capacidades.test.ts`, `frontend/package.json` (`build:prueba`), `.gitignore` (`dist-prueba/`), `android/.gitignore` (la copia de prueba) y `android/compilar.ps1`. **Nada en `android/app/src/main`.**
+- Se usa `Chat`/`chat`/«Chat financiero» en pantalla y archivos para no chocar con `util/asistente.ts` («Analizar mes»); la capacidad y las rutas siguen llamándose `asistente`.
+
+### Pruebas (medidas por mí)
+- `tsc --noEmit`: sin errores. Vitest: **44 archivos y 785 pruebas, todas pasan** (antes 39 y 734).
+- Mutaciones sobre lo nuevo: **27 de 27 detectadas** (la V3, un intervalo de sondeo distinto, sobrevivió al principio y se fijó con una aserción).
+- Contrato leído del Kotlin: el límite de 500 caracteres de la pantalla coincide con `LONGITUD_MAXIMA_MENSAJE` del núcleo (una prueba lee el archivo). El `202` del `POST` pasa sin cambios por el puente (`ProcesadorPuente` y `transporte.ts` conservan el estado entre 200 y 599).
+
+### No probado
+- La pantalla en un WebView o teléfono real, el sondeo contra el puente real, ni la apariencia (tema claro y oscuro, tamaños de texto).
+- El contenedor `Chat` (hooks y temporizadores): solo su tipado.
+- Una prueba de extremo a extremo con el proxy alojado (bloque 4.7).
+- **Pendiente para el 4.5:** el modo guiado. Los textos provisionales de aviso hablan de «usa el modo guiado», que **todavía no existe en la pantalla**.
+
+### Un error mío de método que conviene no repetir
+La lectura del código de salida con `%errorlevel%` dentro de `cmd /c "... & echo %errorlevel%"` se expande **antes** de ejecutar y da siempre 0 (con `tsc` fallando, imprimía 0). Se usa `&& echo 0 || echo 1`. Las conclusiones de la línea base (`tsc` sin errores y 734 pruebas) no dependían de ese número: salían del texto de la ejecución y de que `vite build` (que encadena `tsc` con `&&`) terminó.
