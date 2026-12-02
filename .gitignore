@@ -25,6 +25,7 @@ evidencia-4.7/
 !.env.example
 *.pem
 *.key
+usuarios-e2e.txt
 
 # Artefactos de compilacion del backend y del nucleo.
 backend/bin/
