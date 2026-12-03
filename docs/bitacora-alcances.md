@@ -2,7 +2,7 @@
 
 Documento de consolidación. Resume el estado, los commits, las decisiones, los límites, la evidencia y los pendientes. El detalle de cada alcance vive en su documento: [personalizacion.md](personalizacion.md) (A), [suscripcion.md](suscripcion.md) (B), [rediseno.md](rediseno.md) (C) y [ESTADO.md](ESTADO.md) (base del proyecto).
 
-Estado de publicación: el alcance A y todo lo anterior (hasta `417caef`) **ya están publicados** en la rama remota `chore/frontend-validado-laptop`. Los alcances B y C (de `0ab3a0e` en adelante) quedaron **cerrados en local**; su publicación en esa rama se registra en el historial de git. `main` sigue en el primer commit y no se ha abierto ningún PR. El asistente de chat (etapa 4) está publicado en la rama remota `chore/tramo3-asistente` (hasta `940122e`, 2026-12-02); no está fusionado en `main` ni en `chore/frontend-validado-laptop`. Este documento no contiene correos, tokens, claves ni datos personales.
+Estado de publicación: el alcance A y todo lo anterior (hasta `417caef`) **ya están publicados** en la rama remota `chore/frontend-validado-laptop`. Los alcances B y C (de `0ab3a0e` en adelante) quedaron **cerrados en local**; su publicación en esa rama se registra en el historial de git. `main` sigue en el primer commit y no se ha abierto ningún PR. El asistente de chat (etapa 4) está publicado en la rama remota `chore/tramo3-asistente` (publicado el 2026-12-02; los commits posteriores se registran en el historial de git); no está fusionado en `main` ni en `chore/frontend-validado-laptop`. Este documento no contiene correos, tokens, claves ni datos personales.
 
 ## 1. Estado de cada alcance
 
@@ -12,7 +12,7 @@ Estado de publicación: el alcance A y todo lo anterior (hasta `417caef`) **ya e
 | B | Suscripción y política de acceso (variante comercial, derecho, compras, «Mi acceso», borrado de cuenta) | **Cerrado en local** |
 | C | Rediseño visual y de experiencia (sistema de diseño, tema, pantallas, onboarding) | **Cerrado en local** |
 | D | Funciones neuronales futuras | **No iniciado.** Hoy no existe ninguna red neuronal ni reconocimiento de patrones, y no se afirma ninguna |
-| Asistente de chat (etapa 4) | Chat financiero de la variante `prueba` (bloques 4.1 a 4.7; detalle en [asistente-chat-etapa4.md](asistente-chat-etapa4.md) y [asistente-chat.md](asistente-chat.md)) | **Publicado, sin cerrar** (rama `chore/tramo3-asistente`, hasta `940122e`; faltan el chat en teléfono real y el cierre 4.9) |
+| Asistente de chat (etapa 4) | Chat financiero de la variante `prueba` (bloques 4.1 a 4.7; detalle en [asistente-chat-etapa4.md](asistente-chat-etapa4.md) y [asistente-chat.md](asistente-chat.md)) | **Publicado, sin cerrar** (rama `chore/tramo3-asistente`; el chat se probó en un teléfono real el 2026-12-02, según reporta la usuaria; el caso del token caducado sigue sin probarse en el teléfono; falta el cierre 4.9) |
 
 Nota: la «etapa 4» del asistente de chat no es la «etapa 4» de FinSana Prueba (el recorrido mínimo del sistema experto por cuenta, commit `7f690f0`, que consta en `docs/ESTADO.md`); son trabajos distintos con el mismo número.
 
