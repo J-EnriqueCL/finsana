@@ -257,3 +257,18 @@ teléfono físico.
 **Efectos fuera del repositorio:** emulador apagado. App personal en depuración con los datos ficticios de `respaldo`; `prueba` con
 la corrección y cuentas ficticias nuevas. Red y escala de letra restauradas. `respaldo.mjs` crea carpetas temporales en la
 carpeta temporal de Windows, que no borré.
+
+## 10. Cuarta ronda (2026-12-03)
+
+Decisiones de la usuaria: **leyenda, opción A** (el importe baja a un segundo renglón solo si no cabe; la vista con letra normal no
+cambia). D sigue sin implementarse. DP1, DP3 y DP4 sin decidir.
+
+- **L1, leyenda (medido):** archivo nuevo `diseno/leyendaDeDona.ts`. Cada fila se mide con la disposición de siempre y, solo si una
+  palabra del nombre queda partida o el importe ocupa más de un renglón, el nombre y el porcentaje quedan arriba y el importe baja.
+  Las reglas de estilo nuevas exigen una clase que pone esa medición. Vitest **839 de 839** (5 nuevas) y tipos sin errores.
+  - `cuentas-letra-grande.mjs` ahora exige: ninguna palabra del nombre partida, cada importe en un renglón y, con letra normal,
+    ninguna fila con la disposición nueva. Control: contra el APK anterior falla a 1.5. Con el cambio: **3 de 3 a 1.0** (ninguna fila
+    cambia; alto 44 px) y **3 de 3 a 1.5** (dos filas cambian; alto máximo de 370 a 82 px).
+  - **Matiz medido con letra normal:** a 411 px no cambia ninguna fila; a **360 px** cambia una y a **320 px** dos, con los importes
+    enormes de la prueba, porque no caben; al volver a 411 px recuperan la disposición normal.
+  - `alcance-e` 11 de 11, `alcance-e-p4` 9 de 9, `alcance-e-p5` 9 de 9, `movimientos-cuentas-c5` 8 de 8, `modulos-prueba` 17 de 17.

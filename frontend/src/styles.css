@@ -2126,6 +2126,26 @@ input[type='checkbox'] {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* Solo cuando en la fila de siempre no caben el nombre y el importe (letra grande): el importe baja a un segundo renglón. La clase la pone la medición. */
+.dona-leyenda button.en-dos-renglones {
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'muestra nombre pct'
+    '. importe importe';
+  row-gap: 0;
+}
+.dona-leyenda button.en-dos-renglones .dona-muestra {
+  grid-area: muestra;
+}
+.dona-leyenda button.en-dos-renglones .dona-muestra + span {
+  grid-area: nombre;
+}
+.dona-leyenda button.en-dos-renglones .dona-importe {
+  grid-area: importe;
+}
+.dona-leyenda button.en-dos-renglones .dona-pct {
+  grid-area: pct;
+}
 .dona-detalle {
   background: var(--info-fondo);
   color: var(--info);

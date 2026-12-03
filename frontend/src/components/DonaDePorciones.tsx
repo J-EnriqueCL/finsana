@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { HUECO_PORCENTAJE, useAjusteDelTotal } from '../diseno/ajusteDelTotal'
+import { useLeyendaQueCabe } from '../diseno/leyendaDeDona'
 import { textoAccesibleDelPastel, type Pastel, type Porcion } from '../diseno/pastel'
 import { mostrarImporte } from '../util/formato'
 
@@ -40,6 +41,8 @@ export default function DonaDePorciones({ pastel, textos = TEXTOS_DE_SALIDAS }: 
   const grafico = useRef<HTMLDivElement>(null)
   const total = useRef<HTMLElement>(null)
   useAjusteDelTotal(grafico, total, mostrarImporte(pastel.total))
+  const leyenda = useRef<HTMLUListElement>(null)
+  useLeyendaQueCabe(leyenda, pastel.porciones.map((p) => `${p.nombre} ${p.importe} ${p.porcentajeTexto}`).join('|'))
 
   return (
     <div className="dona" data-dona={textos.clave}>
@@ -71,7 +74,7 @@ export default function DonaDePorciones({ pastel, textos = TEXTOS_DE_SALIDAS }: 
         </div>
       </div>
 
-      <ul className="dona-leyenda">
+      <ul ref={leyenda} className="dona-leyenda">
         {pastel.porciones.map((p) => (
           <li key={p.clave}>
             <button type="button" aria-pressed={elegida === p.clave} onClick={() => alternar(p.clave)} data-porcion={p.clave}>

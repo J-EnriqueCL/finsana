@@ -4,7 +4,8 @@
 // objetivos táctiles de al menos 44 px. «Dentro del hueco» se mide contra el círculo interior DIBUJADO (radio interior = 62 % del exterior, como en
 // DonaDePorciones.tsx), no contra la caja `.dona-centro`, que ocupa todo el gráfico. Cambia la escala de letra del dispositivo y la restaura al terminar.
 // El rótulo del centro tiene el mismo criterio de «dentro del hueco», renglón por renglón. Además, con letra normal (ESCALA <= 1) ni el total ni el rótulo deben
-// llevar escala: quedan los tamaños base de §7.3.
+// llevar escala: quedan los tamaños base de §7.3. En las leyendas, ninguna palabra del nombre se parte y cada importe ocupa un renglón; con letra normal ninguna
+// fila usa la disposición de dos renglones.
 // Uso: node e2e/cuentas-letra-grande.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.5)
 import path from 'node:path'
 import { Guion, afirmar, dormir } from './cdp.mjs'
@@ -86,12 +87,23 @@ const centro = (dona) =>
     }))
     return { sobraDelRotulo: Math.round(sobraRotulo), escalaDelRotulo: s.style.transform, renglonesDelRotulo: rotulo.getClientRects().length, escalaAplicada: t.style.transform, texto: t.textContent, clase: t.className, letra: parseFloat(getComputedStyle(t).fontSize), renglones: lineas.length, ancho: Math.round(r.width), diametroDelHueco: Math.round(2 * radio), sobra: Math.round(Math.hypot(dx, dy) - radio) }
   })()`)
-/** Informativo (no es un criterio documentado): renglones que ocupan el nombre y el importe en cada fila de las leyendas. */
+/** Cada fila de las leyendas: ¿alguna palabra del nombre partida?, renglones del nombre y del importe, y si se usó la disposición de dos renglones. */
 const leyendas = () =>
   p().evaluar(`[...document.querySelectorAll('.dona-leyenda button')].map((b) => {
-    const renglones = (e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size }
-    return { k: b.dataset.porcion, nombre: renglones(b.children[1]), importe: renglones(b.children[2]) }
-  }).filter((f) => f.nombre > 1 || f.importe > 1)`)
+    const tops = (g) => new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size
+    const renglones = (e) => { const g = document.createRange(); g.selectNodeContents(e); return tops(g) }
+    const nodo = b.children[1].firstChild
+    let desde = 0
+    let partida = false
+    for (const palabra of nodo.textContent.split(' ')) {
+      const g = document.createRange()
+      g.setStart(nodo, desde)
+      g.setEnd(nodo, desde + palabra.length)
+      if (palabra && tops(g) > 1) partida = true
+      desde += palabra.length + 1
+    }
+    return { k: b.dataset.porcion, partida, nombre: renglones(b.children[1]), importe: renglones(b.children[2]), enDos: b.classList.contains('en-dos-renglones'), alto: Math.round(b.getBoundingClientRect().height) }
+  })`)
 const objetivosChicos = () =>
   p().evaluar(`(() => {
     const vis = (e) => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length))
@@ -108,9 +120,16 @@ async function comprobar(captura) {
     await dormir(600)
     await p().captura(path.join(SALIDA, `${captura}-${k}.png`))
   }
-  const medido = { desborde: await desborde(), activos: await centro('activos'), deudas: await centro('deudas'), chicos: await objetivosChicos(), leyendaEnVariosRenglones: await leyendas() }
+  const medido = { desborde: await desborde(), activos: await centro('activos'), deudas: await centro('deudas'), chicos: await objetivosChicos(), leyenda: await leyendas() }
   console.log('      medido: ' + JSON.stringify(medido))
+  console.log(`      leyenda: ${medido.leyenda.length} filas ; en dos renglones: ${medido.leyenda.filter((f) => f.enDos).map((f) => f.k).join(',') || 'ninguna'} ; alto máximo ${Math.max(...medido.leyenda.map((f) => f.alto))}px`)
   const mal = []
+  if (medido.leyenda.length < 8) mal.push(`se esperaban al menos 8 filas de leyenda, hay ${medido.leyenda.length}`)
+  for (const f of medido.leyenda) {
+    if (f.partida) mal.push(`en la leyenda, ${f.k} tiene una palabra del nombre partida`)
+    if (f.importe !== 1) mal.push(`en la leyenda, el importe de ${f.k} ocupa ${f.importe} renglones`)
+    if (Number(ESCALA) <= 1 && f.enDos) mal.push(`con letra normal la fila ${f.k} no debía cambiar de disposición`)
+  }
   if (medido.desborde > 0) mal.push(`desplazamiento horizontal de ${medido.desborde}px`)
   for (const k of ['activos', 'deudas']) {
     if (medido[k].renglones !== 1) mal.push(`el total de ${k} ocupa ${medido[k].renglones} renglones`)
