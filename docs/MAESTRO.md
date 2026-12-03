@@ -2,7 +2,7 @@
 
 Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `ab12b82` (2026-12-02)**, rama `chore/tramo3-asistente`.
 
-**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`. `main` solo tiene el primer commit, `1efa704` (Git).
+**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`. `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
 
 ## 1. Qué es FinSana
@@ -17,7 +17,7 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
 | Qué sigue | Decidir el PR a `main` | `bitacora-alcances.md` §8.1 |
-| Paso inmediato | Identificar la clave publicable sin identificar de una prueba de sesión (`e989fb8`, permisos de Claude Code, ya está publicado) | Git; `ESTADO.md`, «Teléfono real» |
+| Paso inmediato | Aprobar el texto del PR a `main` y abrirlo (la clave publicable de una prueba de sesión ya se comparó y no coincide con ningún proyecto) | Comparación de la usuaria, reportada en sesión (2026-12-02) |
 | Último commit publicado de `T` | `ab12b82` | Git |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
 
@@ -27,8 +27,8 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 
 | Fase | Estado | Cierre | Rama | Fuente |
 |---|---|---|---|---|
-| Módulos 0 a 3 (base, modelo, API, análisis) | Módulos 1 a 3 aprobados | No consta | `L`, `T`; qué entró en el primer commit: no consta | `README.md`, «Orden de trabajo» |
-| Módulo 4 (seguridad) | Implementado; **pendiente de aprobación** | No consta | No consta | `ESTADO.md` §5c |
+| Módulos 0 a 3 (base, modelo, API, análisis) | Módulos 1 a 3 aprobados; `main` ya incluye las migraciones V1 a V6 | No consta | `main`, `L`, `T` | `README.md`, «Orden de trabajo»; Git (`1efa704`) |
+| Módulo 4 (seguridad) | Implementado, **sin aprobación formal**; su código ya está en `main` y el PR se fusiona así | No consta | `main`, `L`, `T` | `ESTADO.md` §5c; Git (`1efa704`); decisión de la usuaria en sesión (2026-12-02) |
 | Módulo 5 (frontend) | Compila y pasa pruebas; navegador y PWA sin probar | No consta | No consta | `ESTADO.md` §5d; `frontend.md` |
 | Evaluación offline y `verificacion-android` | Coincidencia en teléfono con el APK de la etapa 2; el adaptado, solo emulador | `82f1825` (2026-11-05) | `L`, `T` | `ESTADO.md` §9, §10, §18 |
 | Núcleo, fases 1a y 1b | 1b cerrada y aceptada | `1789e54` (2026-11-04) | `L`, `T` | `ESTADO.md` §11 a §14; Git |
@@ -134,6 +134,7 @@ Cuando el documento citado no fecha la decisión, la fecha es la del commit que 
 | 2026-12-02 | Se dejan el correo de autor de un commit y el modelo del teléfono; se revisa si el repositorio se hace público | No consta | `bitacora-alcances.md`, «Pendientes» |
 | 2026-12-02 | La siguiente migración es V8; tampoco editar V7 | No consta que V7 esté o no aplicada en la base de uso | `CLAUDE.md` |
 | 2026-12-02 | Permisos de Claude Code más estrictos | Antes de llevarlos a `main` | Git (`e989fb8`) |
+| 2026-12-02 | El PR se fusiona sin aprobación formal del Módulo 4, y debe decirlo | No consta | Decisión de la usuaria en sesión |
 | No consta | Alcance D pospuesto | No consta | `alcance-e.md`; `preparacion-publicacion.md` |
 
 ## 6. Pendientes
@@ -145,9 +146,9 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 | Pendiente | PR | Fuente |
 |---|---|---|
 | Publicar `e989fb8`: **hecho** (2026-12-02) | Ya no bloquea | Git |
-| Identificar la clave publicable sin identificar de una prueba de sesión | **Bloquea** | `ESTADO.md`, «Teléfono real» |
+| Identificar la clave publicable de una prueba de sesión: **hecho** (2026-12-02); no coincide con ningún proyecto de Supabase. La comparación no distingue entre una clave inventada y una de un proyecto borrado | Ya no bloquea | Comparación de la usuaria, reportada en sesión |
 | Decidir y abrir el PR a `main` | Es el propio paso | `bitacora-alcances.md` §8.1 |
-| Aprobar el Módulo 4 | No bloquea | `ESTADO.md` §5c |
+| Aprobar el Módulo 4 (sigue sin aprobación formal; se decidió fusionar así) | No bloquea; debe constar en el PR | `ESTADO.md` §5c; decisión de la usuaria en sesión (2026-12-02) |
 | Probar el token caducado en el teléfono, o decidir saltarlo | No bloquea; debe constar en el PR | `asistente-chat-etapa4.md` §14 |
 | Cierre 4.9: consolas y proyecto de pruebas | No bloquea | `asistente-chat-etapa4.md` §13 |
 | Comprobar y eliminar la copia desechable fuera del repositorio que contiene configuración sensible; no consta que se borrara | No bloquea | `ESTADO.md`, «CIERRE de la etapa 2.1» |
@@ -178,6 +179,9 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 | MVP no apto para registro público | `seguridad.md` §13 |
 | No consta que V7 esté aplicada en la base de uso | `CLAUDE.md` |
 | No se probó que los patrones nuevos de permisos bloqueen | Git (`e989fb8`) |
+| La clave publicable de una prueba de sesión no coincide con ningún proyecto; la comparación no distingue entre una clave inventada y una de un proyecto borrado | Comparación de la usuaria, reportada en sesión (2026-12-02) |
+| El Módulo 4 se fusiona sin aprobación formal; su código ya está en `main` | Decisión de la usuaria en sesión (2026-12-02); Git (`1efa704`) |
+| `main` ya incluye las migraciones V1 a V6 y la seguridad; de las migraciones del backend, este PR solo aporta V7 | Git (`1efa704`) |
 
 ## 7. Contradicciones conocidas (sin resolver)
 
