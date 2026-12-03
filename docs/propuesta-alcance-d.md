@@ -1,7 +1,12 @@
 # Alcance D: propuesta para decidir (sugerir la categoría de un movimiento)
 
-**Estado: propuesta. No implementa nada.** `bitacora-alcances.md` §8.7 pide autorización expresa y un documento de alcance propio
-antes de iniciar D; este es el borrador. Nada de D se programa sin su aprobación.
+> **Documento histórico; las decisiones actuales están en `docs/propuesta-umbral-d2.md` y `docs/MAESTRO.md`.**
+> La propuesta se aprobó el 2026-12-03 como se recomendaba y su parte básica está implementada. Ya **no aplican**: la condición de 300
+> movimientos y 20 por categoría (P6 y la compuerta de D2 en §3) ni la muestra de 200 de P4 (ahora 500, como referencia futura).
+> **D2 y D3 están pospuestos** y D2 no tiene cifras de activación aprobadas. El texto de abajo se conserva sin cambios.
+
+**Estado al escribirla: propuesta. No implementaba nada.** `bitacora-alcances.md` §8.7 pide autorización expresa y un documento de
+alcance propio antes de iniciar D; este fue el borrador.
 
 ## 1. Lo que ya está decidido y lo que condiciona
 

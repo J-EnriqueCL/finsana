@@ -1,14 +1,12 @@
-// Alcance D, fase D0 (docs/propuesta-alcance-d.md, P6 opción A): cuenta, desde un respaldo exportado de la app, cuántos movimientos tienen concepto y
-// categoría en los últimos tres meses. Se ejecuta en SU computadora y SOLO IMPRIME CONTEOS: nunca conceptos, importes, nombres ni fechas de movimientos.
-// No escribe ningún archivo ni usa la red. El respaldo NO está cifrado: guárdelo con cuidado y bórrelo cuando termine.
+// Alcance D, diagnóstico de un respaldo: cuenta cuántos movimientos tienen concepto y categoría en los últimos tres meses. Se ejecuta en SU computadora y
+// SOLO IMPRIME CONTEOS: nunca conceptos, importes, nombres ni fechas de movimientos. No escribe ningún archivo ni usa la red. El respaldo NO está cifrado:
+// guárdelo con cuidado y bórrelo cuando termine. No decide nada sobre el modelo: D2 está pospuesta (docs/propuesta-umbral-d2.md).
 //
 // Uso:  node herramientas/contar-conceptos.mjs <ruta-del-respaldo.finsana>
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-export const MINIMO_TOTAL = 300
-export const MINIMO_POR_CATEGORIA = 20
 export const MESES = 3
 export const ZONA = 'America/Mazatlan'
 /** Las categorías en las que la sugerencia puede aparecer (nunca «Otros»). */
@@ -62,19 +60,17 @@ export function contar({ creadoEn, movimientos }) {
     porCategoria[m.categoria] += 1
     total += 1
   }
-  const suficientes = CATEGORIAS_SUGERIBLES.filter((c) => porCategoria[c] >= MINIMO_POR_CATEGORIA)
-  return { total, porCategoria, suficientes, totalCumple: total >= MINIMO_TOTAL }
+  return { total, porCategoria }
 }
 
 export function informe(r) {
-  const lineas = [`Movimientos con concepto y categoría en los ${MESES} meses anteriores al respaldo: ${r.total} (umbral: ${MINIMO_TOTAL})`, '']
+  const lineas = [`Movimientos con concepto y categoría en los ${MESES} meses anteriores al respaldo: ${r.total}`, '']
   for (const [c, n] of Object.entries(r.porCategoria)) {
-    const nota = CATEGORIAS_SUGERIBLES.includes(c) ? (n >= MINIMO_POR_CATEGORIA ? `llega a ${MINIMO_POR_CATEGORIA}` : `no llega a ${MINIMO_POR_CATEGORIA}`) : 'nunca se sugiere'
-    lineas.push(`  ${c.padEnd(16)} ${String(n).padStart(5)}  (${nota})`)
+    const nota = CATEGORIAS_SUGERIBLES.includes(c) ? '' : '  (nunca se sugiere)'
+    lineas.push(`  ${c.padEnd(16)} ${String(n).padStart(5)}${nota}`)
   }
   lineas.push('')
-  lineas.push(`Total: ${r.totalCumple ? 'ALCANZA' : 'NO alcanza'} el umbral. Categorías sugeribles con ${MINIMO_POR_CATEGORIA} o más: ${r.suficientes.length} de ${CATEGORIAS_SUGERIBLES.length}.`)
-  lineas.push(r.totalCumple && r.suficientes.length > 0 ? 'Se podría considerar la fase D2 solo para las categorías que llegan.' : 'No se cumple la condición para la fase D2: queda la línea base.')
+  lineas.push('D2 (el modelo) está pospuesta y no tiene cifras de activación aprobadas: estos conteos son solo un diagnóstico.')
   return lineas.join('\n')
 }
 

@@ -1461,3 +1461,10 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Límite conocido:** un 429 de la plataforma de Supabase seguirá mostrando el aviso genérico, y ahora hay una prueba que lo fija.
 - **Prueba del frontend:** la comprobación de `chatGuiado.test.ts` admite ahora exactamente un texto compartido, y la pareja la fija la tabla de la propia prueba.
 - **Pendiente:** token caducado en el teléfono; revisar el proceso de la app `prueba` del teléfono; cierre 4.9. **La limpieza de consolas depende de la prueba del token caducado o de que la usuaria decida saltársela.**
+
+### Alcances D y E: PR #1 en `main` y prueba en el teléfono (2026-12-03)
+
+- **Detalle:** `docs/progreso-d-e.md` §16.
+- **Ejecutado por Claude:** `com.finsana.app.prueba` compilada desde `8a8925c` e instalada con `install -r` en el perfil principal, sin borrar ni desinstalar; la app personal del teléfono no se tocó.
+- **Reportado por quien es titular del repositorio (no ejecutado ni observado por Claude):** D básico y E probados en el teléfono, TalkBack incluido; la migración de la base al esquema 5 se completó sin incidencias.
+- **Pendiente:** D2 y D3 pospuestos; la app personal del teléfono no se ha actualizado desde esta sesión.
