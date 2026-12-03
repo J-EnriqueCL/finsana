@@ -441,3 +441,31 @@ las apps.
 - `verificacion-android/compilar.ps1` exige un `local.properties` que no hay en este árbol y que Claude no lee ni crea; se compiló
   con Gradle pasando el JDK y el SDK por variables de entorno.
 - Antes del `push` se buscaron patrones de credenciales en los commits sin publicar: ninguno.
+
+## 15. Decisiones de umbral y cierre de D (2026-12-03)
+
+**Esta sección sustituye a lo pendiente sobre D2, D3 y el volumen en §13 y §14.**
+
+| Punto | Decisión de quien es titular del repositorio |
+|---|---|
+| U1 | **C:** no construir D2 por ahora; pendiente de una vía viable para recoger datos de varias personas de prueba |
+| U2 | Muestra de D3: **500 por método**, como referencia futura (sustituye a las 200 de P4) |
+| U3 | **Sí:** se retira la condición de 300 movimientos y 20 por categoría |
+| U4 | No aplica |
+
+**D queda cerrado con la parte básica implementada** (línea base por palabras clave, sugerencia en `prueba`, contadores y guiones de
+volumen). **D2 y D3 pospuestos.** Lo definido para el futuro es el criterio de D3 (`propuesta-umbral-d2.md` §4); **D2 no tiene
+cifras de activación aprobadas**. No hay ninguna red neuronal.
+
+Solo se documentó: no cambió código ni se ejecutaron pruebas. Queda sin ajustar, hasta que se pida: `contar-conceptos.mjs` todavía
+imprime la condición retirada, y `propuesta-alcance-d.md` conserva su texto original.
+
+**Pendiente:**
+
+| Pendiente | De quién |
+|---|---|
+| `push` de `feat/alcance-d-e`, abrir el PR y fusionarlo (texto en `texto-pr-alcance-d-e.md`) | Quien es titular del repositorio |
+| Aprobar los textos de la sugerencia y de la tarjeta de «Mi perfil», y confirmar las interpretaciones de §13.1 | Quien es titular del repositorio |
+| Probar en el teléfono, con TalkBack; exportar antes un respaldo (esquema 5) | Quien es titular del repositorio |
+| Un respaldo v3 real para `restaurar-v3`; guiones comerciales y `compatibilidad-respaldo` con el esquema 5 | Requiere el archivo y permiso |
+| Una vía para recoger datos de varias personas de prueba, antes de reconsiderar D2 | Sin definir |

@@ -11,7 +11,7 @@
 - Núcleo Kotlin compartido y app Android personal con SQLite.
 - Variante `prueba` con cuentas, personalización (A), suscripción (B), rediseño (C) y asistente de chat (etapa 4, sin cerrar).
 - Alcance E: donas y «Mis cuentas», con la letra del sistema al 150 % corregida.
-- Alcance D, parte básica: sugerencia de categoría **por palabras clave** (solo `prueba`), contadores en el teléfono y guiones de volumen. **No hay ninguna red neuronal**; D2 y D3 esperan la aprobación de un umbral (`docs/propuesta-umbral-d2.md`).
+- Alcance D, parte básica: sugerencia de categoría **por palabras clave** (solo `prueba`), contadores en el teléfono y guiones de volumen. **No hay ninguna red neuronal**; D2 y D3 (el modelo) quedan pospuestos (`docs/propuesta-umbral-d2.md`).
 - Servicios de derechos y del asistente (Supabase), y permisos de Claude Code más estrictos.
 - Backend: `main` ya incluye las migraciones V1 a V6 y la seguridad; de las migraciones, este PR solo aporta V7.
 
