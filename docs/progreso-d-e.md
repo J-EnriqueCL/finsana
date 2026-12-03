@@ -334,3 +334,83 @@ No se encontró ningún archivo de respaldo en las carpetas del proyecto. El gui
 ### 12.3 DP4: textos de E
 
 Aprobados sin cambios.
+
+## 13. Estado final de D y E (2026-12-03)
+
+**Esta sección sustituye al estado de D y a las listas de pendientes de todas las anteriores.** Rama `feat/alcance-d-e`, local, sin
+publicar.
+
+### 13.1 D, según `propuesta-alcance-d.md` aprobada
+
+| Punto | Qué quedó | Commit |
+|---|---|---|
+| P1 A, P3 B | Línea base por palabras clave (`util/sugerencia.ts`) y ejemplos ficticios. **No es una red neuronal.** | `46addac` |
+| P2 A, P8 A | «Sugerido: … · Usar» bajo «Concepto»; la categoría no cambia sin un toque; solo `prueba` (capacidad `sugerencia`) | `9477ece` |
+| P3 A | Contadores en el teléfono (solo números) y tarjeta en «Mi perfil»; **migración 5** de SQLite y respaldo | `cf33892` |
+| P6 A (D0) | `android/herramientas/contar-conceptos.mjs`: imprime solo conteos desde un respaldo | `e4c9838` |
+| D2, D3 | **No implementadas.** El modelo solo se sigue si el volumen alcanza el umbral, y no está medido con datos reales | — |
+| P4, P5, P7 | Quedan como criterios aprobados para D2 y D3: +10 puntos con 200 muestras sin empeorar en esenciales; ≤200 KB y ≤20 ms; entrenamiento fuera, con ejemplos ficticios | — |
+
+**Medición de la línea base (ejemplos ficticios):** de 68 conceptos sugiere en 47 y acierta en esos 47. Los ejemplos y la lista los
+escribió la misma persona (Claude): la cifra favorece a la lista y no dice nada sobre lo que aceptará una persona.
+
+**Efecto en la app personal:** la tabla de contadores es parte del esquema común, así que la app personal pasa a la versión 5 aunque
+no muestre ni cuente nada. Al instalarla sobre una versión anterior no hay vuelta atrás, y las versiones anteriores rechazan sus
+respaldos. Conviene exportar un respaldo con la app actual antes de instalar: un respaldo v4 se restaura en la v5.
+
+**Interpretaciones de Claude, para confirmar** (la propuesta no las detalla):
+
+- Cuentan solo los movimientos **nuevos** de ingreso o gasto con concepto; ni ediciones ni pagos de deuda.
+- «Aceptada»: había sugerencia a la vista y se guardó con esa categoría, se haya tocado «Usar» o elegido en la lista.
+- La sugerencia también aparece al editar; si la categoría ya es la sugerida, «Usar» queda desactivado.
+- La ventana de «tres meses» termina el día en que se creó el respaldo, en la zona `America/Mazatlan`.
+- El guion informa el total y cada categoría; con el total alcanzado, considera D2 solo para las categorías con 20 o más.
+- Los textos de la sugerencia y de la tarjeta de «Mi perfil» son **provisionales**: DP4 aprobó los de E, no estos.
+- El código de la sugerencia viaja también en el paquete personal, inactivo sin la capacidad.
+
+**Cómo medir el volumen (la usuaria):** exportar un respaldo desde la app personal y, en `android/`, ejecutar
+`node herramientas/contar-conceptos.mjs <ruta-del-respaldo>`. El archivo no va cifrado.
+
+### 13.2 E
+
+Total, rótulo y leyenda de las donas con letra al 150 % corregidos; `release.mjs` corregido; textos aprobados (DP4); nada que migrar
+(DP1, §12.1); `restaurar-v3` pendiente (DP3, §12.2).
+
+### 13.3 Pruebas ejecutadas por Claude sobre el producto final (emulador y PC, datos ficticios)
+
+| Prueba | Resultado |
+|---|---|
+| Vitest y tipos | 859 de 859; sin errores |
+| JVM `debug`, `prueba`, `comercial`, `comercialDepuracion` (tras borrar resultados anteriores) | 105, 389, 433 y 430; 0 fallos |
+| Autopruebas en el emulador: personal, `prueba`, derechos | 75 de 75, 38 de 38, 9 de 9 |
+| `sugerencia-prueba` (nuevo), letra 1.0 y 1.5 | 11 de 11 y 11 de 11 |
+| `cuentas-letra-grande`, letra 1.0 y 1.5 | 3 de 3 y 3 de 3 |
+| `alcance-e`, `p4`, `p5` | 11 de 11, 9 de 9, 9 de 9 |
+| `prueba`: `modulos`, `cuestionario-atras`, `cuestionario`, `capacidades`, `regresion`, `recorrido`, `sesion`, `presentacion` | 17, 5, 17, 10, 11, 8, 15 y 10; todos aprobados |
+| Personal: `respaldo`, `perfil`, `movimientos`, `movimientos-cuentas-c5`, `inicio`, `inicio-piloto`, `patrimonio`, `analisis`, `analizar`, `mas-c7` | 10, 8, 10, 8, 10, 7, 7, 6, 11 y 4; todos aprobados |
+| Personal: `capacidades`, `cuestionario`, `modulos`, `presentacion` | 5, 4, 7 y 5; todos aprobados |
+| `release` sobre un APK nuevo (1,503,182 bytes) | 6 de 6 |
+| `node --test` del guion de volumen | 5 de 5 |
+| El mismo guion contra un respaldo ficticio exportado por la app | Contó los 3 movimientos con concepto de 4 dados de alta |
+
+`perfil` falló una vez en su primer paso: esperaba el texto «Mi perfil», que también está en la barra superior. Se cambió la espera
+(`c42530c`) y pasó 8 de 8. La causa es deducida: al repetir el paso aparte no se reprodujo el fallo.
+
+**No ejecutado:** los guiones de las variantes comerciales, `compatibilidad-respaldo` y `tema-prueba` (borran datos de apps fuera del
+permiso dado, que solo cubre la personal); `restaurar-v3` (falta el archivo); backend, servicios de Node y `verificacion-android`
+(no se tocaron); teléfono real y TalkBack.
+
+### 13.4 Pendiente
+
+| Pendiente | De quién |
+|---|---|
+| Medir el volumen con un respaldo real (D0) y, con el resultado, decidir D2 | Usuaria |
+| Aprobar los textos provisionales de D y confirmar las interpretaciones de §13.1 | Usuaria |
+| Probar en el teléfono, con TalkBack | Usuaria |
+| Un respaldo v3 real para `restaurar-v3` | Usuaria |
+| Ejecutar los guiones comerciales y `compatibilidad-respaldo` con el esquema 5 | Requiere permiso para borrar datos de esas apps en el emulador |
+| Publicar la rama y decidir su PR (no forma parte del PR redactado para `chore/tramo3-asistente`) | Usuaria |
+
+**Efectos fuera del repositorio:** emulador apagado, con letra 1.0 y red activada. La app personal del emulador se borró varias veces
+(permiso DP2) y quedó en depuración, esquema 5, con datos ficticios. Los respaldos ficticios copiados a la PC están en carpetas
+temporales.

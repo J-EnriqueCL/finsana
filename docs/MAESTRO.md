@@ -1,8 +1,8 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `ab12b82` (2026-12-02)**, rama `chore/tramo3-asistente`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `c42530c` (2026-12-03)**, rama `feat/alcance-d-e`.
 
-**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`. `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
+**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e` (sale de `T`; local, sin publicar). `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
 
 ## 1. Qué es FinSana
@@ -18,7 +18,9 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
 | Qué sigue | Decidir el PR a `main` | `bitacora-alcances.md` §8.1 |
 | Paso inmediato | Aprobar el texto del PR a `main` y abrirlo (la clave publicable de una prueba de sesión ya se comparó y no coincide con ningún proyecto) | Comparación de la usuaria, reportada en sesión (2026-12-02) |
-| Último commit publicado de `T` | `ab12b82` | Git |
+| Último commit publicado de `T` | `67c956a`; `f9f1397` está solo en local | Referencias remotas conocidas localmente (Git) |
+| Alcances D y E | D: línea base, sugerencia y medición hechas; modelo sin implementar. E: lo definido, hecho salvo `restaurar-v3`. En `DE`, sin publicar | `progreso-d-e.md` §13 |
+| Esquema SQLite de las apps Android | En `DE`, versión 5 (también la app personal); en `T`, versión 4 | `progreso-d-e.md` §13.1; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
 
 ## 3. Línea de tiempo
@@ -52,12 +54,13 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | A, personalización (B1 a B5) | Cerrado; re-verificado el 2026-12-02 | `417caef` (2026-11-17) | `L`, `T` | `personalizacion.md` §14 |
 | B, suscripción (S0 a S10) | Cerrado, verificado en local | `9479d2a` (2026-11-18) | `L`, `T` | `suscripcion.md` §11 |
 | C, rediseño (C0 a C7) | Cerrado | `0e856c5` (2026-11-19) | `L`, `T` | `rediseno.md` §4 y §12 |
-| D, funciones neuronales | No iniciado | — | — | `bitacora-alcances.md` §1 |
+| D, sugerencia de categoría (previsto como «funciones neuronales») | Propuesta aprobada; D0 (herramienta) y D1 hechas; D2 y D3 sin implementar. **No hay ninguna red neuronal** | `c42530c` (2026-12-03) | `DE` | `progreso-d-e.md` §12 y §13 |
 | E, tanda 1 | Entregada | `c210086` (2026-11-19) | `L`, `T` | `alcance-e.md` §1 a §6 |
 | E, P4 (dona de activos) | Entregada | `e7131f8`, `c8d0ab4` (2026-11-19) | `L`, `T` | `alcance-e.md` §7 |
 | E, P5 (dona de deudas) | Entregada | `538daf0`, `9ebd621` (2026-11-29) | `L`, `T` | `alcance-e.md` §8; Git |
 | E, P3 | Descartada por ahora | — | — | `alcance-e.md` §8 |
 | E, P1 y P2 | P1 solo se menciona; definición de P1 y P2: no consta | No consta | No consta | `alcance-e.md` §8.5 |
+| E, pendientes de 2026-12-03 (letra al 150 %, `release.mjs`, textos) | Hechos; textos aprobados; `restaurar-v3` pendiente | `c42530c` (2026-12-03) | `DE` | `progreso-d-e.md` §11 a §13 |
 | E, cierre formal del alcance | No consta | No consta | — | `alcance-e.md` |
 
 ### Asistente, teléfono y publicación
@@ -100,6 +103,7 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Frontend web | `frontend.md`, `frontend-pwa.md` | `frontend.md`: encabezado (8) | `frontend.md` |
 | Presentación general | `README.md` | «Comandos» (7) | `README.md` |
 | Análisis, API, modelo, tablero | `analisis.md`, `api.md`, `modelo-financiero.md`, `contrato-dashboard.md` | No consta revisión reciente | Git (últimos cambios: 2026-11-04 y 05) |
+| Alcances D y E: decisiones, pruebas y pendientes | `progreso-d-e.md` §13; `propuesta-alcance-d.md` (aprobada) | `propuesta-alcance-d.md`: encabezado (12) | Git |
 | Firma, servicios y verificación | `android/FIRMA.md` y los `README.md` de cada carpeta | No consta revisión reciente | Git |
 
 ## 5. Decisiones tomadas
@@ -135,7 +139,10 @@ Cuando el documento citado no fecha la decisión, la fecha es la del commit que 
 | 2026-12-02 | La siguiente migración es V8; tampoco editar V7 | No consta que V7 esté o no aplicada en la base de uso | `CLAUDE.md` |
 | 2026-12-02 | Permisos de Claude Code más estrictos | Antes de llevarlos a `main` | Git (`e989fb8`) |
 | 2026-12-02 | El PR se fusiona sin aprobación formal del Módulo 4, y debe decirlo | No consta | Decisión de la usuaria en sesión |
-| No consta | Alcance D pospuesto | No consta | `alcance-e.md`; `preparacion-publicacion.md` |
+| No consta | Alcance D pospuesto (sustituida el 2026-12-03) | No consta | `alcance-e.md`; `preparacion-publicacion.md` |
+| 2026-12-03 | D se implementa según la propuesta: A en P1, P2, P4, P5, P6 y P8; B en P7; en P3, B y luego A | La recomendada en la propuesta | `progreso-d-e.md` §12; decisión de la usuaria en sesión |
+| 2026-12-03 | De `components/ui.tsx` solo se migra lo que tenga equivalente claro (no hay ninguno); textos provisionales de E aprobados | No consta | `progreso-d-e.md` §12 |
+| 2026-12-03 | Leyenda de las donas: el importe baja a un segundo renglón solo si no cabe | La vista con letra normal no debe cambiar | `progreso-d-e.md` §10 |
 
 ## 6. Pendientes
 
@@ -152,7 +159,10 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 | Probar el token caducado en el teléfono, o decidir saltarlo | No bloquea; debe constar en el PR | `asistente-chat-etapa4.md` §14 |
 | Cierre 4.9: consolas y proyecto de pruebas | No bloquea | `asistente-chat-etapa4.md` §13 |
 | Comprobar y eliminar la copia desechable fuera del repositorio que contiene configuración sensible; no consta que se borrara | No bloquea | `ESTADO.md`, «CIERRE de la etapa 2.1» |
-| Aprobar textos provisionales (C, E, chat) | No bloquea | `rediseno.md`; `alcance-e.md`; `asistente-chat.md` §9 |
+| Aprobar textos provisionales (C, D, chat; los de E, aprobados el 2026-12-03) | No bloquea | `rediseno.md`; `progreso-d-e.md` §12.3 y §13.1; `asistente-chat.md` §9 |
+| D: medir el volumen con un respaldo real, confirmar las interpretaciones y probar en el teléfono | No bloquea (es de `DE`) | `progreso-d-e.md` §13.4 |
+| Publicar `DE` y decidir su PR; antes de instalarla en el teléfono, exportar un respaldo (sube el esquema a 5) | No bloquea | `progreso-d-e.md` §13.1 y §13.4 |
+| Un respaldo v3 real para `restaurar-v3` | No bloquea | `progreso-d-e.md` §12.2 |
 | Soporte, precio y moneda | No bloquea | `bitacora-alcances.md` §8.2 |
 | Clave de Gemini de pago con tope antes de usar datos reales | No bloquea | `ESTADO.md`, 2026-12-02 |
 | Supabase de producción, cuenta de Play y pruebas reales | No bloquea | `preparacion-publicacion.md` §4 |
@@ -200,6 +210,8 @@ Las correcciones son **propuestas**; ninguna está aplicada.
 | 9 | Identificador y `versionName` decididos frente a pendientes | La usuaria decide cuál vale; corregir el otro | `preparacion-publicacion.md`; `bitacora-alcances.md` §7 y §8.2 |
 | 10 | Textos «aprobados como base» frente a «pendientes de aprobación» | La usuaria aclara el alcance de la aprobación | `preparacion-publicacion.md` §6; `rediseno.md` §10 y §11 |
 | 11 | «P1 a P5» nombra bloques del alcance E y pasos de la prueba en teléfono | Nombrarlos «E-P1…» y «Tel-P0…» | `alcance-e.md`; Git (`8afd355`) |
+| 12 | La propuesta de D dice «no implementa nada» y tiene la tabla de aprobación vacía, pero está aprobada e implementada en parte | Anotar la aprobación y remitir a `progreso-d-e.md` §13 | `propuesta-alcance-d.md`; `progreso-d-e.md` §12 y §13 |
+| 13 | La bitácora y `personalizacion.md` presentan D como no iniciado | Actualizar su estado cuando `DE` se integre | `bitacora-alcances.md` §1; `personalizacion.md` §13 |
 
 ## 8. Interfaz
 
@@ -212,10 +224,12 @@ Las correcciones son **propuestas**; ninguna está aplicada.
 | Chat: pantalla, modo guiado, avisos y aviso del 429 | Hecho; textos provisionales; 429 sin teléfono | `asistente-chat-etapa4.md` §8 a §11 y §14 |
 | P3 (vista de ingresos) | Descartada por ahora | `alcance-e.md` §8 |
 | Aprobación final de textos | Pendiente | `bitacora-alcances.md` §3; `alcance-e.md` §4 |
-| Migrar las pantallas que usan `components/ui.tsx` | Pendiente, para tandas siguientes | `alcance-e.md` §6 |
+| Migrar las pantallas que usan `components/ui.tsx` | Revisado: ningún componente tiene equivalente claro; no se migró nada | `progreso-d-e.md` §12.1 |
 | Capturas de «Mi acceso» comercial y del acceso nativo de `prueba` | Pendientes, para cuando se toquen | `alcance-e.md` §6 y §8.5 |
-| TalkBack en las donas y «Mis cuentas» con letra al 150 % | Pendiente | `alcance-e.md` §7.5 y §8.5 |
-| Causa del fallo de `cuestionario-atras` en emulador | Sin investigar | `alcance-e.md` §8.4 |
+| «Mis cuentas» con letra al 150 % | Corregido en `DE`, medido en emulador; la dona de «Inicio» a esa escala no se comprobó | `progreso-d-e.md` §11 |
+| TalkBack en las donas | Pendiente | `alcance-e.md` §7.5 y §8.5 |
+| Sugerencia de categoría y sus contadores en «Mi perfil» | Hechos en `DE`, solo `prueba`; textos provisionales; sin teléfono | `progreso-d-e.md` §13 |
+| Causa del fallo de `cuestionario-atras` en emulador | No se reprodujo el 2026-12-03; causa no consta | `progreso-d-e.md` §11 |
 | P5 en la app personal del teléfono | El 2026-11-28 no estaba; después no consta | `alcance-e.md` §8.5 |
 | Selector de mes en inglés | Limitación aceptada | `bitacora-alcances.md` §4 |
 | Botón «Analizar» y análisis guardados en la app personal | Pendiente, fuera del alcance A | `personalizacion.md` §15 |
