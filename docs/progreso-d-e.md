@@ -425,8 +425,8 @@ temporales.
 | Respaldos ficticios de volumen bajo, medio y alto, y sus conteos | Hecho: 100, 400 y 1,500; llegan a 20 por categoría 2, 5 y 8 de 9 | `a554d0d` |
 | Propuesta de umbral de producto para D2 y D3 | Escrita en `propuesta-umbral-d2.md`; **pendiente de aprobación**. D2 y D3 sin implementar | `7e68fd6` |
 | Corrección de una prueba de `servicio-asistente` que fallaba | Hecho | `419af4a` |
-| `push` de `feat/alcance-d-e` | Después de este commit | — |
-| Abrir y fusionar el PR a `main` | **No hecho:** en esta máquina no está `gh` y Claude no lee credenciales. Texto en `texto-pr-alcance-d-e.md` | — |
+| `push` de `feat/alcance-d-e` | **No hecho:** la configuración de permisos de Claude Code deniega `git push`; se intentó una vez y no se buscó otra vía | — |
+| Abrir y fusionar el PR a `main` | **No hecho:** depende del `push`; además no está `gh` y Claude no lee credenciales. Texto en `texto-pr-alcance-d-e.md` | — |
 
 **Alcance del PR:** la rama sale de `chore/tramo3-asistente`, que no está en `main`; el PR lleva todo el trabajo posterior al primer
 commit (unos 145 commits y más de 560 archivos), no solo D y E.

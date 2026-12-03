@@ -2,7 +2,7 @@
 
 Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `419af4a` (2026-12-03)**, rama `feat/alcance-d-e`.
 
-**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e` (sale de `T`; publicada el 2026-12-03, sin PR abierto todavía). `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
+**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e` (sale de `T`; **sin publicar**, sin PR). `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
 
 ## 1. Qué es FinSana
@@ -16,9 +16,9 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Tema | Estado | Fuente |
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | Abrir y fusionar el PR de `DE` a `main`, que lleva todo el trabajo posterior al primer commit; aprobar el umbral de D2 | `progreso-d-e.md` §14; `propuesta-umbral-d2.md` §6 |
-| Paso inmediato | Abrir el PR con el texto preparado (no se pudo desde esta máquina: no está `gh`) | `texto-pr-alcance-d-e.md`; `progreso-d-e.md` §14 |
-| Último commit publicado de `T` | `67c956a`; `f9f1397` viaja publicado dentro de `DE` | Referencias remotas conocidas localmente (Git) |
+| Qué sigue | Publicar `DE`, y abrir y fusionar su PR a `main`, que lleva todo el trabajo posterior al primer commit; aprobar el umbral de D2 | `progreso-d-e.md` §14; `propuesta-umbral-d2.md` §6 |
+| Paso inmediato | `push` de `DE` por quien es titular del repositorio (los permisos de Claude Code lo deniegan) y PR con el texto preparado | `texto-pr-alcance-d-e.md`; `progreso-d-e.md` §14 |
+| Último commit publicado de `T` | `67c956a`; `f9f1397` está solo en local | Referencias remotas conocidas localmente (Git) |
 | Alcances D y E | D: línea base, sugerencia y medición hechas; modelo sin implementar. E: lo definido, hecho salvo `restaurar-v3`. En `DE` | `progreso-d-e.md` §13 y §14 |
 | Esquema SQLite de las apps Android | En `DE`, versión 5 (también la app personal); en `T`, versión 4 | `progreso-d-e.md` §13.1; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
@@ -245,7 +245,7 @@ Las correcciones son **propuestas**; ninguna está aplicada.
 
 | Regla | Fuente |
 |---|---|
-| Desde el 2026-12-03 Claude puede hacer `push` de ramas de trabajo, abrir PR y fusionarlos con «Create a merge commit» si las pruebas pasan; sin `force-push` ni borrado de ramas sin confirmación; `main` solo por PR | Autorización en sesión (2026-12-03) |
+| Desde el 2026-12-03 Claude puede hacer `push` de ramas de trabajo, abrir PR y fusionarlos con «Create a merge commit» si las pruebas pasan; sin `force-push` ni borrado de ramas sin confirmación; `main` solo por PR. **En la práctica no puede:** los permisos de Claude Code deniegan `git push` y no está `gh` | Autorización en sesión (2026-12-03); `.claude/settings.json` |
 | No tocar el repositorio principal (carpeta `finsana`); se trabaja en el árbol de la rama | Instrucción en sesión (2026-12-02) |
 | `.claude/settings.json` se cambia solo a mano | Instrucción en sesión (2026-12-02); `.claude/settings.json` |
 | No revelar ni copiar claves, tokens, contraseñas, correos ni datos del teléfono; no leer los archivos locales de credenciales o firma | Instrucción en sesión (2026-12-02) |
