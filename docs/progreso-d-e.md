@@ -272,3 +272,36 @@ cambia). D sigue sin implementarse. DP1, DP3 y DP4 sin decidir.
   - **Matiz medido con letra normal:** a 411 px no cambia ninguna fila; a **360 px** cambia una y a **320 px** dos, con los importes
     enormes de la prueba, porque no caben; al volver a 411 px recuperan la disposición normal.
   - `alcance-e` 11 de 11, `alcance-e-p4` 9 de 9, `alcance-e-p5` 9 de 9, `movimientos-cuentas-c5` 8 de 8, `modulos-prueba` 17 de 17.
+- **L2, cierre (medido), con el producto final:** `cuestionario-atras` 5 de 5 (el fallo documentado sigue sin reproducirse),
+  `respaldo` 10 de 10 y `release.mjs` 6 de 6 sobre un APK `release` nuevo (1,501,730 bytes). Después se repuso el de depuración.
+
+## 11. Estado final de E y parada (2026-12-03)
+
+**Esta sección sustituye a las listas de pendientes de las secciones 2, 6, 7 y 9.**
+
+**Motivo de la parada:** no queda nada de E que esté definido y no dependa de una decisión o de la usuaria. Ninguna prueba falló
+dos veces seguidas y no hubo aviso de límite de uso.
+
+| # | Punto de E | Estado final |
+|---|---|---|
+| E2 | Autopruebas en el dispositivo | Hecho (74, 38 y 9), antes de los cambios de la dona; no tocan Kotlin |
+| E3 | «Mis cuentas» con letra al 150 % | **Hecho:** total, rótulo y leyenda corregidos |
+| E4 | `cuestionario-atras` | Pasa; el fallo documentado no se reprodujo y su causa no consta |
+| E5 | `release.mjs` | Hecho, 6 de 6 |
+| E6 | `alcance-e`, `p4`, `p5` | Hecho; la aserción del hueco corregida |
+| E1 | Migrar `components/ui.tsx` | **Pendiente:** DP1 |
+| E7 | `restaurar-v3` | **Pendiente:** DP3 |
+| E8 | Textos provisionales | **Pendiente:** DP4 |
+| E9 | Capturas de «Mi acceso» comercial y acceso nativo de `prueba` | Condicional: esas pantallas no se han tocado |
+| E10 | TalkBack y teléfono real | **Pendiente:** solo la usuaria |
+| E11 | «Otras» y «no cuadra» de la dona de activos en pantalla real | No alcanzable con datos reales; cubierto por Vitest |
+
+**No comprobado:** la dona de «Inicio» con letra al 150 % (usa el mismo componente, pero no estaba entre los pendientes y el guion
+de letra grande mira «Mis cuentas»); nada de esta rama se probó en el teléfono físico; no se volvieron a ejecutar las pruebas JVM
+(no cambió Kotlin desde la línea base), el backend ni los servicios de Node.
+
+**D:** sin implementar; espera la aprobación de `propuesta-alcance-d.md` (DP5).
+
+**Efectos fuera del repositorio:** emulador apagado. App personal en depuración con los datos ficticios de `respaldo`; `prueba` con
+la corrección y cuentas ficticias nuevas. Red y escala de letra restauradas. `respaldo.mjs` crea carpetas temporales en la carpeta
+temporal de Windows, que no se borraron.
