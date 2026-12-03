@@ -201,20 +201,27 @@ describe('los textos que dicen «modo guiado» llevan a un control real', () => 
     expect(ETIQUETA_MODO_GUIADO.toLowerCase()).toBe('modo guiado')
   })
 
-  it('exactamente los avisos cuyo texto lo menciona ofrecen el botón (6 menciones en Kotlin, 6 avisos)', () => {
+  // (bloque 4.6) cada función de AvisosProvisionales.kt produce un aviso del chat; el límite de uso comparte aviso con el servicio no disponible
+  const porFuncion: Record<string, AvisoChat> = {
+    sesionVencida: 'SESION', sinConexion: 'SIN_RED', servicioNoDisponible: 'SERVICIO_NO_DISPONIBLE', limiteDeUso: 'SERVICIO_NO_DISPONIBLE',
+    caracteresNoPermitidos: 'MENSAJE_RECHAZADO',
+  }
+
+  it('exactamente los avisos cuyo texto lo menciona ofrecen el botón (7 menciones en Kotlin, 6 avisos)', () => {
     const enKotlin = menciones(avisosKotlin) + menciones(plantillasKotlin)
-    expect(menciones(avisosKotlin), 'AvisosProvisionales: sesión vencida, sin conexión y servicio no disponible').toBe(3)
+    expect(menciones(avisosKotlin), 'AvisosProvisionales: sesión vencida, sin conexión, servicio no disponible y límite de uso').toBe(4)
     expect(menciones(plantillasKotlin), 'PlantillasDeRespuesta: cuota de consultas, cuota de fallos y respuesta inválida').toBe(3)
     const remiten = todos.filter((a) => ofreceModoGuiado(a))
     expect(remiten.sort()).toEqual(['CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'RESPUESTA_INVALIDA', 'SERVICIO_NO_DISPONIBLE', 'SESION', 'SIN_RED'])
-    expect(remiten.length).toBe(enKotlin)
+    // textos de Kotlin que repiten un aviso que ya tiene otro texto: solo puede haber uno (servicioNoDisponible y limiteDeUso)
+    const conBoton = Object.values(porFuncion).filter((a) => ofreceModoGuiado(a))
+    const compartidos = conBoton.length - new Set(conBoton).size
+    expect(compartidos).toBe(1)
+    expect(remiten.length).toBe(enKotlin - compartidos)
   })
 
   it('aviso por aviso: el texto de Kotlin de cada función menciona el modo guiado si y solo si ese aviso ofrece el botón', () => {
-    // (bloque 4.6) cada función de AvisosProvisionales.kt produce un aviso del chat; se separa el cuerpo de cada una y se mira su propio texto
-    const porFuncion: Record<string, AvisoChat> = {
-      sesionVencida: 'SESION', sinConexion: 'SIN_RED', servicioNoDisponible: 'SERVICIO_NO_DISPONIBLE', caracteresNoPermitidos: 'MENSAJE_RECHAZADO',
-    }
+    // se separa el cuerpo de cada función y se mira su propio texto
     const cuerpos = avisosKotlin.split(/override fun /).slice(1)
     expect(cuerpos.length).toBe(Object.keys(porFuncion).length)
     for (const cuerpo of cuerpos) {

@@ -40,6 +40,14 @@ class AvisosProvisionalesTest {
     }
 
     @Test
+    fun limite_de_uso_exacto() {
+        assertEquals(
+            listOf("El asistente en línea alcanzó un límite de uso.", "Vuelve a intentarlo más tarde. Mientras tanto, el modo guiado sigue disponible."),
+            avisos.limiteDeUso().lineas,
+        )
+    }
+
+    @Test
     fun caracteres_no_permitidos_exacto() {
         assertEquals(
             listOf("Tu mensaje tiene caracteres que no se pueden enviar.", "Escríbelo de nuevo usando solo letras, números y signos de puntuación normales."),
@@ -48,8 +56,8 @@ class AvisosProvisionalesTest {
     }
 
     @Test
-    fun los_tres_avisos_de_canal_mencionan_el_modo_guiado_una_vez_y_el_de_caracteres_no() {
-        for (t in listOf(avisos.sesionVencida(), avisos.sinConexion(), avisos.servicioNoDisponible())) {
+    fun los_cuatro_avisos_de_canal_mencionan_el_modo_guiado_una_vez_y_el_de_caracteres_no() {
+        for (t in listOf(avisos.sesionVencida(), avisos.sinConexion(), avisos.servicioNoDisponible(), avisos.limiteDeUso())) {
             assertEquals(1, Regex("modo guiado").findAll(unido(t)).count())
         }
         assertFalse(unido(avisos.caracteresNoPermitidos()).contains("modo guiado", ignoreCase = true))
@@ -62,7 +70,7 @@ class AvisosProvisionalesTest {
 
     @Test
     fun todos_llevan_el_descargo_sin_supuestos_ni_cifras() {
-        val todos = listOf(avisos.sesionVencida(), avisos.sinConexion(), avisos.servicioNoDisponible(), avisos.caracteresNoPermitidos())
+        val todos = listOf(avisos.sesionVencida(), avisos.sinConexion(), avisos.servicioNoDisponible(), avisos.limiteDeUso(), avisos.caracteresNoPermitidos())
         for (t in todos) {
             assertEquals(AvisosProvisionales.DESCARGO, t.descargo)
             assertTrue(t.supuestos.isEmpty())

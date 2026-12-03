@@ -82,7 +82,11 @@ class OrquestadorDeConsulta(
                 if (respuesta.motivo == MotivoCuotaAgotada.CONSULTAS) AvisoDelAsistente.CUOTA_CONSULTAS else AvisoDelAsistente.CUOTA_FALLOS,
                 asistente.cuotaAgotada(respuesta.motivo),
             )
-            is RespuestaDelProxy.ServicioNoDisponible -> local(AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.servicioNoDisponible())
+            // El límite del proveedor tiene su propio texto, con el mismo tipo de aviso (la pantalla ofrece el modo guiado igual).
+            is RespuestaDelProxy.ServicioNoDisponible -> local(
+                AvisoDelAsistente.SERVICIO_NO_DISPONIBLE,
+                if (respuesta.codigo == PROVEEDOR_SATURADO) avisos.limiteDeUso() else avisos.servicioNoDisponible(),
+            )
             RespuestaDelProxy.SesionVencida -> local(AvisoDelAsistente.SESION, avisos.sesionVencida())
             RespuestaDelProxy.SinRed -> local(AvisoDelAsistente.SIN_RED, avisos.sinConexion())
         }
@@ -121,6 +125,11 @@ class OrquestadorDeConsulta(
     private fun rechazada(texto: TextoDeRespuesta) = local(AvisoDelAsistente.MENSAJE_RECHAZADO, texto)
 
     private fun local(aviso: AvisoDelAsistente, texto: TextoDeRespuesta) = ResultadoDeConsulta(ModoDeRespuesta.LOCAL, aviso, texto, null, null)
+
+    private companion object {
+        /** El `codigo` del `503` que el proxy solo emite cuando el proveedor del modelo responde `429`. */
+        const val PROVEEDOR_SATURADO = "PROVEEDOR_SATURADO"
+    }
 }
 
 /** De dónde salió la respuesta: [MODELO] = hubo una propuesta del modelo (aunque la redacte el teléfono); [LOCAL] = no hubo modelo en esta respuesta. */

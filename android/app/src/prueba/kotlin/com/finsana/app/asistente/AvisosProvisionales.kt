@@ -6,8 +6,8 @@ import com.finsana.finanzas.domain.TextoDeRespuesta
  * TEXTOS de los avisos del chat que no existen en el núcleo (bloque 4.6). Siguen siendo PROVISIONALES para la prueba (decisión del usuario), pero ya están
  * fijados por pruebas (`AvisosProvisionalesTest`): cambiar una palabra obliga a tocar la prueba. Educativos y generales: nunca asesoría.
  *
- * Regla de diseño: los tres avisos que fallan por causas ajenas a lo que la persona escribió (sesión, conexión, servicio) remiten al MODO GUIADO, y esa
- * mención es exactamente la que la pantalla convierte en el botón «Usar el modo guiado». El aviso de caracteres no permitidos NO lo menciona: lo que
+ * Regla de diseño: los cuatro avisos que fallan por causas ajenas a lo que la persona escribió (sesión, conexión, servicio, límite de uso) remiten al
+ * MODO GUIADO, y esa mención es exactamente la que la pantalla convierte en el botón «Usar el modo guiado». El aviso de caracteres no permitidos NO lo menciona: lo que
  * corrige la persona es su texto, no el canal. Ningún texto repite lo que la persona escribió.
  */
 object AvisosProvisionales : AvisosDelAsistente {
@@ -28,6 +28,11 @@ object AvisosProvisionales : AvisosDelAsistente {
     override fun servicioNoDisponible() = texto(
         "El asistente en línea no está disponible por ahora.",
         "Intenta de nuevo más tarde. Mientras tanto, el modo guiado sigue disponible.",
+    )
+
+    override fun limiteDeUso() = texto(
+        "El asistente en línea alcanzó un límite de uso.",
+        "Vuelve a intentarlo más tarde. Mientras tanto, el modo guiado sigue disponible.",
     )
 
     override fun caracteresNoPermitidos() = texto(

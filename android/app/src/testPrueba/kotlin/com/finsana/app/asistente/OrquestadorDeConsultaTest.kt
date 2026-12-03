@@ -58,6 +58,7 @@ class OrquestadorDeConsultaTest {
         override fun sesionVencida() = t("AVISO_SESION")
         override fun sinConexion() = t("AVISO_SIN_CONEXION")
         override fun servicioNoDisponible() = t("AVISO_SERVICIO")
+        override fun limiteDeUso() = t("AVISO_LIMITE")
         override fun caracteresNoPermitidos() = t("AVISO_CARACTERES")
     }
 
@@ -217,7 +218,9 @@ class OrquestadorDeConsultaTest {
     @Test
     fun `servicio no disponible, sesion vencida y sin red tienen su aviso y su texto`() {
         val casos = listOf(
-            Triple(RespuestaDelProxy.ServicioNoDisponible("PROVEEDOR_SATURADO"), AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.servicioNoDisponible()),
+            Triple(RespuestaDelProxy.ServicioNoDisponible("PROVEEDOR_SATURADO"), AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.limiteDeUso()),
+            // Un 429 que no viene del proveedor (la plataforma) conserva el aviso genérico.
+            Triple(RespuestaDelProxy.ServicioNoDisponible("HTTP_429"), AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.servicioNoDisponible()),
             Triple(RespuestaDelProxy.ServicioNoDisponible("FALLO_DEL_PROVEEDOR"), AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.servicioNoDisponible()),
             Triple(RespuestaDelProxy.ServicioNoDisponible("ERROR_INTERNO"), AvisoDelAsistente.SERVICIO_NO_DISPONIBLE, avisos.servicioNoDisponible()),
             Triple(RespuestaDelProxy.SesionVencida, AvisoDelAsistente.SESION, avisos.sesionVencida()),
