@@ -1,8 +1,8 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `c42530c` (2026-12-03)**, rama `feat/alcance-d-e`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `419af4a` (2026-12-03)**, rama `feat/alcance-d-e`.
 
-**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e` (sale de `T`; local, sin publicar). `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
+**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e` (sale de `T`; publicada el 2026-12-03, sin PR abierto todavía). `main` solo tiene el primer commit, `1efa704`, que ya incluye las migraciones V1 a V6 y el código de seguridad (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
 
 ## 1. Qué es FinSana
@@ -16,10 +16,10 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Tema | Estado | Fuente |
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | Decidir el PR a `main` | `bitacora-alcances.md` §8.1 |
-| Paso inmediato | Aprobar el texto del PR a `main` y abrirlo (la clave publicable de una prueba de sesión ya se comparó y no coincide con ningún proyecto) | Comparación de la usuaria, reportada en sesión (2026-12-02) |
-| Último commit publicado de `T` | `67c956a`; `f9f1397` está solo en local | Referencias remotas conocidas localmente (Git) |
-| Alcances D y E | D: línea base, sugerencia y medición hechas; modelo sin implementar. E: lo definido, hecho salvo `restaurar-v3`. En `DE`, sin publicar | `progreso-d-e.md` §13 |
+| Qué sigue | Abrir y fusionar el PR de `DE` a `main`, que lleva todo el trabajo posterior al primer commit; aprobar el umbral de D2 | `progreso-d-e.md` §14; `propuesta-umbral-d2.md` §6 |
+| Paso inmediato | Abrir el PR con el texto preparado (no se pudo desde esta máquina: no está `gh`) | `texto-pr-alcance-d-e.md`; `progreso-d-e.md` §14 |
+| Último commit publicado de `T` | `67c956a`; `f9f1397` viaja publicado dentro de `DE` | Referencias remotas conocidas localmente (Git) |
+| Alcances D y E | D: línea base, sugerencia y medición hechas; modelo sin implementar. E: lo definido, hecho salvo `restaurar-v3`. En `DE` | `progreso-d-e.md` §13 y §14 |
 | Esquema SQLite de las apps Android | En `DE`, versión 5 (también la app personal); en `T`, versión 4 | `progreso-d-e.md` §13.1; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
 
@@ -103,6 +103,7 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Frontend web | `frontend.md`, `frontend-pwa.md` | `frontend.md`: encabezado (8) | `frontend.md` |
 | Presentación general | `README.md` | «Comandos» (7) | `README.md` |
 | Análisis, API, modelo, tablero | `analisis.md`, `api.md`, `modelo-financiero.md`, `contrato-dashboard.md` | No consta revisión reciente | Git (últimos cambios: 2026-11-04 y 05) |
+| Umbral de producto para D2 y D3 (sin aprobar) | `propuesta-umbral-d2.md` | — | Git (`7e68fd6`) |
 | Alcances D y E: decisiones, pruebas y pendientes | `progreso-d-e.md` §13; `propuesta-alcance-d.md` (aprobada) | `propuesta-alcance-d.md`: encabezado (12) | Git |
 | Firma, servicios y verificación | `android/FIRMA.md` y los `README.md` de cada carpeta | No consta revisión reciente | Git |
 
@@ -142,6 +143,7 @@ Cuando el documento citado no fecha la decisión, la fecha es la del commit que 
 | No consta | Alcance D pospuesto (sustituida el 2026-12-03) | No consta | `alcance-e.md`; `preparacion-publicacion.md` |
 | 2026-12-03 | D se implementa según la propuesta: A en P1, P2, P4, P5, P6 y P8; B en P7; en P3, B y luego A | La recomendada en la propuesta | `progreso-d-e.md` §12; decisión de la usuaria en sesión |
 | 2026-12-03 | De `components/ui.tsx` solo se migra lo que tenga equivalente claro (no hay ninguno); textos provisionales de E aprobados | No consta | `progreso-d-e.md` §12 |
+| 2026-12-03 | La compuerta de D2 y D3 será un umbral de producto, no el volumen de una persona | La app es para todo público | Decisión en sesión; `propuesta-umbral-d2.md` |
 | 2026-12-03 | Leyenda de las donas: el importe baja a un segundo renglón solo si no cabe | La vista con letra normal no debe cambiar | `progreso-d-e.md` §10 |
 
 ## 6. Pendientes
@@ -154,14 +156,16 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 |---|---|---|
 | Publicar `e989fb8`: **hecho** (2026-12-02) | Ya no bloquea | Git |
 | Identificar la clave publicable de una prueba de sesión: **hecho** (2026-12-02); no coincide con ningún proyecto de Supabase. La comparación no distingue entre una clave inventada y una de un proyecto borrado | Ya no bloquea | Comparación de la usuaria, reportada en sesión |
-| Decidir y abrir el PR a `main` | Es el propio paso | `bitacora-alcances.md` §8.1 |
+| Decidir el PR a `main`: **decidido** (2026-12-03), desde `DE` | Ya no bloquea | Autorización en sesión |
 | Aprobar el Módulo 4 (sigue sin aprobación formal; se decidió fusionar así) | No bloquea; debe constar en el PR | `ESTADO.md` §5c; decisión de la usuaria en sesión (2026-12-02) |
 | Probar el token caducado en el teléfono, o decidir saltarlo | No bloquea; debe constar en el PR | `asistente-chat-etapa4.md` §14 |
 | Cierre 4.9: consolas y proyecto de pruebas | No bloquea | `asistente-chat-etapa4.md` §13 |
 | Comprobar y eliminar la copia desechable fuera del repositorio que contiene configuración sensible; no consta que se borrara | No bloquea | `ESTADO.md`, «CIERRE de la etapa 2.1» |
 | Aprobar textos provisionales (C, D, chat; los de E, aprobados el 2026-12-03) | No bloquea | `rediseno.md`; `progreso-d-e.md` §12.3 y §13.1; `asistente-chat.md` §9 |
 | D: medir el volumen con un respaldo real, confirmar las interpretaciones y probar en el teléfono | No bloquea (es de `DE`) | `progreso-d-e.md` §13.4 |
-| Publicar `DE` y decidir su PR; antes de instalarla en el teléfono, exportar un respaldo (sube el esquema a 5) | No bloquea | `progreso-d-e.md` §13.1 y §13.4 |
+| Abrir y fusionar el PR de `DE` a `main` | Es el propio paso | `progreso-d-e.md` §14; `texto-pr-alcance-d-e.md` |
+| Antes de instalar `DE` en el teléfono, exportar un respaldo (sube el esquema a 5) | No bloquea | `progreso-d-e.md` §13.1 |
+| D: aprobar el umbral de D2 y D3 (U1 a U4) | No bloquea | `propuesta-umbral-d2.md` §6 |
 | Un respaldo v3 real para `restaurar-v3` | No bloquea | `progreso-d-e.md` §12.2 |
 | Soporte, precio y moneda | No bloquea | `bitacora-alcances.md` §8.2 |
 | Clave de Gemini de pago con tope antes de usar datos reales | No bloquea | `ESTADO.md`, 2026-12-02 |
@@ -241,7 +245,7 @@ Las correcciones son **propuestas**; ninguna está aplicada.
 
 | Regla | Fuente |
 |---|---|
-| Los `push` los hace solo la usuaria | Instrucción en sesión (2026-12-02); `.claude/settings.json` |
+| Desde el 2026-12-03 Claude puede hacer `push` de ramas de trabajo, abrir PR y fusionarlos con «Create a merge commit» si las pruebas pasan; sin `force-push` ni borrado de ramas sin confirmación; `main` solo por PR | Autorización en sesión (2026-12-03) |
 | No tocar el repositorio principal (carpeta `finsana`); se trabaja en el árbol de la rama | Instrucción en sesión (2026-12-02) |
 | `.claude/settings.json` se cambia solo a mano | Instrucción en sesión (2026-12-02); `.claude/settings.json` |
 | No revelar ni copiar claves, tokens, contraseñas, correos ni datos del teléfono; no leer los archivos locales de credenciales o firma | Instrucción en sesión (2026-12-02) |

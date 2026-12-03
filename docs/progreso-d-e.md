@@ -414,3 +414,30 @@ permiso dado, que solo cubre la personal); `restaurar-v3` (falta el archivo); ba
 **Efectos fuera del repositorio:** emulador apagado, con letra 1.0 y red activada. La app personal del emulador se borró varias veces
 (permiso DP2) y quedó en depuración, esquema 5, con datos ficticios. Los respaldos ficticios copiados a la PC están en carpetas
 temporales.
+
+## 14. Sexta ronda (2026-12-03): volumen ficticio, umbral de producto y publicación
+
+**Autorización dada en sesión por quien es titular del repositorio:** `git push` de las ramas de trabajo, abrir PR y fusionarlos con
+«Create a merge commit» si las pruebas pasan; sin `force-push` ni borrado de ramas sin confirmación, y sin tocar `main` salvo por PR.
+
+| Tarea | Estado | Commit |
+|---|---|---|
+| Respaldos ficticios de volumen bajo, medio y alto, y sus conteos | Hecho: 100, 400 y 1,500; llegan a 20 por categoría 2, 5 y 8 de 9 | `a554d0d` |
+| Propuesta de umbral de producto para D2 y D3 | Escrita en `propuesta-umbral-d2.md`; **pendiente de aprobación**. D2 y D3 sin implementar | `7e68fd6` |
+| Corrección de una prueba de `servicio-asistente` que fallaba | Hecho | `419af4a` |
+| `push` de `feat/alcance-d-e` | Después de este commit | — |
+| Abrir y fusionar el PR a `main` | **No hecho:** en esta máquina no está `gh` y Claude no lee credenciales. Texto en `texto-pr-alcance-d-e.md` | — |
+
+**Alcance del PR:** la rama sale de `chore/tramo3-asistente`, que no está en `main`; el PR lleva todo el trabajo posterior al primer
+commit (unos 145 commits y más de 560 archivos), no solo D y E.
+
+**Pruebas sobre la punta de la rama:** backend `clean build` 840 (0 fallos, 1 omitida); JVM de Android 105, 389, 433 y 430; Vitest
+859 y tipos; `servicio-asistente` 176 aprobadas y 26 omitidas; `servicio-derechos` 84 y 8; guiones de volumen 7 de 7;
+`verificacion-android` solo compilada. Los guiones del emulador no se repitieron: desde su última pasada (§13.3) no cambió código de
+las apps.
+
+- `servicio-asistente` fallaba en una prueba de contrato desde `101f80a` (2026-12-01): el núcleo escapó la llave de cierre del
+  marcador y la prueba esperaba el texto anterior. Se corrigió la prueba; no cambió el núcleo ni la función del servidor.
+- `verificacion-android/compilar.ps1` exige un `local.properties` que no hay en este árbol y que Claude no lee ni crea; se compiló
+  con Gradle pasando el JDK y el SDK por variables de entorno.
+- Antes del `push` se buscaron patrones de credenciales en los commits sin publicar: ninguno.
