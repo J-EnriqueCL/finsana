@@ -145,3 +145,8 @@ teléfono físico no se usó.
 - 2026-12-03, **T6:** escrita `docs/propuesta-alcance-d.md` (palabras clave, presentación, medición, margen, tamaño y batería,
   volumen, y dos puntos añadidos: entrenamiento y variante), con dos opciones y una recomendación por punto. Las cifras son
   propuestas. No se implementó nada de D. Es solo documentación: no hay pruebas que ejecutar.
+- 2026-12-03, **T7, parte 1 (medido), app personal en el emulador, con `pm clear` de esa app según DP2:** sobre el APK con la
+  corrección de T5, `alcance-e.mjs` **11 de 11**, `alcance-e-p4.mjs` **9 de 9** y `alcance-e-p5.mjs` **9 de 9**.
+  - Después se corrigió en `alcance-e-p4` y `alcance-e-p5` la aserción «dentro del hueco», que medía la caja `.dona-centro`: ahora
+    mide contra el círculo interior dibujado. Con la corrección pasan 9 de 9 los dos; con una mutación temporal (letra del total
+    forzada a 30 px sin ajuste) **los dos fallan** en ese paso.

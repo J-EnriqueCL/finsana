@@ -136,10 +136,18 @@ try {
     await irA('#/patrimonio', 'Tu panorama de hoy')
     await esperarElemento('.dona[data-dona=activos] .recharts-wrapper svg')
     const m = await p.evaluar(`(() => {
-      const t = document.querySelector('.dona-centro strong')
-      const hueco = document.querySelector('.dona-centro').getBoundingClientRect()
-      const r = t.getBoundingClientRect()
-      return { texto: t.textContent, clase: t.className, renglones: t.getClientRects().length, cabe: r.left >= hueco.left - 1 && r.right <= hueco.right + 1 }
+      const raiz = document.querySelector('.dona[data-dona=activos]')
+      const t = raiz.querySelector('.dona-centro strong')
+      const rango = document.createRange()
+      rango.selectNodeContents(t)
+      const r = rango.getBoundingClientRect()
+      // el hueco DIBUJADO: radio interior = 62 % del exterior (DonaDePorciones.tsx); la caja .dona-centro ocupa todo el gráfico y no sirve
+      const s = [...raiz.querySelectorAll('.recharts-pie-sector path')].map((x) => x.getBoundingClientRect())
+      const izq = Math.min(...s.map((x) => x.left)), der = Math.max(...s.map((x) => x.right)), arr = Math.min(...s.map((x) => x.top)), aba = Math.max(...s.map((x) => x.bottom))
+      const cx = (izq + der) / 2, cy = (arr + aba) / 2, radio = 0.62 * Math.max(der - izq, aba - arr) / 2
+      const alto = parseFloat(getComputedStyle(t).fontSize) * 0.7, medio = (r.top + r.bottom) / 2
+      const lejos = Math.hypot(Math.max(Math.abs(r.left - cx), Math.abs(r.right - cx)), Math.max(Math.abs(medio - alto / 2 - cy), Math.abs(medio + alto / 2 - cy)))
+      return { texto: t.textContent, clase: t.className, renglones: rango.getClientRects().length, sobra: Math.round(lejos - radio), cabe: lejos <= radio }
     })()`)
     afirmar(m.texto === '100,001,611,999.99' && m.clase === 'tam-3', 'debe usar el tamaño más chico: ' + JSON.stringify(m))
     afirmar(m.renglones === 1 && m.cabe, 'el total debe quedar en un renglón dentro de la dona: ' + JSON.stringify(m))
