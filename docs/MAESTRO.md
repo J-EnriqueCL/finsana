@@ -1,6 +1,6 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `e989fb8` (2026-12-02)**, rama `chore/tramo3-asistente`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `ab12b82` (2026-12-02)**, rama `chore/tramo3-asistente`.
 
 **Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`. `main` solo tiene el primer commit, `1efa704` (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
@@ -17,8 +17,8 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
 | Qué sigue | Decidir el PR a `main` | `bitacora-alcances.md` §8.1 |
-| Paso inmediato | Publicar `e989fb8` (permisos de Claude Code) e identificar la clave publicable sin identificar de una prueba de sesión | Git; `ESTADO.md`, «Teléfono real» |
-| Último commit publicado de `T` | `af70f0c` | Git |
+| Paso inmediato | Identificar la clave publicable sin identificar de una prueba de sesión (`e989fb8`, permisos de Claude Code, ya está publicado) | Git; `ESTADO.md`, «Teléfono real» |
+| Último commit publicado de `T` | `ab12b82` | Git |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
 
 ## 3. Línea de tiempo
@@ -75,7 +75,7 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Aviso ante el límite de uso (429) | Hecho; sin caso real ni teléfono | `7ad57f3` (2026-12-02) | `T` | `asistente-chat-etapa4.md` §14 |
 | 4.9, limpieza y cierre | **En pausa** | — | — | `asistente-chat-etapa4.md` §14 |
 | Preparación del PR: ignorados y textos | Hechos y publicados | `1b3134f`, `7b8ef8c`, `af70f0c` (2026-12-02) | `T` | Git |
-| Preparación del PR: permisos de Claude Code | Commit hecho, **sin publicar** | `e989fb8` (2026-12-02) | local | Git |
+| Preparación del PR: permisos de Claude Code | Hecho y publicado | `e989fb8` (2026-12-02) | `T` | Git |
 | Publicación, fase 0 (sin gasto) | Pendiente | — | — | `preparacion-publicacion.md` §4 |
 | Publicación, fase 1 (Supabase de producción) | Pendiente; requiere autorización | — | — | `preparacion-publicacion.md` §4 y §6 |
 | Publicación, fases 2 y 3 (Play y pruebas) | Pendientes | — | — | `preparacion-publicacion.md` §4 |
@@ -144,7 +144,7 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 
 | Pendiente | PR | Fuente |
 |---|---|---|
-| Publicar `e989fb8` | **Bloquea** | Git |
+| Publicar `e989fb8`: **hecho** (2026-12-02) | Ya no bloquea | Git |
 | Identificar la clave publicable sin identificar de una prueba de sesión | **Bloquea** | `ESTADO.md`, «Teléfono real» |
 | Decidir y abrir el PR a `main` | Es el propio paso | `bitacora-alcances.md` §8.1 |
 | Aprobar el Módulo 4 | No bloquea | `ESTADO.md` §5c |
