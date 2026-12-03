@@ -216,14 +216,17 @@ object SuiteSesion {
                 val denegadas = ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.map { (m, t) -> m to ControlPorLista.patronDe(t).pattern }
                 igual(44, delRouter.size, "rutas del router (las 43 de siempre más «Configurar después»)")
                 igual(38, permitidas.size, "rutas permitidas")
-                igual(6, denegadas.size, "rutas denegadas a propósito")
+                igual(1, denegadas.size, "rutas denegadas a propósito")
+                val respaldo = ControlRestrictivoPrueba.RUTAS_DE_RESPALDO.map { (m, t) -> m to ControlPorLista.patronDe(t).pattern }
+                igual(5, respaldo.size, "rutas de respaldo")
                 igual(delRouter.toSet().size, delRouter.size, "el router no repite método y ruta")
-                igual(delRouter.toSet(), (permitidas + denegadas).toSet(), "el router y la lista (permitidas + denegadas) deben coincidir exactamente")
-                afirmar(permitidas.toSet().intersect(denegadas.toSet()).isEmpty(), { "una ruta no puede estar en las dos listas" })
+                igual(delRouter.toSet(), (permitidas + respaldo + denegadas).toSet(), "el router y las listas (permitidas + respaldo + denegadas) deben coincidir exactamente")
+                afirmar((permitidas + respaldo).toSet().intersect(denegadas.toSet()).isEmpty(), { "una ruta no puede estar permitida y denegada" })
                 // El control REAL de la cuenta (a través de su procesador): lo permitido responde distinto de 401; lo denegado y lo desconocido, 401.
                 igual(200, estado(s.procesador.procesar(peticion("GET", "/api/v1/contexto"))), "GET /contexto")
-                igual(401, estado(s.procesador.procesar(peticion("GET", "/api/v1/respaldo/estado"))), "GET /respaldo/estado")
-                igual(401, estado(s.procesador.procesar(peticion("POST", "/api/v1/respaldo/exportar"))), "POST /respaldo/exportar")
+                igual(200, estado(s.procesador.procesar(peticion("GET", "/api/v1/respaldo/estado"))), "GET /respaldo/estado")
+                // Sin una pantalla enlazada no hay selector de archivos: la ruta se permite pero no hace nada.
+                igual(409, estado(s.procesador.procesar(peticion("POST", "/api/v1/respaldo/exportar"))), "POST /respaldo/exportar sin pantalla")
                 igual(401, estado(s.procesador.procesar(peticion("POST", "/api/v1/auth/logout"))), "POST /auth/logout")
                 igual(401, estado(s.procesador.procesar(peticion("GET", "/api/v1/no-existe"))), "ruta desconocida")
                 igual(401, estado(s.procesador.procesar(peticion("DELETE", "/api/v1/deudas/1"))), "método que el router no tiene")

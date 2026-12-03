@@ -21,9 +21,7 @@ import { Cuestionario } from './pages/Cuestionario'
 import { FuncionesDesactivadas } from './pages/FuncionesDesactivadas'
 import { PrimerUso } from './pages/PrimerUso'
 import { CON_CHAT, chatDisponible } from './util/chatActivo'
-import { FuncionNoDisponible, SinDatosNativo } from './components/AvisosNativos'
-import { useVolver } from './util/useVolver'
-import { respaldoDisponible } from './util/respaldoDisponible'
+import { SinDatosNativo } from './components/AvisosNativos'
 
 // Chat financiero (Etapa 4): solo existe en la construcción de la variante `prueba` (`npm run build:prueba`). En la construcción normal `CON_CHAT` es
 // falso, esta línea queda en `null` y el código de la pantalla NO entra en el paquete (decisión D2, opción B).
@@ -32,12 +30,6 @@ const Chat = CON_CHAT ? lazy(() => import('./pages/Chat').then((m) => ({ default
 /** En la app Android el acceso es nativo: el acceso web NUNCA se muestra ahí. */
 export function PantallaSinSesion() {
   return esNativo() ? <SinDatosNativo alReintentar={() => window.location.reload()} /> : <Acceso />
-}
-
-/** `#/respaldo` donde la variante no lo ofrece: aviso con «Volver», sin llamar a ninguna ruta. */
-function RespaldoNoDisponible() {
-  const volver = useVolver()
-  return <FuncionNoDisponible alVolver={volver} />
 }
 
 function Rutas() {
@@ -81,7 +73,7 @@ function Rutas() {
         <Route path="analisis" element={<AnalisisLista />} />
         <Route path="analisis/:id" element={<AnalisisDetalle />} />
         {/* Respaldo: solo existe en la app Android (no hay equivalente en el backend). */}
-        <Route path="respaldo" element={!esNativo() ? <Navigate to="/" replace /> : respaldoDisponible() ? <Respaldo /> : <RespaldoNoDisponible />} />
+        <Route path="respaldo" element={esNativo() ? <Respaldo /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

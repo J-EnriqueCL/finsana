@@ -7,10 +7,11 @@ import { alPerderLaSesion } from '../auth/AuthContext'
 import { PantallaSinSesion } from '../App'
 import { ProveedorSesion } from '../auth/AuthContext'
 import { FuncionNoDisponible } from '../components/AvisosNativos'
-import { respaldoDisponible } from '../util/respaldoDisponible'
 import { MasVista } from './Mas'
+import { Respaldo } from './Respaldo'
+import { AVISO_RESTAURAR_OTRA_CUENTA } from '../util/exportacion'
 
-/** Rediseño, fase 0: en la app Android nunca se ofrece el respaldo donde está denegado ni se muestra el acceso web. */
+/** Rediseño, fase 0 y 0b: el respaldo está en las tres variantes Android, con «Volver», y el acceso web no se muestra nunca dentro de la app. */
 const PERSONAL = { finsanaNativo: {} }
 const PRUEBA = { finsanaNativo: {}, finsanaCapacidades: { personalizacion: true, asistente: true, sugerencia: true } }
 const COMERCIAL = { finsanaNativo: {}, finsanaCapacidades: { personalizacion: true, exportacion: true, derechos: true } }
@@ -21,12 +22,29 @@ const mas = () => renderToStaticMarkup(createElement(StaticRouter, { location: '
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('«Respaldo» según la variante', () => {
-  it('se ofrece en la app personal y en la comercial; no en `prueba` ni en el navegador', () => {
-    for (const [ventana, esperado] of [[PERSONAL, true], [COMERCIAL, true], [PRUEBA, false], [NAVEGADOR, false]] as const) {
+describe('«Respaldo» en la app Android', () => {
+  const pantalla = () => renderToStaticMarkup(createElement(StaticRouter, { location: '/respaldo' }, createElement(Respaldo)))
+
+  it('se ofrece en las tres variantes y no en el navegador', () => {
+    for (const [ventana, esperado] of [[PERSONAL, true], [PRUEBA, true], [COMERCIAL, true], [NAVEGADOR, false]] as const) {
       en(ventana)
-      expect(respaldoDisponible(), JSON.stringify(ventana)).toBe(esperado)
       expect(mas().includes('href="/respaldo"'), JSON.stringify(ventana)).toBe(esperado)
+    }
+  })
+
+  it('la pantalla tiene «Volver» arriba, antes del título, y ningún campo de acceso', () => {
+    en(PRUEBA)
+    const h = pantalla()
+    expect(h.indexOf('Volver')).toBeGreaterThanOrEqual(0)
+    expect(h.indexOf('Volver')).toBeLessThan(h.indexOf('Respaldo y restauración'))
+    expect(h).not.toContain('type="password"')
+    expect(h).not.toContain('Iniciar sesión')
+  })
+
+  it('con cuentas avisa de que puede venir de otra cuenta; la app personal, no', () => {
+    for (const [ventana, esperado] of [[PRUEBA, true], [COMERCIAL, true], [PERSONAL, false]] as const) {
+      en(ventana)
+      expect(pantalla().includes(AVISO_RESTAURAR_OTRA_CUENTA), JSON.stringify(ventana)).toBe(esperado)
     }
   })
 })

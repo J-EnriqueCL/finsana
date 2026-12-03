@@ -6,7 +6,8 @@ import * as svc from '../api/servicios'
 import { Aviso, CajaError, aApiError, useCarga } from '../components/ui'
 import { textoAvisoPerfil } from '../util/avisoRespaldo'
 import { mostrarInstante } from '../util/formato'
-import { tieneCapacidad } from '../api/capacidades'
+import { leerCapacidades, tieneCapacidad } from '../api/capacidades'
+import { useVolver } from '../util/useVolver'
 import * as exportacion from '../api/exportacion'
 import { ExportacionLegible } from '../components/ExportacionLegible'
 import { AVISO_RESTAURAR_OTRA_CUENTA } from '../util/exportacion'
@@ -30,8 +31,11 @@ export function Respaldo() {
   const [error, setError] = useState<ApiError | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const activo = useRef(true)
-  // Variante comercial: exportación legible con cifrado opcional, recordatorios y el aviso al restaurar en otra cuenta.
+  // Variante comercial: exportación legible con cifrado opcional y recordatorios.
   const conExportacion = tieneCapacidad('exportacion')
+  // Variantes con cuentas (`prueba` y comercial): se avisa de que restaurar puede traer los datos de otra cuenta o de la app personal.
+  const conCuentas = leerCapacidades().personalizacion
+  const volver = useVolver()
   const registrado = useRef<string | null>(null)
   // Solo para el aviso de la restauración: si no se puede leer el perfil, se avisa con la versión más cautelosa (que se quitará).
   const perfil = useCarga(svc.perfil, [estado?.fase === 'VALIDADO'])
@@ -89,7 +93,7 @@ export function Respaldo() {
     const ok = window.confirm(
       '¿Reemplazar TODOS tus datos actuales por los de este respaldo? Esto no se puede deshacer: se borrará lo que hay ahora en la app. ' +
         'Si algo falla durante el proceso, tus datos actuales no cambian.' +
-        (conExportacion ? ' ' + AVISO_RESTAURAR_OTRA_CUENTA : ''),
+        (conCuentas ? ' ' + AVISO_RESTAURAR_OTRA_CUENTA : ''),
     )
     if (!ok) return
     await ejecutar(() => rb.confirmarRestauracion(huella))
@@ -110,6 +114,11 @@ export function Respaldo() {
 
   return (
     <section>
+      <p className="acciones volver-arriba">
+        <button type="button" className="secundario" onClick={volver}>
+          Volver
+        </button>
+      </p>
       <h1>Respaldo y restauración</h1>
       <Aviso tono="alerta">
         El archivo de respaldo <strong>NO está cifrado</strong>: contiene tu información financiera y tus preferencias (tu perfil) en claro. Guárdalo solo en un lugar que
@@ -139,7 +148,7 @@ export function Respaldo() {
           Reemplaza <strong>todos</strong> tus datos actuales por los de un archivo de respaldo. No se mezclan. El archivo se valida por
           completo antes de tocar nada, y verás qué se reemplazaría antes de confirmar. Si algo falla, tus datos actuales quedan como estaban.
         </p>
-        {conExportacion && <Aviso tono="alerta">{AVISO_RESTAURAR_OTRA_CUENTA}</Aviso>}
+        {conCuentas && <Aviso tono="alerta">{AVISO_RESTAURAR_OTRA_CUENTA}</Aviso>}
         <p className="acciones">
           <button type="button" className="secundario" disabled={ocupado || pendiente} onClick={() => void ejecutar(rb.elegirRespaldo)}>
             Elegir archivo de respaldo…

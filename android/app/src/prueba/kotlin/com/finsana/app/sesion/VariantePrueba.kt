@@ -14,6 +14,7 @@ import com.finsana.app.prueba.RespuestaHttp
 import com.finsana.app.prueba.SolicitudHttp
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.app.prueba.TransporteUrlConnection
+import com.finsana.app.respaldo.ArchivosAndroid
 import com.finsana.app.sugerencia.UsoDeSugerenciaSqlite
 import com.finsana.app.sugerencia.rutasDeSugerencia
 import java.time.Clock
@@ -54,6 +55,7 @@ object VariantePrueba : VarianteDeCuentas {
                 generacion = { SesionPrueba.controlador.generacion },
             ),
             rutasDeSugerencia(UsoDeSugerenciaSqlite(almacen)),
+            ArchivosAndroid(contexto.contentResolver),
         )
 
     override val textos = TextosDeVariante(

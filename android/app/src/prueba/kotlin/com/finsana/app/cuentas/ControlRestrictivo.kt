@@ -8,9 +8,9 @@ import com.finsana.app.api.ControlAcceso
  */
 
 /**
- * Lista explícita de las rutas que una cuenta abierta puede usar. Quedan DENEGADAS a propósito: todo lo que cuelga de `/respaldo` (el respaldo está
- * deshabilitado en la arquitectura de cuentas) y `POST /auth/logout` (no existe «Salir» en la interfaz de la app y cerrar la sesión es un
- * control nativo). Una prueba del emulador comprueba que cada ruta del router está en una de las dos listas.
+ * Lista explícita de las rutas que una cuenta abierta puede usar. Queda DENEGADA a propósito `POST /auth/logout` (no existe «Salir» en la interfaz de la
+ * app y cerrar la sesión es un control nativo). Las cinco rutas de `/respaldo` van en su propia lista ([RUTAS_DE_RESPALDO]) y se permiten desde el
+ * 2026-12-03 (docs/plan-rediseño-visual.md §13). Una prueba del emulador comprueba que cada ruta del router está en alguna de las listas.
  */
 object ControlRestrictivoPrueba {
     val RUTAS_PERMITIDAS: List<Pair<String, String>> = listOf(
@@ -34,6 +34,10 @@ object ControlRestrictivoPrueba {
     /** Rutas del router que NO se permiten a propósito. */
     val RUTAS_DENEGADAS_A_PROPOSITO: List<Pair<String, String>> = listOf(
         "POST" to "/auth/logout",
+    )
+
+    /** Respaldo de la cuenta abierta: exportar a un archivo elegido y restaurar con validación y confirmación explícita. */
+    val RUTAS_DE_RESPALDO: List<Pair<String, String>> = listOf(
         "GET" to "/respaldo/estado", "POST" to "/respaldo/exportar", "POST" to "/respaldo/restaurar/seleccionar",
         "POST" to "/respaldo/restaurar/confirmar", "POST" to "/respaldo/restaurar/cancelar",
     )
@@ -55,5 +59,5 @@ object ControlRestrictivoPrueba {
         "POST" to "/sugerencias/uso",
     )
 
-    val control: ControlAcceso = ControlPorLista(RUTAS_PERMITIDAS + RUTAS_DEL_ASISTENTE + RUTAS_DE_SUGERENCIA)
+    val control: ControlAcceso = ControlPorLista(RUTAS_PERMITIDAS + RUTAS_DE_RESPALDO + RUTAS_DEL_ASISTENTE + RUTAS_DE_SUGERENCIA)
 }
