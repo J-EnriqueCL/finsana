@@ -100,14 +100,14 @@ Reglas del cliente: nunca se envía una cifra real ni un texto sin enmascarar; e
 - El router de la personal no tiene rutas `/asistente/*` (el código vive en `src/prueba`).
 - La personal no tiene permiso `INTERNET` en el manifiesto.
 
-### C. Controles medibles de no regresión (se ejecutan en 4.8; hoy **no se ha ejecutado ninguno**)
+### C. Controles medibles de no regresión (4.8; medido el 2026-12-02 sobre la base `d66283f` y `8afd355`: controles 1 y 2, en `debug` y `release`; del 3, la prueba añadida en `c8819e2`; del 4, `chatActivo.test.ts` 9 de 9, sin renderizar la ruta ni el enlace; del 5, el listado del paquete web; del 6, `testDebugUnitTest` da 101 pruebas en la base y en `8afd355` y la de `prueba` 379 sin recuento de la base, 0 fallos; detalle en §13)
 1. **Permisos:** el conjunto de permisos del manifiesto fusionado de la personal (`debug` y `release`) es **idéntico antes y después**, y sigue sin `INTERNET`.
-2. **Clases:** el APK personal después del cambio **no contiene ninguna clase cuyo nombre incluya `asistente`** (`src/prueba` no se compila en la personal) y su lista de clases coincide con la de antes.
+2. **Clases y paquete:** el APK personal después del cambio **no contiene clases del paquete `com.finsana.app.asistente`** (`src/prueba` no se compila en la personal), **ni archivos `Chat-*.js`, ni marcas del chat** en `assets/www`, y su lista de clases coincide con la de antes. El núcleo compartido aporta tres clases con «Asistente» en el nombre (`AsistenteGuiado`, `CuotasDelAsistente` y `ParametrosAsistente`), que ya estaban en la base publicada (`d66283f`) y se quedan.
 3. **Rutas:** una prueba en `src/test` confirma que la lista de rutas del router de la personal no contiene `/asistente`.
 4. **Frontend:** `vitest` confirma que sin `finsanaCapacidades`, o sin `personalizacion:true`, no hay ruta ni enlace del asistente.
 5. **Paquete web:** con la opción A de D2 el APK personal **sí contendrá el código de la página** (inalcanzable); con la B no. Se mide listando los archivos del APK.
 6. **Pruebas:** la suite de Android de la personal (`testDebugUnitTest`) y la de `prueba` pasan igual que antes. Hoy solo se ejecutó una clase de Android (33 de 33).
-Herramientas para medir (`aapt2`, `apkanalyzer`): **no verificado que estén instaladas**; se confirma antes de 4.8.
+Herramientas para medir: `aapt2` se usó el 2026-12-02 (permisos y datos del manifiesto); `apkanalyzer` **no se comprobó** (al buscarlo después en el SDK no se encontró).
 
 ## 5. Criterios de aceptación medibles
 
@@ -299,4 +299,45 @@ Proyecto de Supabase **desechable** en West US (North California), creado por la
 
 ### No verificado (queda abierto)
 - **Registros de la función: solo se vio la invocación de la llamada 12; los registros de las pruebas de ayer no se pudieron ver.** Por CLI no pude leerlos (el token de la usuaria no tiene `analytics_logs_read`). Lo siguiente lo reporta la usuaria desde el panel (no lo ejecuté yo; no pegó filas). *Primer intento:* la consulta `from logs where source = 'function_edge_logs'` funcionó pero devolvió 0 filas; se ejecutó sin modificar el selector de rango (valor desconocido). *A las 00:19 hora de Mazatlán del 2026-12-02, tras la llamada 12 (00:15:45):* la consulta de `function_edge_logs` devolvió 1 fila (2026-12-02T07:15:49 UTC), que corresponde a esa llamada; la de `function_logs` devolvió 3 filas: `booted` (28 ms) a las 07:15:47, `{"evento":"ASISTENTE_OK"}` a las 07:15:49 y `shutdown` a las 07:17:02. La usuaria vio las tres líneas completas en pantalla y reporta que no contienen pregunta, saldos, token ni claves. **Alcance:** eso cubre una sola invocación. No se vieron registros de las pruebas de ayer y no se determinó si fue por el rango del panel o por la retención. En la vista Logs, con el selector en 24 horas y el filtro Edge Function, el panel no muestra registros de ayer (reportado por la usuaria). Por eso **no se afirma nada** sobre el contenido de los registros de esas pruebas: «los registros no contienen secretos ni datos personales» **no está demostrado** para ellas, ni a favor ni en contra. El único evento que la función escribe es `{"evento":"<código>"}` (`entorno.ts`); códigos posibles en `manejador.ts`.
-- Un token realmente caducado; el teléfono real; el estado final de «Confirm email» (el inicio de sesión de A y B funcionó con la sesión nueva, pero eso no distingue si está activado); el gasto real en AI Studio.
+- Un token realmente caducado; el teléfono real; el estado final de «Confirm email» (el inicio de sesión de A y B funcionó con la sesión nueva, pero eso no distingue si está activado); el gasto real en AI Studio. (Lo que se avanzó después está en §13.)
+
+## 13. Registro del 2026-12-02: teléfono real, token caducado, APK `release` y pendientes
+
+Fechas y horas de Mazatlán. Lo marcado **(usuaria)** lo hizo o lo reportó ella; lo demás lo ejecuté yo.
+
+### Chat real en el teléfono (usuario A, app `prueba` con el proyecto de pruebas)
+- **Medido:** APK de `prueba` (SHA-256 `02E51C79D1CBFB09…`, 558 entradas revisadas: del proyecto solo la URL y la clave publicable) instalado con `install -r --user 0` a las 12:45:05 en un teléfono plegable Samsung con Android 17; la app personal no cambió. Después `adb` dejó de ver el teléfono y **no se revisó** el proceso de la app `prueba` que estaba en marcha tras instalar.
+- **(usuaria)** Prueba manual, sin capturas porque la app las bloquea; no la ejecuté ni la observé. En este orden: gasto de 5000 en 2 meses sin saldos (respondió bien); la misma con un activo líquido ficticio de 20,000 (de 20,000 a 15,000, con aviso de reserva no marcada y supuestos); 3000 en marzo de 2027 (bien); «hola» (texto de fuera de lista). Son 4 llamadas: el contador pasó de 19 a 15. En modo avión apareció «No hay conexión…» con la oferta del modo guiado, sin consumir consulta.
+- **No probado en el teléfono:** el token caducado.
+
+### Token realmente caducado (petición HTTP desde la PC)
+- **Medido:** inicio de sesión de A a las 13:04:25 (200, `expires_in` 3600); el campo `exp` del token marcaba las 14:04:25. Una consulta a las **17:41:09**, 13 005 s después de caducar: **401**, `code` `UNAUTHORIZED_ASYMMETRIC_JWT`, `message` `Invalid JWT`.
+- La consulta salió a las 17:41, unas 3 h 37 min después de caducar el token, no a las 14:07 como estaba previsto. **No se comprobó la causa del retraso.**
+- El 401 `UNAUTHORIZED_ASYMMETRIC_JWT` / `Invalid JWT` **no dice por sí mismo que fue por caducidad**. Lo sabemos por el campo `exp`.
+- **El caso de token caducado sigue sin probarse en el teléfono**: no se sabe qué muestra la app ni si renueva la sesión en ese caso.
+
+### 429 de Gemini (leído en el código; no ejecutado contra un 429 real)
+- La función responde 503 `PROVEEDOR_SATURADO` y devuelve la consulta sin sumar fallo (`manejador.ts`, `servicio.ts`); el teléfono lo clasifica como `ServicioNoDisponible` (`ClienteDelProxyHttp.kt`) y muestra el aviso genérico de servicio no disponible con «Usar el modo guiado». No dice que sea un límite ni cuándo se restablece.
+- **Mejora pendiente antes de publicar:** el aviso debe decir que se alcanzó un límite de uso y que se vuelva a intentar más tarde.
+
+### Gasto y riesgo del nivel gratuito
+- **(usuaria)** En AI Studio no hay cuenta de facturación: nivel gratuito, 0 USD. *Usage* muestra 499 solicitudes en total (incluye días anteriores); no hay valor anterior, así que no se conoce la diferencia.
+- **Riesgo pendiente:** el nivel gratuito de Gemini permite a Google usar lo enviado para mejorar sus productos (según la usuaria y mi conocimiento general; **no verifiqué los términos vigentes**). Antes de usar datos reales: clave de pago con tope de gasto.
+
+### APK `release` y la diferencia de ~122 KB (medido; copias exportadas con `git archive`)
+- **122 KB:** una compilación limpia de `8afd355` da 2,090,803 bytes en `debug` (la cifra antigua). Frente al APK incremental del árbol de trabajo (2,213,150), las 69 entradas tienen contenido idéntico por SHA-256; los 122,347 bytes son huecos del contenedor ZIP que dejó el empaquetado incremental.
+- **Tamaños, base `d66283f` → `8afd355`:** `release` 1,500,606 → 1,500,542 bytes; `debug` 2,090,695 → 2,090,803. Ningún permiso en los cuatro APK. Listas de clases idénticas (`release` 2441, `debug` 2651). 0 clases del paquete `com.finsana.app.asistente`, 0 `Chat-*.js` y 0 marcas del chat. Entre los dos `release` solo cambian `classes.dex` y el paquete web.
+- El `release` no es depurable, está firmado con la clave de depuración y no usa minificación. En el emulador se instaló sobre el `debug`, arrancó sin caídas y sin chat ni personalización; después se reinstaló el `debug`.
+
+### Controles 3, 4 y 6 de §4.C (medido)
+- **3:** `RutasPersonalSinAsistenteTest` (4 pruebas, commit `c8819e2`) arma la lista de rutas con las mismas funciones que `Servicios.kt`, **no construyendo `Servicios`**. Con ella: `testDebugUnitTest` 105, `testPruebaUnitTest` 383, `testComercialUnitTest` 433 y `testComercialDepuracionUnitTest` 430 pruebas, 0 fallos, 4 de 4 de la nueva en cada una. Tres mutaciones sembradas en una copia exportada se detectaron. Además, no aparece la cadena `/asistente` en el código ni en el paquete web de los APK personales `debug` y `release`.
+- **4:** `chatActivo.test.ts`, 9 de 9: comprueba la puerta con distintos modos y capacidades, y el texto de `App.tsx` y `Mas.tsx`. No renderiza la ruta ni el enlace.
+- **6:** `testDebugUnitTest`, 101 pruebas y 0 fallos tanto en `d66283f` como en `8afd355`. La suite de `prueba` de la base no se ejecutó.
+
+### Llamadas a Gemini de esta fase
+Tope de 10; 5 comprometidas (4 del teléfono y 1 reservada para la consulta del token caducado, que fue rechazada con 401; deduzco que no llegó a Gemini, sin comprobarlo en los paneles).
+
+### Limpieza pendiente (cierre 4.9; aplazada por decisión de la usuaria, no se ha borrado nada)
+- **En las consolas:** tokens de Supabase, clave de Gemini, topes, proyecto de pruebas y usuarios A y B.
+- **En la PC:** `android/local.properties` del árbol de trabajo, el archivo privado `usuarios-e2e.txt` (fuera del repo), variables de PowerShell y `%TEMP%\fs-ab` (copias exportadas del código, `node_modules` y `local.properties` sin claves).
+- **En el teléfono:** la app `prueba` (la desinstala la usuaria).

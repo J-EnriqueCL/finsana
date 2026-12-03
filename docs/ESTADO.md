@@ -1439,3 +1439,15 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Reportado por la usuaria (no ejecutado ni observado por Claude):** las ocho pruebas manuales salieron bien: teclado; rotación a mitad del cuestionario y del modo guiado; modo guiado en modo avión; ir a segundo plano y volver; captura de pantalla bloqueada; plegar y desplegar a mitad del cuestionario y del modo guiado.
 - **No verificado en el teléfono:** el chat real; un token realmente caducado; los guiones de la app personal y las autopruebas de Kotlin; un APK `release`. No se registró en qué posición del plegable corrieron los guiones.
 - **Pendiente:** chat real en el teléfono y token caducado; gasto real en AI Studio; APK `release`; los ~122 KB del APK de depuración; cierre 4.9 (limpieza de credenciales y del proyecto de pruebas). Aparte, verificar de qué proyecto es el valor con prefijo `sb_publishable_` de `RenovadorDeSesionTest.kt`, ya presente en la base publicada (sin tocar).
+
+### Chat real en el teléfono, token caducado, APK `release` y pendientes (2026-12-02; actualiza las dos entradas anteriores)
+
+- **Detalle:** `docs/asistente-chat-etapa4.md` §13.
+- **Reportado por la usuaria (no ejecutado ni observado por Claude):** el chat real en el teléfono respondió bien en cuatro consultas (contador de 19 a 15) y sin conexión ofreció el modo guiado. En AI Studio no hay cuenta de facturación (nivel gratuito, 0 USD; 499 solicitudes en total, sin valor anterior).
+- **Token realmente caducado, petición HTTP desde la PC (medido):** respuesta **401** `UNAUTHORIZED_ASYMMETRIC_JWT` / `Invalid JWT`. La consulta salió a las 17:41, unas 3 h 37 min después de caducar el token, no a las 14:07; **no se comprobó la causa del retraso**. Ese 401 **no dice por sí mismo que fue por caducidad**: lo sabemos por el campo `exp`. **El caso de token caducado sigue sin probarse en el teléfono.**
+- **429 de Gemini (leído en el código, no ejecutado contra un 429 real):** el teléfono muestra el aviso genérico de servicio no disponible. **Mejora pendiente antes de publicar:** decir que se alcanzó un límite de uso y que se vuelva a intentar más tarde.
+- **~122 KB del APK de depuración (medido): explicados.** Son huecos del ZIP por el empaquetado incremental; las 69 entradas son idénticas.
+- **APK `release` (medido):** comparado con la base y probado al arrancar en el emulador; sin permisos, sin clases del paquete del asistente ni marcas del chat.
+- **Controles de no regresión:** prueba nueva del control 3 (commit `c8819e2`, solo `src/test`); la lista de rutas se arma con las mismas funciones que `Servicios.kt`, no construyendo `Servicios`.
+- **Riesgo pendiente:** el nivel gratuito de Gemini permite a Google usar lo enviado (no se verificaron los términos vigentes). Antes de usar datos reales: clave de pago con tope de gasto.
+- **Pendiente:** token caducado en el teléfono; revisar el proceso de la app `prueba` del teléfono tras la última instalación; mejora del aviso del 429; cierre 4.9 (consolas, credenciales, proyecto de pruebas, `%TEMP%\fs-ab` y la app `prueba` del teléfono), aplazado por decisión de la usuaria.
