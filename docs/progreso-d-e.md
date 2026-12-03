@@ -41,7 +41,7 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 
 | Tarea | Contenido | Estado |
 |---|---|---|
-| T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | Pendiente |
+| T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | **Hecha** (§5) |
 | T2 | E2: autopruebas en el emulador (personal, `prueba`, `comercialDepuracion`), con Supabase ficticio | Pendiente |
 | T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | Pendiente |
 | T4 | E4: investigar `cuestionario-atras` | Pendiente |
@@ -62,3 +62,7 @@ renglón y dentro del hueco, y objetivos táctiles de 44 px.
 ## 5. Registro
 
 - 2026-12-03: rama creada y plan escrito.
+- 2026-12-03, **T1 (medido):** Vitest 823 de 823 (45 archivos) y `npm run typecheck` sin errores. Pruebas JVM con `clean`, todas
+  con resultados de esta ejecución: depuración 105, `prueba` 384, `comercial` 433, `comercialDepuracion` 430; 0 fallos y
+  0 omitidas. Las dos comerciales no se habían ejecutado desde el aviso del límite de uso. No se ejecutó el backend (Docker no
+  estaba en marcha) ni los servicios de Node: esta rama no los toca.
