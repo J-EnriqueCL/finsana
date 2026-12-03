@@ -341,3 +341,26 @@ Tope de 10; 5 comprometidas (4 del teléfono y 1 reservada para la consulta del 
 - **En las consolas:** tokens de Supabase, clave de Gemini, topes, proyecto de pruebas y usuarios A y B.
 - **En la PC:** `android/local.properties` del árbol de trabajo, el archivo privado `usuarios-e2e.txt` (fuera del repo), variables de PowerShell y `%TEMP%\fs-ab` (copias exportadas del código, `node_modules` y `local.properties` sin claves).
 - **En el teléfono:** la app `prueba` (la desinstala la usuaria).
+
+## 14. Aviso propio ante el límite de uso del proveedor (2026-12-02, commit `7ad57f3`)
+
+Sustituye a la «mejora pendiente» del aviso del 429 anotada en §13.
+
+### Qué cambió
+- Cuando el proxy responde `503 PROVEEDOR_SATURADO`, la variante `prueba` muestra: «El asistente en línea alcanzó un límite de uso. / Vuelve a intentarlo más tarde. Mientras tanto, el modo guiado sigue disponible.», sin hora de restablecimiento. El tipo de aviso sigue siendo `SERVICIO_NO_DISPONIBLE`, con el botón «Usar el modo guiado».
+- El único código de producto que cambia está en `src/prueba`; lo demás son pruebas. No se tocó ni se desplegó el servicio alojado.
+- **Leído en el código del repositorio:** el proxy emite `PROVEEDOR_SATURADO` solo cuando Gemini responde 429 (`gemini.ts`, `manejador.ts`).
+
+### Pruebas (medidas por mí)
+- `testPruebaUnitTest` 384 pruebas y `testDebugUnitTest` 105, 0 fallos; Vitest 823 de 823; `npm run typecheck` sin errores.
+- Cuatro mutaciones en una copia exportada, todas detectadas: volver al texto genérico, usar el nuevo para todos los fallos, cambiar el texto y quitarle la mención del modo guiado.
+- En `chatGuiado.test.ts`, la comprobación entre menciones de «modo guiado» y avisos con botón **admite ahora exactamente un texto compartido**; la pareja (`servicioNoDisponible` y `limiteDeUso`) la fija la tabla de la propia prueba.
+
+### Límites
+- **No se probó contra un 429 real ni en el teléfono.**
+- **Un 429 de la plataforma de Supabase seguirá mostrando el aviso genérico**, y ahora hay una prueba que lo fija (`OrquestadorDeConsultaTest`, caso `HTTP_429`).
+- **No se comprobó que la función desplegada sea idéntica al código.**
+- **No se ejecutaron las variantes comerciales.**
+
+### Limpieza de consolas
+**La limpieza de consolas depende de la prueba del token caducado en el teléfono** (que necesita el proyecto de pruebas activo) **o de que la usuaria decida saltársela.** A la lista de §13 se suma la copia de las mutaciones, `%TEMP%\fs-ab\mut429`.

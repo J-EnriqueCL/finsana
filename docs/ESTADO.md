@@ -1451,3 +1451,13 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Controles de no regresión:** prueba nueva del control 3 (commit `c8819e2`, solo `src/test`); la lista de rutas se arma con las mismas funciones que `Servicios.kt`, no construyendo `Servicios`.
 - **Riesgo pendiente:** el nivel gratuito de Gemini permite a Google usar lo enviado (no se verificaron los términos vigentes). Antes de usar datos reales: clave de pago con tope de gasto.
 - **Pendiente:** token caducado en el teléfono; revisar el proceso de la app `prueba` del teléfono tras la última instalación; mejora del aviso del 429; cierre 4.9 (consolas, credenciales, proyecto de pruebas, `%TEMP%\fs-ab` y la app `prueba` del teléfono), aplazado por decisión de la usuaria.
+
+### Aviso propio ante el límite de uso del proveedor (2026-12-02; commit `7ad57f3`; actualiza la entrada anterior)
+
+- **Detalle:** `docs/asistente-chat-etapa4.md` §14.
+- **Hecho:** ante `503 PROVEEDOR_SATURADO` la variante `prueba` dice que se alcanzó un límite de uso y que se vuelva a intentar más tarde, con el modo guiado disponible.
+- **Ejecutado por Claude (medido):** `testPruebaUnitTest` 384 y `testDebugUnitTest` 105 pruebas, 0 fallos; Vitest 823 de 823; `typecheck` sin errores; cuatro mutaciones detectadas.
+- **No probado ni comprobado:** no se probó contra un 429 real ni en el teléfono; no se comprobó que la función desplegada sea idéntica al código; no se ejecutaron las variantes comerciales.
+- **Límite conocido:** un 429 de la plataforma de Supabase seguirá mostrando el aviso genérico, y ahora hay una prueba que lo fija.
+- **Prueba del frontend:** la comprobación de `chatGuiado.test.ts` admite ahora exactamente un texto compartido, y la pareja la fija la tabla de la propia prueba.
+- **Pendiente:** token caducado en el teléfono; revisar el proceso de la app `prueba` del teléfono; cierre 4.9. **La limpieza de consolas depende de la prueba del token caducado o de que la usuaria decida saltársela.**
