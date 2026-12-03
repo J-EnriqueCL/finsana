@@ -46,9 +46,10 @@ export const posponerPersonalizacion = () => put<void>('/personalizacion/pospues
 /**
  * Capacidades de la variante comercial (alcance B), con las mismas reglas del lector: solo cuenta `=== true`, y siempre dentro del objeto que declara
  * `personalizacion: true`. `exportacion` = exportación legible, cifrado opcional y recordatorios; `derechos` = estado del derecho (`GET /derecho`);
- * `asistente` = el chat financiero de la variante `prueba` (Etapa 4; además solo existe en la construcción de prueba, ver `util/chatActivo.ts`).
+ * `asistente` = el chat financiero de la variante `prueba` (Etapa 4; además solo existe en la construcción de prueba, ver `util/chatActivo.ts`);
+ * `sugerencia` = sugerencia de categoría al registrar un movimiento (alcance D, solo `prueba`).
  */
-export type CapacidadDeCuenta = 'exportacion' | 'derechos' | 'asistente'
+export type CapacidadDeCuenta = 'exportacion' | 'derechos' | 'asistente' | 'sugerencia'
 
 export function tieneCapacidad(nombre: CapacidadDeCuenta): boolean {
   if (typeof window === 'undefined') return false

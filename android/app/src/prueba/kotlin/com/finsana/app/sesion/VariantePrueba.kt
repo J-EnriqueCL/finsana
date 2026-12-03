@@ -29,8 +29,8 @@ object VariantePrueba : VarianteDeCuentas {
 
     override fun transporte(): TransporteHttp = transporteDePrueba ?: TransporteUrlConnection()
 
-    /** Etapa 4: solo `prueba` declara al frontend la capacidad del chat. */
-    override val capacidades: List<String> = listOf("asistente")
+    /** Solo `prueba` declara al frontend la capacidad del chat (Etapa 4) y la de sugerencia de categoría (alcance D, P8). */
+    override val capacidades: List<String> = listOf("asistente", "sugerencia")
 
     /**
      * Etapa 4: el chat de esta cuenta (rutas del puente y tareas asíncronas). El token sale de la sesión; en `prueba` la sesión solo vive en memoria, así

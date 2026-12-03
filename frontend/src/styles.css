@@ -1112,6 +1112,13 @@ body {
 .campo-opcional > .campo {
   margin-bottom: 0.1rem;
 }
+.sugerencia-categoria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+}
 .composicion {
   background: var(--ok-fondo);
   color: var(--ok);

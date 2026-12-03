@@ -38,6 +38,16 @@ try {
     afirmar(!(await p.evaluar("'finsanaCapacidades' in window")), 'la propiedad no debe estar en window')
   })
 
+  await g.paso('el formulario de movimiento NO sugiere categoría (alcance D es solo de `prueba`); no se guarda nada', async () => {
+    await p.e2e('click', 'Registrar movimiento')
+    await p.esperarCampo('Concepto')
+    await p.e2e('llenar', 'Concepto', 'Gasolina')
+    await dormir(500)
+    afirmar(!(await p.evaluar("!!document.querySelector('.sugerencia-categoria')")), 'la app personal no debe mostrar la sugerencia')
+    afirmar(!(await p.e2e('texto')).includes('Sugerido:'), 'no debe aparecer el texto de la sugerencia')
+    await p.e2e('click', 'Cancelar')
+  })
+
   await g.paso('PUT /personalizacion/pospuesto responde 404 (con y sin cuerpo, con parámetro); los demás métodos también', async () => {
     for (const [m, url, cuerpo, etiqueta] of [
       ['PUT', URL, null, 'PUT sin cuerpo'], ['PUT', URL, '{}', 'PUT con cuerpo'], ['PUT', URL + '?uid=x', null, 'PUT con parámetro'],

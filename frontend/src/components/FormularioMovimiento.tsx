@@ -6,6 +6,9 @@ import { CajaError, Campo, aApiError, useCarga } from './ui'
 import { etiqueta, normalizarImporte } from '../util/formato'
 import { tiposDeMovimiento } from '../util/modulos'
 import { fechaDeAyer } from '../diseno/presentacion'
+import { tieneCapacidad } from '../api/capacidades'
+import { sugerirCategoria } from '../util/sugerencia'
+import { SugerenciaDeCategoria } from './SugerenciaDeCategoria'
 
 /** Alta y edición de un movimiento. Las validaciones y la API son las de siempre; se comparte entre Movimientos e Inicio. */
 export function FormularioMovimiento(props: {
@@ -31,6 +34,8 @@ export function FormularioMovimiento(props: {
 
   const deudas = useCarga(() => svc.deudas(), [])
   const categoriasDelTipo = categorias.filter((c) => c.tipo === tipo)
+  // Alcance D: solo con la capacidad `sugerencia` (variante `prueba`).
+  const sugerida = tieneCapacidad('sugerencia') ? sugerirCategoria(concepto, tipo, categoriasDelTipo.map((c) => c.codigo)) : null
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -127,9 +132,12 @@ export function FormularioMovimiento(props: {
             </button>
           </p>
         )}
-        <Campo etiqueta="Concepto (opcional)">
-          <input value={concepto} onChange={(e) => setConcepto(e.target.value)} maxLength={200} />
-        </Campo>
+        <div>
+          <Campo etiqueta="Concepto (opcional)">
+            <input value={concepto} onChange={(e) => setConcepto(e.target.value)} maxLength={200} />
+          </Campo>
+          {sugerida && <SugerenciaDeCategoria sugerida={sugerida} elegida={categoria} alUsar={setCategoria} />}
+        </div>
       </div>
       {tipo === 'PAGO_DEUDA' && deudas.datos?.length === 0 && (
         <p className="caja info">Aún no tienes deudas registradas. Créalas primero en Patrimonio.</p>
