@@ -43,7 +43,7 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 |---|---|---|
 | T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | **Hecha** (§5) |
 | T2 | E2: autopruebas en el emulador (personal, `prueba`, `comercialDepuracion`), con Supabase ficticio | **Hecha** (§5) |
-| T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | Pendiente |
+| T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | **Comprobada: FALLA al 150 %** (§5); arreglo pendiente de DP6 |
 | T4 | E4: investigar `cuestionario-atras` | Pendiente |
 
 Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
@@ -57,6 +57,7 @@ renglón y dentro del hueco, y objetivos táctiles de 44 px.
 | DP2 | Permiso para `pm clear` de la app personal **en el emulador** (borra sus datos ficticios) | Los guiones de E y el que prepara los datos de `release.mjs` empiezan borrando datos; la instrucción prohíbe borrar fuera del repositorio |
 | DP3 | Qué archivo de respaldo v3 usar con `restaurar-v3` | El guion exige su ruta |
 | DP4 | Aprobar o ajustar los textos provisionales de E | Decisión de producto |
+| DP6 | Qué hacer con «Mis cuentas» al 150 %: (a) el total del centro se mete en el anillo; (b) las leyendas parten el nombre en hasta 10 renglones y el importe en 2. Posibles caminos: achicar el total según el hueco, agrandar la dona, otra disposición de la leyenda con letra grande, o aceptarlo como límite | Los tamaños del total están fijados en `alcance-e.md` §7.3 y la disposición de la leyenda no tiene regla para letra grande: cualquier arreglo es una decisión de diseño |
 | DP5 | Documento de alcance de D, y dentro de él: lista de palabras clave por categoría; dónde y cómo se muestra la sugerencia; cómo se registra «aceptada sin corregir» sin sacar datos del teléfono; margen fijado de antemano; límite de tamaño y batería; cómo medir el volumen de movimientos | `bitacora-alcances.md` §8.7 exige el documento; nada de esto está especificado |
 
 ## 5. Registro
@@ -71,3 +72,15 @@ renglón y dentro del hueco, y objetivos táctiles de 44 px.
   cuentas de `prueba` **38 de 38**, derechos **9 de 9**, sin fallos. La huella de `finsana.db` de la app personal fue la misma antes
   y después. El primer arranque del emulador se quedó sin conexión con `adb` varios minutos; se detuvo y arrancó en frío
   (`-no-snapshot -memory 4096`).
+- 2026-12-03, **T3 (medido), emulador Pixel_9, variante `prueba`, ancho 411 px, Supabase simulado:** guion nuevo
+  `android/e2e/cuentas-letra-grande.mjs` (cuenta nueva; no borra datos; restaura la escala de letra, que quedó en 1.0).
+  - Mi primera versión **dio un falso aprobado**: medía contra la caja `.dona-centro`, que ocupa todo el gráfico. Las capturas
+    mostraron el total sobre el anillo. Se corrigió para medir contra el círculo interior dibujado (62 % del radio exterior).
+  - **Escala 1.0: 3 de 3.** El total queda con 20 a 24 px de margen y ninguna fila de leyenda se parte.
+  - **Escala 1.5: FALLA, repetido.** Hueco de 143 px. Importes corrientes: el total de deudas se mete 6 px en el anillo
+    (el de activos queda justo, 0 px). Totales enormes: 5 px (activos) y 11 px (deudas). Sin desplazamiento horizontal y sin
+    objetivos de menos de 44 px. Leyendas: nombres en 2 renglones con importes corrientes; con totales enormes, hasta 10
+    renglones (una letra por renglón) y el importe en 2.
+  - **Hallazgo sobre pruebas existentes (leído):** `alcance-e-p4.mjs` comprueba «dentro del hueco» contra esa misma caja
+    `.dona-centro` (y `alcance-e-p5.mjs` igual), así que esa aserción no detectaría un total sobre el anillo. No los modifiqué.
+  - No se cambió ningún archivo de producto.
