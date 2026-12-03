@@ -60,7 +60,7 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 |---|---|---|
 | T5 | Corregir el total del centro al 150 % | **Hecha** (§5) |
 | T6 | Proponer el alcance de D con opciones cerradas, sin implementar | **Hecha:** [propuesta-alcance-d.md](propuesta-alcance-d.md), pendiente de aprobación |
-| T7 | Seguir con E en lo que no dependa de DP1, DP3 o DP4 | Pendiente |
+| T7 | Seguir con E en lo que no dependa de DP1, DP3 o DP4 | **Detenida** en `release.mjs` por la regla de parada (§7) |
 
 Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
 renglón y dentro del hueco, y objetivos táctiles de 44 px.
@@ -150,3 +150,41 @@ teléfono físico no se usó.
   - Después se corrigió en `alcance-e-p4` y `alcance-e-p5` la aserción «dentro del hueco», que medía la caja `.dona-centro`: ahora
     mide contra el círculo interior dibujado. Con la corrección pasan 9 de 9 los dos; con una mutación temporal (letra del total
     forzada a 30 px sin ajuste) **los dos fallan** en ese paso.
+- 2026-12-03, **T7, parte 2 (medido):** `respaldo.mjs` (con `pm clear` de la app personal, DP2; borra solo sus propios archivos de
+  prueba en la carpeta de descargas del emulador) **10 de 10**. APK `release` compilado (1,501,006 bytes) e instalado con
+  `install -r` sobre el de depuración.
+  - `release.mjs`, ejecución 1: **2 de 3**; falló «no hay puerto de depuración de la WebView». **Falso positivo comprobado:** el
+    único puerto abierto era del proceso `com.finsana.app.prueba`; el guion busca en todo el sistema.
+  - Ejecución 2, tras cerrar las demás apps de FinSana: **3 de 4**; el paso del puerto pasa; **falla «conserva los datos…»**: no
+    aparece «Caja E2E (Líquido)». No se ejecutó el resto de pasos.
+  - Diagnóstico de solo lectura, con el APK de depuración reinstalado encima: los datos **siguen** (`Caja E2E`, líquido,
+    1500.25) y su fila queda en y=1634 px con una ventana de 845 px. **Inferencia, no comprobada:** el guion, anterior a las donas
+    de «Mis cuentas», no ve la fila sin desplazarse. No se comprobó en la interfaz del propio `release`.
+
+## 7. Parada de la segunda ronda (2026-12-03)
+
+**Motivo:** una prueba (`release.mjs`) falló dos veces seguidas tras intentar corregirlo. No hubo aviso de límite de uso.
+
+**Hecho:** T5 (total de la dona al 150 %), T6 (propuesta de D), T7 en parte (`alcance-e`, `alcance-e-p4`, `alcance-e-p5` y
+`respaldo` aprobados; aserción del hueco corregida; `release.mjs` sin aprobar).
+
+**Pendiente de E:**
+
+| # | Estado |
+|---|---|
+| E1 migrar `components/ui.tsx` | Espera DP1 |
+| E3 letra al 150 % | Total corregido; rótulo (DP7) y leyenda (se decidió no cambiarla) siguen igual |
+| E4 `cuestionario-atras` | No reproducido |
+| E5 `release.mjs` | **Sin aprobar:** 3 de 4; falta revisar el paso 4 y ejecutar los siguientes |
+| E7 `restaurar-v3` | Espera DP3 |
+| E8 textos provisionales | Esperan DP4 |
+| E9 capturas de dos pantallas | Condicional; no se tocaron |
+| E10 TalkBack y teléfono real | Solo la usuaria |
+
+**Decisiones pendientes:** DP1, DP3, DP4, DP5 (ver `propuesta-alcance-d.md`), DP7, y qué hacer con `release.mjs`: ajustar el
+guion (que busque el puerto solo en el proceso de la app y desplace la lista antes de comprobarla) y volver a ejecutarlo.
+
+**Efectos fuera del repositorio:** emulador apagado. En él: la app personal quedó en depuración, con los datos ficticios de
+`respaldo`; `prueba` con la corrección y cuentas ficticias nuevas; `comercialDepuracion` sin cambios desde T2. Red y escala de
+letra restauradas. El teléfono físico no se usó. Queda una carpeta temporal creada por `respaldo.mjs` en la carpeta temporal de
+Windows, que no borré.
