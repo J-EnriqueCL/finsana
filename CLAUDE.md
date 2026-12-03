@@ -56,8 +56,10 @@ cd backend
 **Arquitectura**
 - Controladores sin lógica de negocio; DTOs en el borde HTTP; Bean Validation; `@RestControllerAdvice`.
 - Montos en `BigDecimal`. Dominio fuera de JPA/HTTP; adaptadores en `infrastructure`.
-- **Migraciones Flyway: nunca editar una ya aplicada.** V1–V6 están aplicadas en la base de uso (esquema v6); la siguiente
-  es V7. V6 fue evolutiva (renombró columnas y agregó restricciones) y aborta si hay datos en `analisis_financiero` o
+- **Migraciones Flyway: nunca editar una ya aplicada.** El repositorio llega a V7 (`perfil_financiero`, solo aditiva); la
+  siguiente es V8. Consta que V1–V6 se aplicaron a la base de uso (esquema v6, `docs/ESTADO.md` §5); **no consta en las notas
+  que V7 se haya aplicado a ella** (sí probada en pruebas: `docs/ESTADO.md`, «Perfil financiero, Etapa 1»). Tampoco editar V7.
+  V6 fue evolutiva (renombró columnas y agregó restricciones) y aborta si hay datos en `analisis_financiero` o
   `recomendacion`. Prohibido `DROP ... CASCADE`. Borrar tablas o columnas exige aprobación específica.
 
 **Motor difuso**
@@ -112,7 +114,7 @@ cd backend
   son defensa adicional, no sustituyen la autorización.
 - **Autenticación (Módulo 4, `docs/seguridad.md`)**: Spring Security con **sesión HTTP en memoria + cookie `FINSANA_SESION`**
   (`HttpOnly`, `Secure` por defecto, `SameSite=Strict`, `Path=/`, sin `Domain`), inactividad 2 h (sin límite absoluto aún),
-  **sin JWT, refresh tokens, OAuth ni Redis**. Mismo origen y sin CORS. Migraciones: ninguna (esquema v6).
+  **sin JWT, refresh tokens, OAuth ni Redis**. Mismo origen y sin CORS. El Módulo 4 no añadió migraciones.
 - CSRF por doble envío: cookie `XSRF-TOKEN` + cabecera `X-XSRF-TOKEN`. El cliente pide `GET /api/v1/auth/csrf` al iniciar y tras
   `login` y `logout`, lo guarda en memoria y reintenta **solo** `403 CSRF_INVALIDO`, una vez. No es la cookie de sesión, ni
   garantía de origen, ni protección contra XSS.

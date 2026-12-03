@@ -84,6 +84,7 @@ Nota: las etiquetas B1 a B5 son los bloques internos del alcance A; no son el al
 - Precio y moneda de la compra inicial y de la renovación.
 - Revisión de contracargos y revocación explícita de compras fallidas (ver §7).
 - Decidir cuándo hacer push y si se inicia el alcance D.
+- **Solo si el repositorio se hace público** (hoy es privado, comprobado por la usuaria en GitHub el 2026-12-02): decidir antes qué hacer con el correo personal de autor del commit `01bed2d` y con el modelo exacto del teléfono que consta en `docs/ESTADO.md`. Por decisión de la usuaria, ambos se dejan como están. Los dos figuran en el historial de Git: quitarlos de él exigiría reescribirlo.
 
 ## 4. Límites aceptados y limitaciones documentadas
 
@@ -156,7 +157,7 @@ Nada de esto se ha hecho ni verificado fuera del equipo de desarrollo:
 
 ## 8. Próximos pasos recomendados
 
-1. **Decidir el PR a `main`** (hoy `main` no contiene nada del proyecto) y revisar antes el estado de `.claude/settings.json` y `.claude/tarea-noche.txt`, que siempre quedaron fuera de los commits.
+1. **Decidir el PR a `main`** (hoy `main` solo tiene el primer commit, con una versión inicial del proyecto; no incluye lo posterior) y revisar antes `.claude/settings.json`, que está versionado tanto en `main` como en la rama, con contenidos distintos. `.claude/tarea-noche.txt` no está versionado y queda ignorado.
 2. **Cerrar los datos de negocio**: dirección de soporte, precio y moneda, `versionName` e identificador definitivo.
 3. **Preparar el entorno externo** en este orden: cuenta de desarrollador de Google Play, canal interno de pruebas, cuenta de Google de pruebas, cuenta de servicio y credenciales, suscripción push de Pub/Sub, y despliegue del servicio en Supabase de producción con sus claves.
 4. **Hacer las pruebas reales** de compra, renovación, cancelación y reembolso en el canal interno, y resolver con ellas la revisión de contracargos y la revocación explícita de compras fallidas.
