@@ -208,3 +208,22 @@ el total, solo si no cabe); la leyenda **no se cambia**, solo se analiza; D sigu
     el APK sin este cambio, falla a 1.5 (rótulo metido 13 a 14 px). Con el cambio: **3 de 3 a 1.0** (sin ninguna escala) y **3 de 3 a
     1.5** (rótulo de activos escalado a 0.80-0.82; el de deudas ocupa dos renglones y cabe sin escalar).
   - `alcance-e` 11 de 11, `alcance-e-p4` 9 de 9 y `alcance-e-p5` 9 de 9.
+- **R3, leyenda con letra al 150 % (solo análisis; no se cambió).** Medido en la app personal, ancho de la fila 347 px, con
+  «Hipotecaria 100,001,199,999.99»:
+
+  | Escala | Columna del nombre | Columna del importe | Alto de la fila |
+  |---|---|---|---|
+  | 1.0 | 96 px | 145 px | 44 px |
+  | 1.5 | **17 px** | 210 px | **370 px** |
+
+  Causa (leído en `styles.css`): la fila es una rejilla `auto 1fr auto auto`; el importe y el porcentaje toman su ancho completo y
+  al nombre le queda lo que sobra, así que se parte letra por letra. Con importes corrientes el nombre ocupa 2 renglones.
+
+  | Opción | Qué haría | A favor | En contra |
+  |---|---|---|---|
+  | A. Pasar el importe a un segundo renglón solo cuando no quepa | La fila deja que el importe baje si el nombre no cabe entero | No cambia nada con letra normal; mantiene cifras completas y tamaños elegidos por la persona | Filas de dos renglones; hay que fijar y probar el punto de salto |
+  | B. Dos renglones siempre | Nombre y porcentaje arriba, importe abajo | Predecible y fácil de probar | Cambia el aspecto también con letra normal y alarga la leyenda |
+  | C. Achicar el importe, como el total | Misma disposición con el importe reducido | Reutiliza el ajuste ya hecho | Contradice la letra grande que pidió la persona; con importes enormes el nombre seguiría justo |
+  | D. Aceptarlo como límite | Se documenta | Sin trabajo | Con importes enormes la leyenda es poco legible |
+
+  Abreviar los importes queda descartado: `alcance-e.md` §2 exige mostrar las cadenas originales. **Recomendación: A.**
