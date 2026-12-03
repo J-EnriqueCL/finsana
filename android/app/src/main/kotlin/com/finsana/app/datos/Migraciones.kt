@@ -285,8 +285,26 @@ object Migraciones {
         """,
     )
 
+    /**
+     * Versión 5: contadores de uso de la sugerencia de categoría (alcance D, `docs/propuesta-alcance-d.md`, P3 A; solo aditiva).
+     *
+     * - **Solo números**: ni conceptos, ni categorías, ni fechas. Una fila por usuario; sin fila = todo en cero.
+     * - La tabla existe en todas las variantes (el esquema es común), pero solo `prueba` tiene rutas que escriben en ella.
+     */
+    private val V5 = listOf(
+        """
+        CREATE TABLE uso_sugerencia (
+            usuario_id   INTEGER PRIMARY KEY REFERENCES usuario (id) ON DELETE CASCADE,
+            con_concepto INTEGER NOT NULL CHECK (typeof(con_concepto) = 'integer' AND con_concepto >= 0),
+            mostradas    INTEGER NOT NULL CHECK (typeof(mostradas) = 'integer' AND mostradas >= 0),
+            aceptadas    INTEGER NOT NULL CHECK (typeof(aceptadas) = 'integer' AND aceptadas >= 0),
+            CHECK (aceptadas <= mostradas AND mostradas <= con_concepto)
+        )
+        """,
+    )
+
     /** Migraciones en orden: el índice 0 lleva de la base vacía a la versión 1. */
-    private val TODAS: List<List<String>> = listOf(V1, V2, V3, V4)
+    private val TODAS: List<List<String>> = listOf(V1, V2, V3, V4, V5)
 
     val VERSION_ACTUAL: Int = TODAS.size
 

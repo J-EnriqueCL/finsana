@@ -4,6 +4,8 @@ import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
 import type { BorradorPerfil, EnfoqueFinanciero, ModuloPerfil, NivelExplicacion, PerfilConsulta, VistaPreferida } from '../api/tipos'
 import { Aviso, Cargando, CajaError, aApiError, useCarga } from '../components/ui'
+import { tieneCapacidad } from '../api/capacidades'
+import { UsoDeSugerencias } from '../components/UsoDeSugerencias'
 import { BORRADOR_INICIAL, NOMBRE_MODULO, aBorrador, cambiarModulo, estadoModulo, type EstadoModulo } from '../util/perfil'
 
 const ENFOQUES: Array<[EnfoqueFinanciero, string]> = [
@@ -236,6 +238,7 @@ function Formulario({ inicial, existencia, errorExistencia }: { inicial: PerfilC
           </p>
         )}
       </form>
+      {tieneCapacidad('sugerencia') && <UsoDeSugerencias />}
     </section>
   )
 }

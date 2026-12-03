@@ -20,15 +20,62 @@ const escribir = async (concepto) => {
   await p().e2e('llenar', 'Concepto', concepto)
   await dormir(300)
 }
+async function entrar() {
+  await iniciarSesionPorLaPantalla(ANA.correo, ANA.clave)
+  await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  S.p = await conectarPrueba()
+}
+/** Pide una ruta por el mismo puente que usa la interfaz. */
+const pedir = (url) =>
+  p().evaluar(`new Promise((resolver) => {
+    const puente = window.finsanaNativo
+    const id = 'e2e' + Math.random().toString(36).slice(2, 10)
+    const previo = puente.onmessage
+    const cortar = setTimeout(() => { puente.onmessage = previo; resolver({ estado: 'timeout' }) }, 15000)
+    puente.onmessage = (e) => {
+      try {
+        const s = JSON.parse(e.data)
+        if (s.id === id) { clearTimeout(cortar); puente.onmessage = previo; resolver({ estado: s.estado, cuerpo: s.cuerpo }); return }
+      } catch { /* no es nuestra */ }
+      if (previo) previo(e)
+    }
+    puente.postMessage(JSON.stringify({ id, metodo: 'GET', url: ${JSON.stringify(url)}, cuerpo: null }))
+  })`)
+async function contadores() {
+  const r = await pedir('/api/v1/sugerencias/uso')
+  afirmar(r.estado === 200, `GET /sugerencias/uso respondió ${r.estado}: ${r.cuerpo}`)
+  return JSON.parse(r.cuerpo)
+}
+const igual = (hay, esperado) => afirmar(JSON.stringify(hay) === JSON.stringify(esperado), `contadores: ${JSON.stringify(hay)}; se esperaba ${JSON.stringify(esperado)}`)
+/** El registro se envía sin esperar tras guardar: se consulta hasta que llega (máximo 5 s). */
+async function esperarContadores(esperado) {
+  let hay
+  for (let i = 0; i < 25; i++) {
+    hay = await contadores()
+    if (JSON.stringify(hay) === JSON.stringify(esperado)) return
+    await dormir(200)
+  }
+  igual(hay, esperado)
+}
+/** Registra un gasto nuevo. Con `elegida = null` toca «Usar»; si no, elige esa categoría en la lista. */
+async function nuevo(concepto, elegida) {
+  await p().e2e('click', 'Nuevo movimiento')
+  await p().esperarCampo('Concepto')
+  await p().e2e('llenar', 'Monto', '10')
+  await escribir(concepto)
+  if (elegida === null) await p().evaluar("document.querySelector('.sugerencia-categoria button').click()")
+  else await p().e2e('elegir', 'Categoría', elegida)
+  await dormir(300)
+  await p().e2e('click', 'Guardar')
+  await p().esperarSinTexto('Concepto (opcional)')
+  await dormir(500)
+}
 
 try {
   await g.paso('arranque: cuenta nueva, pospone el cuestionario y abre «Nuevo movimiento»', async () => {
     adb('shell', 'settings', 'put', 'system', 'font_scale', ESCALA)
     await prepararTransporteSimulado()
-    await iniciarSesionPorLaPantalla(ANA.correo, ANA.clave)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
-    cerrarPagina()
-    S.p = await conectarPrueba()
+    await entrar()
     await p().esperarTexto('Vamos a ajustar FinSana a tu manera', 20000)
     await p().e2e('click', 'Configurar después')
     await p().esperarTexto('Registrar movimiento', 20000)
@@ -76,6 +123,56 @@ try {
     await escribir('Quincena')
     afirmar((await sugerencia()).texto === 'Sugerido: Salario', 'sugerencia: ' + JSON.stringify(await sugerencia()))
     afirmar((await categoria()) === '', 'al cambiar de tipo la categoría queda sin elegir')
+    await p().e2e('click', 'Cancelar')
+    await p().esperarSinTexto('Concepto (opcional)')
+  })
+
+  await g.paso('antes de guardar nada, los contadores están en cero', async () => {
+    igual(await contadores(), { conConcepto: 0, mostradas: 0, aceptadas: 0 })
+  })
+
+  await g.paso('guardar con «Usar»: cuenta mostrada y aceptada', async () => {
+    await nuevo('Gasolina', null)
+    await esperarContadores({ conConcepto: 1, mostradas: 1, aceptadas: 1 })
+  })
+
+  await g.paso('guardar con OTRA categoría: cuenta mostrada, no aceptada; sin palabra conocida: solo el movimiento con concepto', async () => {
+    await nuevo('Farmacia', 'ALIMENTACION')
+    await esperarContadores({ conConcepto: 2, mostradas: 2, aceptadas: 1 })
+    await nuevo('Regalo', 'ALIMENTACION')
+    await esperarContadores({ conConcepto: 3, mostradas: 2, aceptadas: 1 })
+  })
+
+  await g.paso('sin concepto o al EDITAR un movimiento no se cuenta nada', async () => {
+    await nuevo('', 'TRANSPORTE')
+    await p().evaluar("[...document.querySelector('li.fila').querySelectorAll('button')].find((b) => b.innerText.trim() === 'Editar').click()")
+    await p().esperarTexto('Editar movimiento')
+    await escribir('Gasolina')
+    await p().e2e('elegir', 'Categoría', 'TRANSPORTE')
+    await p().e2e('click', 'Guardar')
+    await p().esperarSinTexto('Concepto (opcional)')
+    await dormir(800)
+    igual(await contadores(), { conConcepto: 3, mostradas: 2, aceptadas: 1 })
+  })
+
+  await g.paso('«Mi perfil» muestra los números', async () => {
+    await p().evaluar("location.hash = '#/mi-perfil'")
+    const t = await p().esperarTexto('Sugerencias de categoría')
+    for (const linea of ['Movimientos nuevos con concepto: 3', 'Sugerencias mostradas: 2', 'Sugerencias aceptadas: 1', 'Aceptadas por cada movimiento con concepto: 33 %']) {
+      afirmar(t.includes(linea), 'falta: ' + linea)
+    }
+    if (SALIDA) {
+      await p().evaluar("document.querySelector('.uso-sugerencias').scrollIntoView({ block: 'center' })")
+      await dormir(400)
+      await p().captura(`${SALIDA}/sugerencia-perfil-${ESCALA}.png`)
+    }
+  })
+
+  await g.paso('al cerrar y volver a abrir la misma cuenta, los números siguen', async () => {
+    cerrarPagina()
+    await cerrarSesionNativo()
+    await entrar()
+    igual(await contadores(), { conConcepto: 3, mostradas: 2, aceptadas: 1 })
   })
 } catch {
   // el fallo ya quedó impreso por el guion

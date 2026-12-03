@@ -49,5 +49,11 @@ object ControlRestrictivoPrueba {
         "POST" to "/asistente/guiado",
     )
 
-    val control: ControlAcceso = ControlPorLista(RUTAS_PERMITIDAS + RUTAS_DEL_ASISTENTE)
+    /** Contadores de la sugerencia de categoría (alcance D): solo números; solo existen en el router de `prueba`. Lista APARTE, como las del chat. */
+    val RUTAS_DE_SUGERENCIA: List<Pair<String, String>> = listOf(
+        "GET" to "/sugerencias/uso",
+        "POST" to "/sugerencias/uso",
+    )
+
+    val control: ControlAcceso = ControlPorLista(RUTAS_PERMITIDAS + RUTAS_DEL_ASISTENTE + RUTAS_DE_SUGERENCIA)
 }

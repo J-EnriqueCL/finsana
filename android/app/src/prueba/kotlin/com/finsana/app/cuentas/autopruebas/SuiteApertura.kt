@@ -93,7 +93,7 @@ object SuiteApertura {
         }
     }
 
-    private val TABLAS_DEL_ESQUEMA = setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion", "perfil_financiero")
+    private val TABLAS_DEL_ESQUEMA = setOf("usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion", "perfil_financiero", "uso_sugerencia")
 
     private fun activo(nombre: String) = DatosActivo(nombre, TipoActivo.LIQUIDO, BigDecimal("10.00"))
 

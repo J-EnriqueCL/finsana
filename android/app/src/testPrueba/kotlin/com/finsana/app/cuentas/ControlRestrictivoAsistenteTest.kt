@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Bloque 4.3: las rutas del chat NO cambian las que ya existían y NO llegan a otras variantes. Las 38 permitidas y las 6 denegadas siguen EXACTAMENTE como
- * estaban; el control de `prueba` permite 42 (las 38 más las 4 del asistente); y ninguna ruta del asistente aparece en el control comercial ni en
+ * estaban; el control de `prueba` permite las 38 más las 4 del asistente (y las de la sugerencia, que tienen su propia prueba); y ninguna ruta del asistente aparece en el control comercial ni en
  * `src/main`, `src/cuentas`, `src/comercial*` (se comprueba leyendo el código fuente, desde la carpeta del módulo).
  */
 class ControlRestrictivoAsistenteTest {
@@ -58,7 +58,7 @@ class ControlRestrictivoAsistenteTest {
     }
 
     @Test
-    fun `el control de prueba permite 42 rutas, las 38 de siempre y las 4 del asistente`() {
+    fun `el control de prueba permite las 38 de siempre y las 4 del asistente, 42 sin contar la sugerencia`() {
         assertEquals(4, ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE.size)
         val todas = ControlRestrictivoPrueba.RUTAS_PERMITIDAS + ControlRestrictivoPrueba.RUTAS_DEL_ASISTENTE
         assertEquals(42, todas.size)

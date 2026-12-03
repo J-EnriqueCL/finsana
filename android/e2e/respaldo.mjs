@@ -101,7 +101,7 @@ try {
     await elegirArchivo(archivo)
     const t = await p.esperarTexto('El respaldo es válido', 30000)
     afirmar(t.includes('Reemplazar mis datos con este respaldo') && t.includes('Ahora en la app') && t.includes('En el respaldo'), 'debe mostrar la comparación y el botón de reemplazo')
-    afirmar(t.includes('datos v4'), 'debe indicar la versión de los datos')
+    afirmar(t.includes('datos v5'), 'debe indicar la versión de los datos')
     // Todavía no se tocó nada.
     const activos = await textoDeActivos()
     afirmar(activos.includes('Temporal') && !activos.includes('Caja E2E'), 'antes de confirmar los datos siguen como estaban')

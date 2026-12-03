@@ -8,6 +8,7 @@ import { tiposDeMovimiento } from '../util/modulos'
 import { fechaDeAyer } from '../diseno/presentacion'
 import { tieneCapacidad } from '../api/capacidades'
 import { sugerirCategoria } from '../util/sugerencia'
+import { registroDeSugerencia } from '../util/usoDeSugerencia'
 import { SugerenciaDeCategoria } from './SugerenciaDeCategoria'
 
 /** Alta y edición de un movimiento. Las validaciones y la API son las de siempre; se comparte entre Movimientos e Inicio. */
@@ -57,6 +58,9 @@ export function FormularioMovimiento(props: {
     try {
       if (inicial) await svc.reemplazarMovimiento(inicial.id, solicitud)
       else await svc.crearMovimiento(solicitud)
+      // Contadores del teléfono (alcance D, solo con la capacidad). Se envían sin esperar: si fallan, el movimiento ya quedó guardado.
+      const registro = registroDeSugerencia({ editando: !!inicial, tipo, concepto, categoria, sugerida })
+      if (registro && tieneCapacidad('sugerencia')) void svc.registrarUsoDeSugerencia(registro).catch(() => {})
       props.alGuardar()
     } catch (err) {
       setError(aApiError(err))

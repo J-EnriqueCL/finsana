@@ -132,14 +132,56 @@ object SuitePerfil {
 
             val v4 = e.abrir("p0.db")
             igual(Migraciones.VERSION_ACTUAL.toString(), escalar(v4.almacen.bd, "PRAGMA user_version"), "versión tras migrar")
-            igual("4", Migraciones.VERSION_ACTUAL.toString(), "la versión actual es la 4")
+            igual("5", Migraciones.VERSION_ACTUAL.toString(), "la versión actual es la 5")
             igual(antes, volcado(v4.almacen.bd), "todas las tablas anteriores quedan idénticas")
             igual("0", escalar(v4.almacen.bd, "SELECT count(*) FROM perfil_financiero"), "sin perfil: no se crea ninguno solo")
+            igual("0", escalar(v4.almacen.bd, "SELECT count(*) FROM uso_sugerencia"), "sin contadores: no se crea ninguna fila sola")
             noConfigurado(v4, "tras migrar")
             // Los disparadores de inmutabilidad siguen ahí.
             val disparadores = v4.almacen.bd.rawQuery("SELECT name FROM sqlite_master WHERE type='trigger'", null)
                 .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
             igual(setOf("analisis_inmutable", "recomendacion_inmutable"), disparadores, "disparadores")
+        }
+
+        // Alcance D: la versión 5 solo añade los contadores de la sugerencia (solo números).
+        caso("la migración 4 -> 5 conserva datos y perfil; los contadores rechazan valores incoherentes y viajan en el respaldo; uno anterior los deja en cero") { e ->
+            e.contexto.deleteDatabase("p6.db")
+            val v4 = e.abrir("p6.db", 4)
+            poblar(v4)
+            guardar(v4, perfil(vista = "SENCILLA", enfoque = "AHORRO"))
+            val perfilAntes = perfilActual(v4)
+            val antes = volcado(v4.almacen.bd)
+            igual("4", escalar(v4.almacen.bd, "PRAGMA user_version"), "versión previa")
+            afirmar(escalar(v4.almacen.bd, "SELECT name FROM sqlite_master WHERE name='uso_sugerencia'") == null) { "no debía existir en la versión 4" }
+            v4.almacen.close()
+
+            val v5 = e.abrir("p6.db")
+            igual(antes, volcado(v5.almacen.bd), "los datos anteriores quedan idénticos")
+            igual(perfilAntes, perfilActual(v5), "el perfil queda idéntico")
+            val bd = v5.almacen.bd
+            lanza<SQLiteConstraintException>("más aceptadas que mostradas") { bd.execSQL("INSERT INTO uso_sugerencia VALUES (1,5,2,3)") }
+            lanza<SQLiteConstraintException>("más mostradas que movimientos") { bd.execSQL("INSERT INTO uso_sugerencia VALUES (1,1,2,0)") }
+            lanza<SQLiteConstraintException>("negativo") { bd.execSQL("INSERT INTO uso_sugerencia VALUES (1,-1,-1,-1)") }
+            lanza<SQLiteConstraintException>("texto en un contador") { bd.execSQL("INSERT INTO uso_sugerencia VALUES (1,'concepto',0,0)") }
+            bd.execSQL("INSERT INTO uso_sugerencia VALUES (1,7,4,3)")
+
+            val archivo = exportarA(v5, e, "p6")
+            igual(1, Respaldo.interpretar(archivo).contenido.conteo("uso_sugerencia"), "el archivo trae los contadores")
+            val destino = e.nueva("p6b.db")
+            val st = abrirArchivo(destino, "p6")
+            igual(Fase.VALIDADO, st.fase, "validado: ${st.mensaje}")
+            igual(Fase.RESTAURADO, destino.respaldo.confirmarRestauracion(st.huella!!).fase, "restaurado")
+            igual("7|4|3", escalar(destino.almacen.bd, "SELECT con_concepto || '|' || mostradas || '|' || aceptadas FROM uso_sugerencia"), "contadores restaurados")
+
+            // Un respaldo de esquema 4 no trae contadores: al restaurarlo quedan en cero.
+            val actual = destino.transacciones.lectura("prueba") { Respaldo.leer(destino.almacen.bd) }
+            val sinContadores = Respaldo.Contenido(actual.tablas.filterKeys { it in Respaldo.tablasDe(4) }, actual.secuencias)
+            e.archivos.archivos[uri("p6-v4").toString()] = Respaldo.serializar(sinContadores, 4, e.reloj.instant())
+            val st4 = abrirArchivo(destino, "p6-v4")
+            igual(Fase.VALIDADO, st4.fase, "validado v4: ${st4.mensaje}")
+            igual(Fase.RESTAURADO, destino.respaldo.confirmarRestauracion(st4.huella!!).fase, "restaurado v4")
+            igual("0", escalar(destino.almacen.bd, "SELECT count(*) FROM uso_sugerencia"), "sin contadores tras restaurar un respaldo anterior")
+            igual(perfilAntes, perfilActual(destino), "el perfil del respaldo v4 se restaura")
         }
 
         caso("el perfil sobrevive a un reinicio y un segundo PUT lo reemplaza entero conservando la fecha de creación") { e ->
@@ -196,7 +238,7 @@ object SuitePerfil {
             insertar(1, 1, 1)
         }
 
-        caso("un respaldo v4 incluye el perfil y lo restaura exacto; el de otra base con otro perfil lo reemplaza") { e ->
+        caso("un respaldo del esquema actual incluye el perfil y lo restaura exacto; el de otra base con otro perfil lo reemplaza") { e ->
             val origen = e.nueva("p3a.db")
             val analisis = poblar(origen)
             guardar(origen, perfil(vista = "SENCILLA", enfoque = "RESERVA", explicacion = "UNA_ACCION", inversiones = true))
@@ -204,7 +246,7 @@ object SuitePerfil {
             val esperado = fotografia(origen, analisis)
             val archivo = exportarA(origen, e, "p3")
             val interpretado = Respaldo.interpretar(archivo)
-            igual(4, interpretado.esquema, "esquema del archivo")
+            igual(Migraciones.VERSION_ACTUAL, interpretado.esquema, "esquema del archivo")
             igual(1, interpretado.contenido.conteo("perfil_financiero"), "el archivo trae el perfil")
 
             val destino = e.nueva("p3b.db")

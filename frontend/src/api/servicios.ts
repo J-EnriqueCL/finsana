@@ -24,6 +24,7 @@ import type {
   TipoMovimiento,
   Usuario,
 } from './tipos'
+import type { ContadoresDeSugerencia, RegistroDeSugerencia } from '../util/usoDeSugerencia'
 
 /** Una función por endpoint REAL del backend (docs/api.md). No hay ninguna otra ruta. */
 
@@ -83,6 +84,10 @@ export const calcularAnalisis = (mes: Mes) => post<Analisis>(`/periodos/${mes}/a
 export const analisisDelPeriodo = (mes: Mes, pagina = 0, tamano = 10) =>
   get<PaginaAnalisis>(`/periodos/${mes}/analisis`, { pagina, tamano })
 export const analisis = (id: number) => get<Analisis>(`/analisis/${id}`)
+
+// --- contadores de la sugerencia de categoría (alcance D; las rutas solo existen en la variante `prueba`, tras la capacidad `sugerencia`)
+export const usoDeSugerencia = () => get<ContadoresDeSugerencia>('/sugerencias/uso')
+export const registrarUsoDeSugerencia = (r: RegistroDeSugerencia) => post<void>('/sugerencias/uso', r)
 
 // --- perfil financiero
 export const perfil = () => get<PerfilConsulta>('/perfil')

@@ -1,4 +1,4 @@
-// Restaura un respaldo v3 REAL (generado por la versión anterior de la app) con la app actual (esquema 4), sobre una base que ya tiene
+// Restaura un respaldo v3 REAL (generado por la versión anterior de la app) con la app actual (esquema 5), sobre una base que ya tiene
 // un perfil guardado. Usa el selector de archivos real y documenta el contenido de la base (leída con node:sqlite) antes y después.
 // Uso: node e2e/restaurar-v3.mjs <ruta-del-respaldo-v3.finsana> [carpeta-de-capturas]
 import { execFileSync } from 'node:child_process'
@@ -19,7 +19,7 @@ const tmp = mkdtempSync(path.join(os.tmpdir(), 'finsana-v3-'))
 const g = new Guion('Restaurar un respaldo v3 real sobre una base con perfil (emulador)')
 let p
 
-const TABLAS = ['usuario', 'deuda', 'activo', 'pasivo', 'registro_mensual', 'saldo_periodo', 'movimiento', 'analisis_financiero', 'recomendacion', 'perfil_financiero']
+const TABLAS = ['usuario', 'deuda', 'activo', 'pasivo', 'registro_mensual', 'saldo_periodo', 'movimiento', 'analisis_financiero', 'recomendacion', 'perfil_financiero', 'uso_sugerencia']
 
 /** Copia la base de la app (con su WAL) y cuenta las filas de cada tabla. */
 function fotografia(etiqueta) {
@@ -49,7 +49,7 @@ function fotografia(etiqueta) {
 
 try {
   let antes
-  await g.paso('base con perfil v4 y un dato propio que debe desaparecer', async () => {
+  await g.paso('base con perfil (esquema actual) y un dato propio que debe desaparecer', async () => {
     adb('shell', `rm -f ${DESCARGAS}/${NOMBRE}`)
     execFileSync(ADB, ['-s', DISP, 'push', origen, `${DESCARGAS}/${NOMBRE}`])
     reiniciarApp({ limpiarDatos: true })
@@ -74,7 +74,7 @@ try {
     await p.e2e('click', 'Guardar perfil')
     await p.esperarTexto('Perfil guardado.')
     antes = fotografia('ANTES')
-    afirmar(antes.conteos.perfil_financiero === 1 && antes.detalle.version === 4, 'debía haber un perfil en un esquema 4')
+    afirmar(antes.conteos.perfil_financiero === 1 && antes.detalle.version === 5, 'debía haber un perfil en un esquema 5')
   })
 
   await g.paso('al elegir el archivo v3, ANTES de confirmar, la pantalla avisa que el perfil actual se quitará', async () => {
@@ -102,9 +102,9 @@ try {
     despues = fotografia('DESPUÉS')
   })
 
-  await g.paso('comprobación: datos del respaldo completos, perfil quitado, esquema 4, comportamiento actual', async () => {
+  await g.paso('comprobación: datos del respaldo completos, perfil quitado, esquema 5, comportamiento actual', async () => {
     const c = despues.conteos
-    afirmar(despues.detalle.version === 4, 'la base debe seguir en el esquema 4')
+    afirmar(despues.detalle.version === 5, 'la base debe seguir en el esquema 5')
     afirmar(c.perfil_financiero === 0, 'el perfil debía quitarse')
     afirmar(!despues.detalle.activos.some((a) => a.startsWith('Dato propio')), 'el dato propio debía desaparecer')
     afirmar(c.deuda === 1 && c.activo === 2 && c.pasivo === 1 && c.movimiento === 4 && c.registro_mensual >= 2 && c.saldo_periodo === 1 && c.analisis_financiero === 1 && c.recomendacion >= 1, 'faltan datos del respaldo')

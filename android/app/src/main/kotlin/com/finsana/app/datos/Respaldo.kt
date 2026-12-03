@@ -50,6 +50,11 @@ object Respaldo {
             "usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion",
             "perfil_financiero",
         ),
+        // Esquema 5: añade los contadores de la sugerencia de categoría (solo números). Un respaldo anterior no los trae: al restaurarlo quedan en cero.
+        5 to listOf(
+            "usuario", "deuda", "activo", "pasivo", "registro_mensual", "saldo_periodo", "movimiento", "analisis_financiero", "recomendacion",
+            "perfil_financiero", "uso_sugerencia",
+        ),
     )
 
     /** Tablas de un esquema: la entrada más reciente que no sea posterior a él. */

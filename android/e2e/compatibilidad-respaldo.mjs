@@ -187,7 +187,7 @@ try {
     adb('shell', `rm -f ${DESCARGAS}/${desdePersonal}`) // evita nombres iguales dentro del mismo minuto
     desdeComercial = await exportarRespaldo()
     const cab = adb('shell', `head -c 160 ${DESCARGAS}/${desdeComercial}`)
-    afirmar(cab.startsWith('{"formato":"finsana-respaldo","version":1,"esquema":4'), 'encabezado inesperado: ' + cab)
+    afirmar(cab.startsWith('{"formato":"finsana-respaldo","version":1,"esquema":5'), 'encabezado inesperado: ' + cab)
     cerrarPagina()
     await pulsarNativo('Cerrar sesión')
     await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('Cerrar sesión'), 'volver al acceso', 30000)

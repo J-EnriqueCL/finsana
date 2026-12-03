@@ -14,6 +14,8 @@ import com.finsana.app.prueba.RespuestaHttp
 import com.finsana.app.prueba.SolicitudHttp
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.app.prueba.TransporteUrlConnection
+import com.finsana.app.sugerencia.UsoDeSugerenciaSqlite
+import com.finsana.app.sugerencia.rutasDeSugerencia
 import java.time.Clock
 
 /**
@@ -38,17 +40,20 @@ object VariantePrueba : VarianteDeCuentas {
      * El transporte se pide en cada envío: respeta el gancho de las autopruebas aunque se instale después de abrir la cuenta.
      */
     override fun complementos(contexto: Context, cuenta: CuentaId, almacen: Almacen, reloj: Clock, verificar: () -> Unit): ComplementosDeCuenta =
-        ComplementosAsistente.crear(
-            transporte = object : TransporteHttp {
-                override fun enviar(solicitud: SolicitudHttp): RespuestaHttp = this@VariantePrueba.transporte().enviar(solicitud)
-            },
-            urlBase = BuildConfig.SUPABASE_URL,
-            claveApi = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
-            token = { SesionPrueba.accesoParaElServicio(false) },
-            renovarSesion = { SesionPrueba.accesoParaElServicio(true) != null },
-            posicion = PosicionPatrimonialRepositorioSqlite(almacen),
-            reloj = reloj,
-            generacion = { SesionPrueba.controlador.generacion },
+        ComplementosDePrueba(
+            ComplementosAsistente.crear(
+                transporte = object : TransporteHttp {
+                    override fun enviar(solicitud: SolicitudHttp): RespuestaHttp = this@VariantePrueba.transporte().enviar(solicitud)
+                },
+                urlBase = BuildConfig.SUPABASE_URL,
+                claveApi = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                token = { SesionPrueba.accesoParaElServicio(false) },
+                renovarSesion = { SesionPrueba.accesoParaElServicio(true) != null },
+                posicion = PosicionPatrimonialRepositorioSqlite(almacen),
+                reloj = reloj,
+                generacion = { SesionPrueba.controlador.generacion },
+            ),
+            rutasDeSugerencia(UsoDeSugerenciaSqlite(almacen)),
         )
 
     override val textos = TextosDeVariante(
