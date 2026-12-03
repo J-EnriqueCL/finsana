@@ -21,16 +21,30 @@ import { Cuestionario } from './pages/Cuestionario'
 import { FuncionesDesactivadas } from './pages/FuncionesDesactivadas'
 import { PrimerUso } from './pages/PrimerUso'
 import { CON_CHAT, chatDisponible } from './util/chatActivo'
+import { FuncionNoDisponible, SinDatosNativo } from './components/AvisosNativos'
+import { useVolver } from './util/useVolver'
+import { respaldoDisponible } from './util/respaldoDisponible'
 
 // Chat financiero (Etapa 4): solo existe en la construcción de la variante `prueba` (`npm run build:prueba`). En la construcción normal `CON_CHAT` es
 // falso, esta línea queda en `null` y el código de la pantalla NO entra en el paquete (decisión D2, opción B).
 const Chat = CON_CHAT ? lazy(() => import('./pages/Chat').then((m) => ({ default: m.Chat }))) : null
 
+/** En la app Android el acceso es nativo: el acceso web NUNCA se muestra ahí. */
+export function PantallaSinSesion() {
+  return esNativo() ? <SinDatosNativo alReintentar={() => window.location.reload()} /> : <Acceso />
+}
+
+/** `#/respaldo` donde la variante no lo ofrece: aviso con «Volver», sin llamar a ninguna ruta. */
+function RespaldoNoDisponible() {
+  const volver = useVolver()
+  return <FuncionNoDisponible alVolver={volver} />
+}
+
 function Rutas() {
   const { iniciando, usuario } = useSesion()
   if (iniciando) return <Cargando texto="Iniciando…" />
   // Sin sesión solo existe la pantalla de acceso. Si la sesión expira a mitad de uso, `usuario` pasa a null y se llega aquí.
-  if (!usuario) return <Acceso />
+  if (!usuario) return <PantallaSinSesion />
   // El cuestionario de personalización solo existe donde el entorno declara la capacidad; en el resto la ruta lleva a Inicio.
   const conPersonalizacion = leerCapacidades().personalizacion
   return (
@@ -67,7 +81,7 @@ function Rutas() {
         <Route path="analisis" element={<AnalisisLista />} />
         <Route path="analisis/:id" element={<AnalisisDetalle />} />
         {/* Respaldo: solo existe en la app Android (no hay equivalente en el backend). */}
-        <Route path="respaldo" element={esNativo() ? <Respaldo /> : <Navigate to="/" replace />} />
+        <Route path="respaldo" element={!esNativo() ? <Navigate to="/" replace /> : respaldoDisponible() ? <Respaldo /> : <RespaldoNoDisponible />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

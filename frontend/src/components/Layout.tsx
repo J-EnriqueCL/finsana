@@ -1,4 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FuncionNoDisponible } from './AvisosNativos'
+import { useVolver } from '../util/useVolver'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { IconoCuentas, IconoInicio, IconoMas, IconoMovimientos, IconoPerfil } from './Iconos'
 import { useSesion } from '../auth/AuthContext'
@@ -18,12 +20,17 @@ const ENLACES: Array<{ ruta: string; texto: string; icono: ReactNode; rutasPropi
 
 /** Marco de la aplicación autenticada: barra superior en PC, barra inferior en celular. */
 export function Layout() {
-  const { usuario, cerrarSesion } = useSesion()
+  const { usuario, cerrarSesion, funcionNoDisponible, descartarAviso } = useSesion()
+  const volver = useVolver()
   const enLinea = useEnLinea()
   // En la app Android no hay sesión que cerrar (un único usuario local) y funciona sin red: no se muestra «Salir» ni el aviso.
   const nativo = esNativo()
   const ubicacion = useLocation()
   const [error, setError] = useState<ApiError | null>(null)
+  // El aviso de «no disponible» pertenece a la pantalla que lo provocó: al cambiar de pantalla se retira.
+  useEffect(() => {
+    descartarAviso()
+  }, [ubicacion.pathname, descartarAviso])
   const barraInferior = useRef<HTMLElement>(null)
   useAltoDeBarra(barraInferior) // el botón flotante y el margen siguen el alto real de la barra (letra grande del sistema)
 
@@ -77,7 +84,16 @@ export function Layout() {
       <AvisoActualizacion />
       {error && <CajaError error={error} />}
       <main className="contenido">
-        <Outlet />
+        {funcionNoDisponible ? (
+          <FuncionNoDisponible
+            alVolver={() => {
+              descartarAviso()
+              volver()
+            }}
+          />
+        ) : (
+          <Outlet />
+        )}
       </main>
       <footer className="pie">
         Herramienta educativa. Los puntajes y recomendaciones son generales y no constituyen asesoría financiera personalizada.

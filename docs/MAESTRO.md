@@ -1,6 +1,6 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commit `8a8925c` (2026-12-03) y la limpieza que lo sigue** en `docs/limpieza-d`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la fase 0 del rediseño (2026-12-03)**, rama `feat/rediseno-visual`.
 
 **Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e`. **El PR #1 está fusionado en `main`** (`8a8925c`, 2026-12-03): lo marcado abajo como `L`, `T` o `DE` está también en `main` (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
@@ -16,9 +16,9 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Tema | Estado | Fuente |
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | La fase visual (por definir) | Instrucción en sesión (2026-12-03) |
-| Paso inmediato | Publicar la rama `docs/limpieza-d` y pasarla a `main` por PR | `progreso-d-e.md` §16 |
-| `main` | `8a8925c`, fusión del PR #1 con todo el trabajo hasta `5bdbd13` | Git |
+| Qué sigue | Rediseño visual: fase 0 hecha; sigue la fase 1 (componentes base) | `plan-rediseño-visual.md` §8 y §12 |
+| Paso inmediato | Publicar `feat/rediseno-visual` y pasarla a `main` por PR; probar la fase 0 en el teléfono | `plan-rediseño-visual.md` §12 |
+| `main` | `b1a7c8d`, fusión del PR #2 (limpieza de D) | Git |
 | Alcances D y E | D: **cerrado con la parte básica**; D2 y D3 pospuestos. E: lo definido, hecho salvo `restaurar-v3`. En `main`. Probados en el teléfono, TalkBack incluido (reportado) | `progreso-d-e.md` §15 y §16 |
 | Esquema SQLite de las apps Android | En `main`, versión 5. En el teléfono, `prueba` migrada sin incidencias (reportado); la app personal del teléfono no se actualizó al instalar `prueba` | `progreso-d-e.md` §16; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
@@ -106,6 +106,7 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta el commi
 | Análisis, API, modelo, tablero | `analisis.md`, `api.md`, `modelo-financiero.md`, `contrato-dashboard.md` | No consta revisión reciente | Git (últimos cambios: 2026-11-04 y 05) |
 | Umbral de D2 y D3: decisiones | `propuesta-umbral-d2.md` | No se detectó | `progreso-d-e.md` §15 y §16 |
 | Alcances D y E: decisiones, pruebas y pendientes | `progreso-d-e.md` §13 a §16 | `propuesta-alcance-d.md` es histórico; `texto-pr-alcance-d-e.md` sirvió para el PR #1 | Git |
+| Rediseño visual y de uso: auditoría, sistema de diseño, maquetas, fases | `plan-rediseño-visual.md` | No se detectó | Git (`f784a81`) |
 | Firma, servicios y verificación | `android/FIRMA.md` y los `README.md` de cada carpeta | No consta revisión reciente | Git |
 
 ## 5. Decisiones tomadas
@@ -149,6 +150,7 @@ Cuando el documento citado no fecha la decisión, la fecha es la del commit que 
 | 2026-12-03 | Se retira la condición de 300 movimientos y 20 por categoría | Mide a una sola persona | `propuesta-umbral-d2.md` §5 |
 | 2026-12-03 | Leyenda de las donas: el importe baja a un segundo renglón solo si no cabe | La vista con letra normal no debe cambiar | `progreso-d-e.md` §10 |
 | 2026-12-03 | `contar-conceptos.mjs` solo da conteos; `propuesta-alcance-d.md` queda como histórico | La condición de volumen está retirada | Instrucción en sesión; `progreso-d-e.md` §16 |
+| 2026-12-03 | Rediseño para `prueba`: una sola cabecera con «Cuenta», pestaña y tarjeta para el chat, color propio, respaldo oculto en `prueba`, respuestas del chat solo reordenadas, fases 0 a 7 | La app se percibe con demasiado texto y poco clara | `plan-rediseño-visual.md` §11 |
 
 ## 6. Pendientes
 

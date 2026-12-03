@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { obtenerCsrf, olvidarCsrf, registrarAlPerderSesion } from '../api/http'
 import * as svc from '../api/servicios'
+import { esNativo } from '../api/transporte'
 import type { Usuario } from '../api/tipos'
 
 /**
@@ -18,16 +19,30 @@ interface Sesion {
   registrarEIniciar: (email: string, password: string, nombre: string) => Promise<void>
   iniciarSesion: (email: string, password: string) => Promise<void>
   cerrarSesion: () => Promise<void>
+  /** Solo en la app Android: una función respondió 401. No se olvida a nadie ni se muestra el acceso web; se avisa con «Volver». */
+  funcionNoDisponible: boolean
+  descartarAviso: () => void
 }
 
 const Contexto = createContext<Sesion | null>(null)
+
+/**
+ * Qué hacer ante un `401 NO_AUTENTICADO`. En el navegador, la sesión se perdió. En la app Android la sesión es nativa (su pantalla se cierra sola cuando
+ * termina), así que un 401 es una función que la variante no ofrece.
+ */
+export function alPerderLaSesion(nativo: boolean, olvidar: () => void, avisar: () => void): () => void {
+  return nativo ? avisar : olvidar
+}
 
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [iniciando, setIniciando] = useState(true)
   const [usuario, setUsuario] = useState<Usuario | null>(null)
 
+  const [funcionNoDisponible, setFuncionNoDisponible] = useState(false)
+  const descartarAviso = useCallback(() => setFuncionNoDisponible(false), [])
+
   useEffect(() => {
-    registrarAlPerderSesion(() => setUsuario(null))
+    registrarAlPerderSesion(alPerderLaSesion(esNativo(), () => setUsuario(null), () => setFuncionNoDisponible(true)))
     let vigente = true
     ;(async () => {
       try {
@@ -73,8 +88,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [])
 
   const valor = useMemo(
-    () => ({ iniciando, usuario, registrarEIniciar, iniciarSesion, cerrarSesion }),
-    [iniciando, usuario, registrarEIniciar, iniciarSesion, cerrarSesion],
+    () => ({ iniciando, usuario, registrarEIniciar, iniciarSesion, cerrarSesion, funcionNoDisponible, descartarAviso }),
+    [iniciando, usuario, registrarEIniciar, iniciarSesion, cerrarSesion, funcionNoDisponible, descartarAviso],
   )
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

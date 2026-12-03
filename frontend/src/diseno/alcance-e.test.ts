@@ -51,7 +51,8 @@ describe('Alcance E: botón flotante compacto y con margen', () => {
   })
 
   it('el botón se levanta sobre la barra con ese alto y el contenido deja margen debajo', () => {
-    expect(regla('.boton-fijo')).toContain('bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom) + 0.6rem)')
+    // `--seguro-abajo` es el margen seguro del dispositivo (cero dentro de la app, donde lo aplica la pantalla nativa)
+    expect(regla('.boton-fijo')).toContain('bottom: calc(var(--alto-barra) + var(--seguro-abajo) + 0.6rem)')
     expect(regla('.inicio')).toMatch(/padding-bottom:\s*5\.5rem/)
   })
 })

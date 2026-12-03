@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { IconoAcceso, IconoAnalisis, IconoCierre, IconoPerfil, IconoRespaldo, IconoSiguiente } from '../components/Iconos'
-import { esNativo } from '../api/transporte'
+import { respaldoDisponible } from '../util/respaldoDisponible'
 import * as svc from '../api/servicios'
 import { useCarga } from '../components/ui'
 import { leerCapacidades, tieneCapacidad } from '../api/capacidades'
@@ -120,7 +120,7 @@ export function MasVista({ perfil, conCapacidad, conDerechos = false, conChat = 
             </div>
           </li>
         )}
-        {esNativo() && (
+        {respaldoDisponible() && (
           <Opcion
             a="/respaldo"
             icono={<IconoRespaldo />}

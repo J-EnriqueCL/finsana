@@ -476,3 +476,24 @@ Dadas en sesión por quien es titular del repositorio.
 | V7 | Se sigue el orden de §8 (fases 0 a 7) |
 | «Sistema experto del inicio» | Es el cuestionario que aparece al entrar a la cuenta |
 | Problema de respaldos | Se vio en `FinSana Prueba` |
+
+## 12. Fase 0: hecha (2026-12-03)
+
+| Fallo | Qué se hizo |
+|---|---|
+| Respaldo en `prueba` (R1) | «Más» ya no lo ofrece. Abrir `#/respaldo` muestra «No disponible aquí» con «Volver», sin llamar a ninguna ruta (en lugar de redirigir, como decía §4.2) |
+| Acceso web dentro de la app (R2) | Nunca se muestra. Un `401` avisa con «Volver» sin olvidar a la persona; si la app no puede leer los datos al arrancar, ofrece «Reintentar» (no hay pantalla anterior) |
+| Botones de opción del modo guiado | Tamaño propio y fila táctil de 44 px (solo CSS del chat) |
+| «Cambiar» partido en la revisión | El botón ya no se encoge |
+| Hueco sobre la cabecera | **Causa confirmada:** la interfaz sumaba `safe-area-inset-top` (55 px medidos) sobre el margen que ya aplica la pantalla nativa. Dentro de la app los márgenes seguros valen cero; en `prueba` también desaparece la franja bajo la barra inferior |
+
+R3 (rediseño de la pantalla de respaldo) queda para su fase. No cambiaron el control de acceso nativo, la lógica del chat ni D2/D3.
+Textos nuevos **provisionales**.
+
+**Comprobado por Claude (emulador y PC, datos ficticios):** Vitest 865 de 865 y tipos; `rediseno-fase0-prueba` (nuevo) 6 de 6;
+`prueba`: `cuestionario` 17, `cuestionario-atras` 5, `capacidades` 10, `modulos` 17, `presentacion` 10, `sesion` 15, `regresion` 11,
+`recorrido` 8, `sugerencia` 11, letra 1.0 y 1.5 3; personal: `alcance-e` 11, `p4` 9, `p5` 9, `inicio` 10,
+`movimientos-cuentas-c5` 8, `mas-c7` 4, `perfil` 8, `respaldo` 10, `capacidades` 5. Todos aprobados.
+
+**No comprobado:** teléfono real; tema oscuro; variante comercial en ejecución (sus guiones borran datos de esa app, fuera del permiso
+dado); un `401` real dentro de la app (en `prueba` ya no queda camino que lo provoque: cubierto solo por Vitest).
