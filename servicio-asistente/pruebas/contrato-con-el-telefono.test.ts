@@ -56,9 +56,10 @@ test('la longitud maxima del mensaje coincide con la del nucleo', () => {
 
 test('el formato del marcador es el mismo texto en las dos partes', () => {
   const k = kotlin('InterpreteDeLlamadaPropuesta.kt')
-  const m = k.match(/Regex\("""(\\\{IMPORTE_\\d\{1,2\}\})"""\)/)
+  // El telefono escapa ademas la llave de cierre (el motor de expresiones de Android la rechaza suelta): `\}` y `}` significan lo mismo, y es la unica diferencia admitida.
+  const m = k.match(/Regex\("""(\\\{IMPORTE_\\d\{1,2\})\\\}"""\)/)
   assert.ok(m, 'no se encontro la expresion del marcador en el interprete')
-  assert.equal(m![1], PATRON_MARCADOR)
+  assert.equal(m![1] + '}', PATRON_MARCADOR)
   const e = kotlin('ExtractorDeImportes.kt')
   assert.ok(e.includes('{IMPORTE_${importes.size + 1}}'), 'el extractor genera marcadores {IMPORTE_n}')
 })
