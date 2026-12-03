@@ -59,7 +59,7 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 | Tarea | Contenido | Estado |
 |---|---|---|
 | T5 | Corregir el total del centro al 150 % | **Hecha** (§5) |
-| T6 | Proponer el alcance de D con opciones cerradas, sin implementar | Pendiente |
+| T6 | Proponer el alcance de D con opciones cerradas, sin implementar | **Hecha:** [propuesta-alcance-d.md](propuesta-alcance-d.md), pendiente de aprobación |
 | T7 | Seguir con E en lo que no dependa de DP1, DP3 o DP4 | Pendiente |
 
 Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
@@ -142,3 +142,6 @@ teléfono físico no se usó.
     servidor ficticio, es decir, el Supabase simulado no estaba instalado en ese proceso; no se reprodujo.
   - Sigue igual a 150 %: la leyenda parte nombres (hasta 10 renglones) e importes (2), por la decisión de no cambiarla; y el
     rótulo del centro se monta sobre el anillo (DP7). El guion mide ambos como dato, sin exigirlos.
+- 2026-12-03, **T6:** escrita `docs/propuesta-alcance-d.md` (palabras clave, presentación, medición, margen, tamaño y batería,
+  volumen, y dos puntos añadidos: entrenamiento y variante), con dos opciones y una recomendación por punto. Las cifras son
+  propuestas. No se implementó nada de D. Es solo documentación: no hay pruebas que ejecutar.
