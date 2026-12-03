@@ -305,3 +305,32 @@ de letra grande mira «Mis cuentas»); nada de esta rama se probó en el teléfo
 **Efectos fuera del repositorio:** emulador apagado. App personal en depuración con los datos ficticios de `respaldo`; `prueba` con
 la corrección y cuentas ficticias nuevas. Red y escala de letra restauradas. `respaldo.mjs` crea carpetas temporales en la carpeta
 temporal de Windows, que no se borraron.
+
+## 12. Quinta ronda (2026-12-03): decisiones DP1, DP3, DP4 y DP5
+
+Decisiones de la usuaria: **DP1**, migrar solo los componentes de `components/ui.tsx` con equivalente claro en el sistema de
+diseño y anotar el resto; **DP3**, usar el respaldo v3 más reciente que haya en el proyecto y, si no existe, dejarlo pendiente;
+**DP4**, aprobados los textos provisionales de E tal como están; **DP5**, aprobada la propuesta de D como se recomendó (A en P1,
+P2, P4, P5, P6 y P8; B en P7; en P3, B y luego A).
+
+### 12.1 DP1: ningún componente tiene equivalente claro; no se migró nada
+
+Leído en el código: `diseno/componentes.tsx` solo ofrece `Tarjeta`, `Etiqueta`, `CifraClave` y el selector de tema.
+
+| De `components/ui.tsx` | Lo más parecido en `diseno/` | Por qué no se migra |
+|---|---|---|
+| `Cargando`, `CajaError`, `Campo`, `SelectorMes`, `MostrarIndicador`, `Importe` | Nada | No existe equivalente |
+| `Aviso` (bloque `div.caja`, tonos `info`, `ok`, `alerta`) | `Etiqueta` (rótulo en línea, con icono) | Otra forma y otro uso: cambiaría el aspecto |
+| `Dato` (`etiqueta`, `valor`, `destacado` positivo o negativo) | `CifraClave` (`rotulo`, `cifra`, `nota`, `tono`) | Parecido, no claro: otras clases y estilos, y `destacado` no corresponde a ningún `tono` |
+| `useCarga`, `useEnLinea`, `aApiError` | Nada | No son componentes de presentación |
+
+Crear los equivalentes que faltan sería diseño nuevo y queda fuera de la decisión.
+
+### 12.2 DP3: `restaurar-v3` queda pendiente
+
+No se encontró ningún archivo de respaldo en las carpetas del proyecto. El guion se actualizó para esperar el esquema 5 (sección
+12.4), pero **no se ejecutó**. Para correrlo hace falta un respaldo v3 real; además borra los datos de la app personal del emulador.
+
+### 12.3 DP4: textos de E
+
+Aprobados sin cambios.
