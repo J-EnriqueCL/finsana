@@ -27,7 +27,8 @@ try {
     p = await conectar()
     await p.esperarTexto('Registrar movimiento')
     await p.e2e('click', 'Más')
-    const t = await p.esperarTexto('Mi perfil')
+    // «Mi perfil» ya está en la barra superior de todas las pantallas: se espera un texto propio de «Más».
+    const t = await p.esperarTexto('Herramientas que usas de vez en cuando')
     afirmar(t.includes('Análisis de mi situación') && !t.includes('No disponible'), 'sin perfil el análisis debe estar disponible')
     afirmar(!(await p.evaluar("!!document.querySelector('[data-no-disponible]')")), 'no debe haber un acceso «no disponible»')
   })
