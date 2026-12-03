@@ -188,3 +188,16 @@ guion (que busque el puerto solo en el proceso de la app y desplace la lista ant
 `respaldo`; `prueba` con la corrección y cuentas ficticias nuevas; `comercialDepuracion` sin cambios desde T2. Red y escala de
 letra restauradas. El teléfono físico no se usó. Queda una carpeta temporal creada por `respaldo.mjs` en la carpeta temporal de
 Windows, que no borré.
+
+## 8. Tercera ronda (2026-12-03)
+
+Decisiones de la usuaria: ajustar `release.mjs` y repetirlo; **DP7 decidida** (achicar el rótulo del centro con la misma regla que
+el total, solo si no cabe); la leyenda **no se cambia**, solo se analiza; D sigue sin implementarse hasta aprobar la propuesta.
+
+- **R1, `release.mjs` (medido):** **6 de 6**. La causa del fallo anterior no era la que supuse: la pestaña «Activos y reserva»
+  quedaba fuera de la pantalla (nodo de altura cero, bajo las donas), así que el toque no la activaba. El guion ahora desplaza
+  hasta que el elemento se ve y busca el puerto de depuración solo en el proceso de la app.
+  - Controles: con la WebView de `prueba` abierta (un puerto de otra app) sigue pasando 6 de 6; con la app personal depurable, el
+    paso del puerto **falla**, como debe.
+  - Mi primera edición del guion tenía un error de sintaxis (se perdieron barras invertidas al pasar por el terminal) y no ejecutó
+    ningún paso. Lo conté como un primer fallo de la ronda; la ejecución siguiente pasó.
