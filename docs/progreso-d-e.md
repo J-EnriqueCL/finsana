@@ -201,3 +201,10 @@ el total, solo si no cabe); la leyenda **no se cambia**, solo se analiza; D sigu
     paso del puerto **falla**, como debe.
   - Mi primera edición del guion tenía un error de sintaxis (se perdieron barras invertidas al pasar por el terminal) y no ejecutó
     ningún paso. Lo conté como un primer fallo de la ronda; la ejecución siguiente pasó.
+- **R2, DP7 (medido):** el rótulo del centro se achica con la misma regla que el total, solo si no cabe; con dos renglones manda
+  el que peor cabe. Cambia solo `diseno/ajusteDelTotal.ts` (el componente, la dona y la leyenda no). Vitest **834 de 834** (5
+  nuevas) y tipos sin errores.
+  - `cuentas-letra-grande.mjs` ahora **exige** el rótulo dentro del hueco y, con letra normal, que no lleve escala. Control: contra
+    el APK sin este cambio, falla a 1.5 (rótulo metido 13 a 14 px). Con el cambio: **3 de 3 a 1.0** (sin ninguna escala) y **3 de 3 a
+    1.5** (rótulo de activos escalado a 0.80-0.82; el de deudas ocupa dos renglones y cabe sin escalar).
+  - `alcance-e` 11 de 11, `alcance-e-p4` 9 de 9 y `alcance-e-p5` 9 de 9.

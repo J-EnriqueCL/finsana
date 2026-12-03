@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fuenteDona from '../components/DonaDePorciones.tsx?raw'
-import { HUECO_PORCENTAJE, escalaDelTotal, radioDelHueco } from './ajusteDelTotal'
+import { HUECO_PORCENTAJE, escalaDeRenglones, escalaDelTotal, radioDelHueco } from './ajusteDelTotal'
 
 /** ¿Quedan las esquinas de las cifras dentro del hueco (con 2 px de aire) tras escalar? */
 const cabe = (m: { ancho: number; letra: number; desplazamiento: number; radio: number }, k: number) =>
@@ -51,5 +51,48 @@ describe('el total del centro de la dona cabe en el hueco', () => {
     expect(fuenteDona).toMatch(/innerRadius=\{`\$\{HUECO_PORCENTAJE\}%`\}/)
     expect(fuenteDona).toMatch(/useAjusteDelTotal\(grafico, total, /)
     expect(fuenteDona).toMatch(/<strong ref=\{total\}/)
+  })
+})
+
+describe('el rótulo del centro cabe en el hueco con la misma regla', () => {
+  const R = 71.3
+  /** Esquina exterior de un renglón tras escalar la caja desde su centro. */
+  const dentro = (x: { medioAncho: number; borde: number }, d: number, k: number) => Math.hypot(k * x.medioAncho, d + k * x.borde) <= R - 2 + 1e-9
+
+  it('con letra normal cabe y no se toca', () => {
+    expect(escalaDeRenglones([{ medioAncho: 52, borde: 6 }], -12, R)).toBe(1)
+  })
+
+  it('un renglón ancho (letra al 150 %) se achica lo justo', () => {
+    const x = { medioAncho: 75, borde: 8 }
+    const k = escalaDeRenglones([x], -22, R)
+    expect(k).toBeLessThan(1)
+    expect(dentro(x, 22, k)).toBe(true)
+    expect(dentro(x, 22, k + 0.002)).toBe(false)
+  })
+
+  it('con dos renglones manda el que peor cabe, aunque sea más corto, por estar más lejos del centro', () => {
+    const lejano = { medioAncho: 55, borde: 25 }
+    const cercano = { medioAncho: 40, borde: -9 }
+    const k = escalaDeRenglones([lejano, cercano], -36, R)
+    expect(k).toBeLessThan(1)
+    expect(k).toBe(escalaDeRenglones([lejano], -36, R))
+    expect(dentro(lejano, 36, k)).toBe(true)
+    expect(dentro(cercano, 36, k)).toBe(true)
+  })
+
+  it('un renglón del lado cercano al centro (borde negativo) también se achica si es demasiado ancho', () => {
+    const x = { medioAncho: 90, borde: -5 }
+    const k = escalaDeRenglones([x], -20, R)
+    expect(k).toBeLessThan(1)
+    expect(dentro(x, 20, k)).toBe(true)
+  })
+
+  it('sin renglones o sin medidas útiles no toca nada', () => {
+    expect(escalaDeRenglones([], -20, R)).toBe(1)
+    expect(escalaDeRenglones([{ medioAncho: 0, borde: 5 }], -20, R)).toBe(1)
+    expect(escalaDeRenglones([{ medioAncho: 60, borde: Number.NaN }], -20, R)).toBe(1)
+    expect(escalaDeRenglones([{ medioAncho: 60, borde: 5 }], -80, R)).toBe(1)
+    expect(escalaDeRenglones([{ medioAncho: 60, borde: 5 }], -20, 0)).toBe(1)
   })
 })

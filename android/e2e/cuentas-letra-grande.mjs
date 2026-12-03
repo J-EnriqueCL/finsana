@@ -3,7 +3,8 @@
 // Criterios (los ya documentados en §7.3 y §8.4): sin desbordamiento horizontal, el total del centro de cada dona en un solo renglón y dentro del hueco, y
 // objetivos táctiles de al menos 44 px. «Dentro del hueco» se mide contra el círculo interior DIBUJADO (radio interior = 62 % del exterior, como en
 // DonaDePorciones.tsx), no contra la caja `.dona-centro`, que ocupa todo el gráfico. Cambia la escala de letra del dispositivo y la restaura al terminar.
-// Además, con letra normal (ESCALA <= 1) el total NO debe llevar ninguna escala: quedan los tamaños base de §7.3. El rótulo del centro se mide solo como dato.
+// El rótulo del centro tiene el mismo criterio de «dentro del hueco», renglón por renglón. Además, con letra normal (ESCALA <= 1) ni el total ni el rótulo deben
+// llevar escala: quedan los tamaños base de §7.3.
 // Uso: node e2e/cuentas-letra-grande.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.5)
 import path from 'node:path'
 import { Guion, afirmar, dormir } from './cdp.mjs'
@@ -73,11 +74,17 @@ const centro = (dona) =>
     const medio = (r.top + r.bottom) / 2
     const dx = Math.max(Math.abs(r.left - cx), Math.abs(r.right - cx))
     const dy = Math.max(Math.abs(medio - alto / 2 - cy), Math.abs(medio + alto / 2 - cy))
-    // informativo: el rótulo, renglón por renglón
+    // el rótulo, renglón por renglón, con el alto de sus letras ya escalado
+    const s = raiz.querySelector('.dona-centro small')
     const rotulo = document.createRange()
-    rotulo.selectNodeContents(raiz.querySelector('.dona-centro small'))
-    const sobraRotulo = Math.max(...[...rotulo.getClientRects()].map((x) => Math.hypot(Math.max(Math.abs(x.left - cx), Math.abs(x.right - cx)), Math.abs((x.top + x.bottom) / 2 - cy)) - radio))
-    return { sobraDelRotulo: Math.round(sobraRotulo), escalaAplicada: t.style.transform, texto: t.textContent, clase: t.className, letra: parseFloat(getComputedStyle(t).fontSize), renglones: lineas.length, ancho: Math.round(r.width), diametroDelHueco: Math.round(2 * radio), sobra: Math.round(Math.hypot(dx, dy) - radio) }
+    rotulo.selectNodeContents(s)
+    const encogido = s.getBoundingClientRect().width / s.offsetWidth
+    const altoDelRotulo = parseFloat(getComputedStyle(s).fontSize) * 0.7 * encogido
+    const sobraRotulo = Math.max(...[...rotulo.getClientRects()].map((x) => {
+      const y = (x.top + x.bottom) / 2
+      return Math.hypot(Math.max(Math.abs(x.left - cx), Math.abs(x.right - cx)), Math.max(Math.abs(y - altoDelRotulo / 2 - cy), Math.abs(y + altoDelRotulo / 2 - cy))) - radio
+    }))
+    return { sobraDelRotulo: Math.round(sobraRotulo), escalaDelRotulo: s.style.transform, renglonesDelRotulo: rotulo.getClientRects().length, escalaAplicada: t.style.transform, texto: t.textContent, clase: t.className, letra: parseFloat(getComputedStyle(t).fontSize), renglones: lineas.length, ancho: Math.round(r.width), diametroDelHueco: Math.round(2 * radio), sobra: Math.round(Math.hypot(dx, dy) - radio) }
   })()`)
 /** Informativo (no es un criterio documentado): renglones que ocupan el nombre y el importe en cada fila de las leyendas. */
 const leyendas = () =>
@@ -108,6 +115,8 @@ async function comprobar(captura) {
   for (const k of ['activos', 'deudas']) {
     if (medido[k].renglones !== 1) mal.push(`el total de ${k} ocupa ${medido[k].renglones} renglones`)
     if (Number(ESCALA) <= 1 && medido[k].escalaAplicada) mal.push(`con letra normal el total de ${k} no debía escalarse (${medido[k].escalaAplicada})`)
+    if (Number(ESCALA) <= 1 && medido[k].escalaDelRotulo) mal.push(`con letra normal el rótulo de ${k} no debía escalarse (${medido[k].escalaDelRotulo})`)
+    if (medido[k].sobraDelRotulo > 0) mal.push(`el rótulo de ${k} se mete ${medido[k].sobraDelRotulo}px en el anillo`)
     if (medido[k].sobra > 0) mal.push(`el total de ${k} (${medido[k].ancho}px) se mete ${medido[k].sobra}px en el anillo (hueco de ${medido[k].diametroDelHueco}px)`)
   }
   if (medido.chicos.length) mal.push('objetivos de menos de 44px: ' + JSON.stringify(medido.chicos))
