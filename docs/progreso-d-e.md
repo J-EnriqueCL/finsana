@@ -1,0 +1,64 @@
+# Progreso de los alcances D y E
+
+Rama de trabajo: `feat/alcance-d-e`, creada desde `chore/tramo3-asistente` (`f9f1397`). Sin push ni PR.
+«Medido» = ejecutado por Claude en esta rama. Lo demás sale de los documentos que se citan.
+
+## 1. Qué incluye D
+
+| Qué dice la documentación | Fuente |
+|---|---|
+| Alcance D: «Funciones neuronales futuras». **No iniciado**; no existe ninguna red neuronal ni reconocimiento de patrones | `bitacora-alcances.md` §1 |
+| Caso candidato: sugerir la categoría de un movimiento a partir de su descripción, con un modelo pequeño local | `personalizacion.md` §13 |
+| Validación: primero una línea base de reglas por palabras clave; medir cuántas sugerencias se aceptan sin corregir; adoptar el modelo solo si supera la línea base por **un margen fijado de antemano**, con costo aceptable de tamaño y batería. El volumen de movimientos por cuenta **debe medirse antes** | `personalizacion.md` §13 |
+| Solo si una línea base lo justifica | `personalizacion.md` §3 |
+| **No iniciarlo hasta tener autorización expresa y un documento de alcance propio** | `bitacora-alcances.md` §8.7 |
+
+Datos del código que condicionan D (leídos): el texto libre de un movimiento es `concepto`, opcional, de hasta 200 caracteres;
+las categorías son un catálogo fijo de 11; un pago de deuda no lleva categoría (`nucleo`, `Movimiento.kt`).
+
+**Conclusión:** D no tiene ninguna tarea implementable hoy. No existe su documento de alcance, y las palabras clave, la forma de
+mostrar la sugerencia, el margen y la manera de medir no están especificados. Ver «Decisiones pendientes».
+
+## 2. Qué queda de E
+
+E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`alcance-e.md` §6 a §8).
+
+| # | Pendiente | Fuente | Clasificación |
+|---|---|---|---|
+| E1 | Migrar las pantallas que aún usan `components/ui.tsx` al sistema de diseño | `alcance-e.md` §6, §7.5, §8.5 | **Requiere decisión** (DP1) |
+| E2 | Autopruebas en el dispositivo, no repetidas | §7.5, §8.5 | Autónoma |
+| E3 | «Mis cuentas» con la letra del sistema al 150 % | §7.5, §8.5 | Autónoma |
+| E4 | Causa del fallo de `cuestionario-atras` en el emulador | §8.4, §8.5 | Autónoma (investigación) |
+| E5 | `release.mjs` (APK release en el emulador) | §7.5, §8.5 | **Requiere permiso** (DP2) |
+| E6 | Guiones `alcance-e`, `alcance-e-p4`, `alcance-e-p5` sobre el código actual | §5, §7.4, §8.4 | **Requiere permiso** (DP2) |
+| E7 | `restaurar-v3` | §7.5 | **Requiere un dato** (DP3) |
+| E8 | Textos provisionales de las tres tandas | §4, §7.5, §8.5 | **Requiere decisión** (DP4) |
+| E9 | Capturas de «Mi acceso» comercial y del acceso nativo de `prueba` | §6, §8.5 | Condicional: «cuando se toquen esas pantallas». No se han tocado |
+| E10 | TalkBack en las donas; un celular real | §7.5, §8.5 | **Solo la usuaria** |
+| E11 | «Otras» y «no cuadra» de la dona de activos en pantalla real | §7.5 | No alcanzable con datos reales: con cinco tipos «Otras» no hace falta (§7.2) y «no cuadra» exige datos incoherentes. Quedan cubiertos por Vitest |
+
+## 3. Orden de trabajo
+
+| Tarea | Contenido | Estado |
+|---|---|---|
+| T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | Pendiente |
+| T2 | E2: autopruebas en el emulador (personal, `prueba`, `comercialDepuracion`), con Supabase ficticio | Pendiente |
+| T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | Pendiente |
+| T4 | E4: investigar `cuestionario-atras` | Pendiente |
+
+Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
+renglón y dentro del hueco, y objetivos táctiles de 44 px.
+
+## 4. Decisiones pendientes
+
+| # | Decisión | Por qué no la tomo |
+|---|---|---|
+| DP1 | Cómo migrar `components/ui.tsx`: qué componentes de `diseno/` sustituyen a `Cargando`, `CajaError`, `Aviso`, `Campo`, `Dato`, `Importe`, `MostrarIndicador` y `SelectorMes` (hoy `diseno/` no tiene equivalentes), dónde viven los ganchos `useCarga` y `useEnLinea`, y si puede cambiar el aspecto | La documentación nombra la migración, no su destino. Hacerlo sería diseñar y refactorizar por mi cuenta |
+| DP2 | Permiso para `pm clear` de la app personal **en el emulador** (borra sus datos ficticios) | Los guiones de E y el que prepara los datos de `release.mjs` empiezan borrando datos; la instrucción prohíbe borrar fuera del repositorio |
+| DP3 | Qué archivo de respaldo v3 usar con `restaurar-v3` | El guion exige su ruta |
+| DP4 | Aprobar o ajustar los textos provisionales de E | Decisión de producto |
+| DP5 | Documento de alcance de D, y dentro de él: lista de palabras clave por categoría; dónde y cómo se muestra la sugerencia; cómo se registra «aceptada sin corregir» sin sacar datos del teléfono; margen fijado de antemano; límite de tamaño y batería; cómo medir el volumen de movimientos | `bitacora-alcances.md` §8.7 exige el documento; nada de esto está especificado |
+
+## 5. Registro
+
+- 2026-12-03: rama creada y plan escrito.
