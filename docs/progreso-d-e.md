@@ -469,3 +469,26 @@ imprime la condición retirada, y `propuesta-alcance-d.md` conserva su texto ori
 | Probar en el teléfono, con TalkBack; exportar antes un respaldo (esquema 5) | Quien es titular del repositorio |
 | Un respaldo v3 real para `restaurar-v3`; guiones comerciales y `compatibilidad-respaldo` con el esquema 5 | Requiere el archivo y permiso |
 | Una vía para recoger datos de varias personas de prueba, antes de reconsiderar D2 | Sin definir |
+
+## 16. PR fusionado, prueba en teléfono y limpieza (2026-12-03)
+
+**Esta sección sustituye a la lista de pendientes de §15.**
+
+- **PR #1 fusionado en `main`:** commit `8a8925c` (Git). Su contenido es el de `5bdbd13`.
+- **Instalación en el teléfono (ejecutada por Claude):** variante `prueba` compilada desde `8a8925c`, instalada con
+  `adb install -r` en el perfil principal, sin borrar ni desinstalar; las 21 bases que había seguían tras instalar. La app personal
+  del teléfono **no se tocó** (misma fecha de actualización antes y después).
+- **Reportado por quien es titular del repositorio (no ejecutado ni observado por Claude):** D básico y E probados en el teléfono,
+  **TalkBack incluido**, y la migración al esquema 5 completada sin incidencias. No consta el detalle de pasos, tamaños de letra ni
+  posiciones del plegable. La migración reportada es la de `prueba`, que es la que se instaló.
+- **Limpieza:** `contar-conceptos.mjs` ya no tiene umbrales ni veredicto; el conteo no cambió. `node --test herramientas/*.test.mjs`:
+  7 de 7. `propuesta-alcance-d.md` quedó marcado como histórico.
+- **D2 y D3 siguen pospuestos.** No hay ninguna red neuronal.
+
+| Pendiente | De quién |
+|---|---|
+| `push` y PR de `docs/limpieza-d` | Quien es titular del repositorio |
+| Aprobar los textos de la sugerencia y de la tarjeta de «Mi perfil», y confirmar las interpretaciones de §13.1 | Quien es titular del repositorio |
+| Antes de instalar esta versión sobre la **app personal** del teléfono, exportar un respaldo (sube a esquema 5, sin vuelta atrás) | Quien es titular del repositorio |
+| Un respaldo v3 real para `restaurar-v3`; guiones comerciales y `compatibilidad-respaldo` con el esquema 5 | Requiere el archivo y permiso |
+| Una vía para recoger datos de varias personas de prueba, antes de reconsiderar D2 | Sin definir |

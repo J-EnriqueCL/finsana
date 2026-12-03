@@ -42,17 +42,16 @@ test('solo cuenta movimientos con concepto y categoría dentro de la ventana', (
   assert.equal(r.porCategoria.SALUD, 0)
 })
 
-test('los umbrales: 300 en total y 20 por categoría', () => {
+test('el informe da solo conteos, sin umbrales ni veredicto, sea cual sea el volumen', () => {
   const muchos = (categoria, n) => Array.from({ length: n }, () => mov(categoria, '2026-11-01'))
-  const justo = contar(leerRespaldo(respaldo([...muchos('ALIMENTACION', 280), ...muchos('TRANSPORTE', 20)])))
-  assert.equal(justo.totalCumple, true)
-  assert.deepEqual(justo.suficientes, ['ALIMENTACION', 'TRANSPORTE'])
-  const corto = contar(leerRespaldo(respaldo([...muchos('ALIMENTACION', 280), ...muchos('TRANSPORTE', 19)])))
-  assert.equal(corto.totalCumple, false)
-  assert.deepEqual(corto.suficientes, ['ALIMENTACION'])
-  assert.match(informe(corto), /NO alcanza/)
-  // 300 solo en «Otros» no habilita nada: ninguna categoría sugerible llega
-  assert.match(informe(contar(leerRespaldo(respaldo(muchos('OTROS_GASTOS', 300))))), /queda la línea base/)
+  for (const n of [1, 400]) {
+    const texto = informe(contar(leerRespaldo(respaldo([...muchos('ALIMENTACION', n), ...muchos('OTROS_GASTOS', 2)]))))
+    assert.match(texto, new RegExp(`anteriores al respaldo: ${n + 2}\\n`))
+    assert.match(texto, new RegExp(`ALIMENTACION\\s+${n}\\n`))
+    assert.match(texto, /OTROS_GASTOS\s+2 {2}\(nunca se sugiere\)/)
+    assert.match(texto, /D2 \(el modelo\) está pospuesta y no tiene cifras de activación aprobadas/)
+    assert.doesNotMatch(texto, /umbral|alcanza|llega a|Se podría/i)
+  }
 })
 
 test('un archivo que no es un respaldo o está alterado se rechaza con un mensaje fijo', () => {

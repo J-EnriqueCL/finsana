@@ -64,8 +64,8 @@ quien escribió la lista.
 ## 5. Condición retirada
 
 **Decisión U3: se retira la condición de 300 movimientos con concepto y 20 por categoría** (P6 de `propuesta-alcance-d.md`) como
-compuerta de D2. `contar-conceptos.mjs` queda como diagnóstico de un respaldo. El guion **todavía imprime esos umbrales** y su frase
-sobre D2: en esta decisión solo se documentó, no se cambió código.
+compuerta de D2. `contar-conceptos.mjs` queda como diagnóstico de un respaldo: imprime solo conteos y recuerda que D2 está pospuesta
+y sin cifras de activación aprobadas.
 
 ## 6. Decisiones
 
