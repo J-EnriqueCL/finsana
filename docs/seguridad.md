@@ -32,7 +32,7 @@ arquitectura elegida**.
 | `AuthController` | `usuario/api` | `/api/v1/auth/*` (sin lógica) |
 
 No hay migración: la tabla `usuario` ya tenía `email` único sin distinguir mayúsculas (`uq_usuario_email` sobre `lower(email)`),
-`password_hash VARCHAR(255)`, `nombre` y `activo`. El esquema sigue en **v6**. La siguiente migración sería V7.
+`password_hash VARCHAR(255)`, `nombre` y `activo`. Con este módulo el esquema siguió en **v6**. Hoy el repositorio llega a V7; la siguiente migración sería V8.
 
 ## 3. Endpoints
 
@@ -79,7 +79,7 @@ El correo se recorta y se pasa a minúsculas (`  Ana@X.com ` es `ana@x.com`) tan
   el otro (verificado). En iPhone, la app instalada y Safari tienen jarras de cookies separadas.
 - **Varias instancias del backend:** no funciona tal cual. La sesión vive en una sola instancia y los contadores de intentos son
   por instancia. Opciones: afinidad de sesión en el balanceador (parche) o **Spring Session JDBC** sobre el PostgreSQL existente
-  (dependencia nueva y una migración V7; el código de la aplicación casi no cambia). Sin Redis.
+  (dependencia nueva y una migración V8; el código de la aplicación casi no cambia). Sin Redis.
 
 ## 5. CSRF
 
