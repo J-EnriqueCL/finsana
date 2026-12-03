@@ -133,6 +133,9 @@ colores fijos por categoría con contraste comprobado.
 
 ### 4.2 Corrección propuesta
 
+> **Actualización (2026-12-03):** R1 se aplicó y luego se **sustituyó**: «Respaldo» funciona en `prueba` (§12.1). La auditoría y las
+> «pruebas que pediría» de abajo describen la situación anterior.
+
 | Paso | Cambio | Dónde |
 |---|---|---|
 | R1 | No ofrecer «Respaldo» donde la variante no lo permite: se muestra en la app personal (sin capacidades) y en la comercial (capacidad `exportacion`); en `prueba`, no. La ruta `#/respaldo` redirige igual | Interfaz (`Mas.tsx`, `App.tsx`) |
@@ -310,12 +313,15 @@ capturas, que nada se guarde y que los campos no se restauren. Vistas nativas, s
 └──────────────────────────────┘
 ```
 
-- Sin cabecera de la app ni barra inferior mientras dura. «✕» es «Cancelar» (o «Configurar después» la primera vez).
+- Sin cabecera de la app ni barra inferior mientras dura.
+- **La primera vez es obligatorio (V8, §14):** no hay «✕», «Cancelar» ni «Configurar después». Al repetirlo desde «Más», «✕» es
+  «Cancelar».
 - Una sola barra de progreso; la etapa como palabra pequeña.
-- Bienvenida: título, «6 preguntas · 1 minuto», 🔒 «Se queda en tu teléfono», **Empezar** y «Después».
+- Bienvenida: título, «6 preguntas · 1 minuto», 🔒 «Se queda en tu teléfono» y **Empezar**.
 - Revisión: filas con icono, valor y lápiz; «sin elegir» una sola vez arriba; conflictos destacados como hoy.
 - Sin avance automático al tocar una opción (se evita saltar sin querer y con lectores de pantalla).
-- **No cambian** las reglas, el guardado único, ni el comportamiento de «Atrás» del sistema.
+- **No cambian** las sugerencias, los conflictos, el guardado único ni el comportamiento de «Atrás» entre preguntas. **Sí cambia**
+  la regla de primer uso (V8).
 
 ### 7.4 Chat
 
@@ -426,9 +432,10 @@ Tamaño relativo: P pequeño, M medio, G grande. Cada fase termina con sus prueb
 | Fase | Contenido | Tamaño | Toca | Riesgo y pruebas |
 |---|---|---|---|---|
 | **0. Fallos** | Respaldo (R1, R2); radios del modo guiado; «Cambiar» partido; hueco superior (primero confirmar la causa) | P | Interfaz y CSS | Bajo. Pruebas nuevas de §4.2; `respaldo`, `cuestionario`, chat |
+| **0b. Respaldo en `prueba`** (hecha, §12.1) | Permitir sus rutas, selectores de archivo reales, «Volver» y aviso de otra cuenta | P | Nativo (`prueba`) e interfaz | Medio: escribe archivos sin cifrar y reemplaza datos. `respaldo-prueba` |
 | **1. Base** | Tokens nuevos, botón, tarjetas, campos, chips, cabecera, barra de acción fija; pruebas de contraste ampliadas | M | `styles.css`, `diseno/` | Medio: afecta a todas las variantes |
 | **2. Cabecera e Inicio** | Una sola cabecera, hoja «Cuenta», accesos rápidos, selector de mes | G | Nativo (`FinanzasPruebaActivity`) e interfaz | Alto: 19 guiones del emulador mencionan los textos nativos y habrá que actualizarlos |
-| **3. Cuestionario** | Pantalla completa, progreso único, revisión | M | `Cuestionario.tsx` | Medio: conservar «Atrás» del sistema (`cuestionario-atras`) |
+| **3. Cuestionario** | Pantalla completa, progreso único, revisión y **obligatorio la primera vez** (V8) | G | `Cuestionario.tsx`, `PrimerUso`, ruta «pospuesto», `personalizacion.md` | Alto: cambia una regla del alcance A; 19 guiones del emulador mencionan el flujo de primer uso |
 | **4. Chat** | Acceso visible, conversación, sugerencias, entrada fija, modo guiado en hoja | G | `Chat.tsx`, navegación | Medio: teclado y letra grande; privacidad sin cambios |
 | **5. Acceso** | Rediseño nativo | M | `AccesoPruebaActivity` | Medio: la comparte la comercial; seguridad sin cambios |
 | **6. Mis cuentas y Mi perfil** | Menos texto, contadores visuales | M | `Patrimonio`, `MiPerfil` | Medio: no romper lo medido en E |
@@ -439,7 +446,8 @@ entrada. Si el acceso pesa más en la primera impresión, la fase 5 puede ir ant
 
 ## 9. Límites que el rediseño respeta
 
-- No cambian cálculos, motor difuso, categorías, recomendaciones, esquema de datos ni reglas del cuestionario.
+- No cambian cálculos, motor difuso, categorías, recomendaciones ni esquema de datos. Del cuestionario solo cambia la regla de
+  primer uso (V8).
 - No se implementan D2 ni D3.
 - Se mantienen los textos obligatorios: carácter educativo, privacidad del chat, archivo sin cifrar.
 - Sin dependencias nuevas, fuentes externas ni almacenamiento en el navegador.
@@ -447,6 +455,8 @@ entrada. Si el acceso pesa más en la primera impresión, la fase 5 puede ir ant
 - Cambiar textos ya aprobados (los de E) requiere nueva aprobación.
 
 ## 10. Decisiones para aprobar
+
+(Tal como se plantearon. Las decisiones vigentes, V1 a V8, están en §11.)
 
 | # | Decisión | A | B | Recomendación |
 |---|---|---|---|---|
@@ -470,10 +480,11 @@ Dadas en sesión por quien es titular del repositorio.
 | V1 | Se diseña para `prueba` |
 | V2 | Una sola cabecera, con botón «Cuenta» |
 | V3 | Pestaña central y tarjeta en Inicio para el chat |
-| V4 | Ocultar «Respaldo» en `prueba` por ahora |
+| V4 | ~~Ocultar «Respaldo» en `prueba` por ahora~~ **Sustituida el mismo día:** «Respaldo» vuelve a `prueba`, con el flujo corregido (§12.1) |
 | V5 | Color propio para el chat |
 | V6 | Solo reordenar las respuestas; no se acortan las plantillas del núcleo |
 | V7 | Se sigue el orden de §8 (fases 0 a 7) |
+| V8 | **Cuestionario obligatorio la primera vez** que se entra a una cuenta (§14) |
 | «Sistema experto del inicio» | Es el cuestionario que aparece al entrar a la cuenta |
 | Problema de respaldos | Se vio en `FinSana Prueba` |
 
@@ -481,7 +492,7 @@ Dadas en sesión por quien es titular del repositorio.
 
 | Fallo | Qué se hizo |
 |---|---|
-| Respaldo en `prueba` (R1) | «Más» ya no lo ofrece. Abrir `#/respaldo` muestra «No disponible aquí» con «Volver», sin llamar a ninguna ruta (en lugar de redirigir, como decía §4.2) |
+| Respaldo en `prueba` (R1) | «Más» dejó de ofrecerlo. **Revertido en la fase 0b (§12.1)** |
 | Acceso web dentro de la app (R2) | Nunca se muestra. Un `401` avisa con «Volver» sin olvidar a la persona; si la app no puede leer los datos al arrancar, ofrece «Reintentar» (no hay pantalla anterior) |
 | Botones de opción del modo guiado | Tamaño propio y fila táctil de 44 px (solo CSS del chat) |
 | «Cambiar» partido en la revisión | El botón ya no se encoge |
@@ -497,3 +508,78 @@ Textos nuevos **provisionales**.
 
 **No comprobado:** teléfono real; tema oscuro; variante comercial en ejecución (sus guiones borran datos de esa app, fuera del permiso
 dado); un `401` real dentro de la app (en `prueba` ya no queda camino que lo provoque: cubierto solo por Vitest).
+
+### 12.1 Fase 0b: «Respaldo» vuelve a `prueba` (2026-12-03)
+
+Ocultar la opción evitaba el fallo pero dejaba a la persona sin copia. En `prueba` el respaldo estaba además **denegado en el control
+nativo**, así que volver a mostrarlo exigió habilitarlo, con el mismo mecanismo que ya usaba la comercial.
+
+| Cambio | Detalle |
+|---|---|
+| Control nativo de `prueba` | Se permiten las cinco rutas `/respaldo/*`, en una lista propia. `POST /auth/logout` sigue denegado; no hay exportación legible |
+| Archivos | La cuenta abierta usa los selectores del sistema (guardar y abrir), sin permisos de almacenamiento |
+| Interfaz | «Más» vuelve a ofrecer «Respaldo»; la pantalla tiene **«Volver»** arriba; con cuentas se advierte que el archivo puede venir de otra cuenta o de la app personal |
+| Defensas de la fase 0 | Se mantienen: sin acceso web en la app, aviso con «Volver» ante un `401`, «Reintentar» al arrancar |
+
+- **Restaurar en otra cuenta está permitido**, como en la comercial: reemplaza los datos de la cuenta abierta. La base sigue siendo de
+  su dueño (la marca de propiedad no viaja en el archivo). Comprobado con dos cuentas ficticias.
+- **«Ver» respaldos:** la app no lleva una lista de copias; se elige el archivo y, antes de confirmar, muestra qué contiene.
+- **Límite:** la sesión de `prueba` vive solo en memoria. Si Android cierra la app mientras el selector está abierto, habrá que
+  entrar otra vez (no observado en el emulador).
+- **Observado:** si el archivo restaurado no trae perfil, al tocar «Recargar» se vuelve a ofrecer el cuestionario, aunque se hubiera
+  pospuesto en esa sesión. Es comportamiento anterior; con V8 habrá que decidirlo (§14).
+- **Queda para después:** el rediseño de la pantalla (R3, maqueta 7.7).
+
+**Comprobado por Claude (emulador y PC, datos ficticios):** Vitest 867 de 867 y tipos; JVM `debug` 105, `prueba` 389, `comercial` 433,
+`comercialDepuracion` 430; autopruebas de `prueba` 38 de 38; `respaldo-prueba` (nuevo, con el selector real) 5 de 5;
+`rediseno-fase0` 4 (se quitaron los pasos que ocultaban el respaldo); `prueba`: `sesion` 15, `regresion` 11, `capacidades` 10,
+`modulos` 17, `presentacion` 10, `cuestionario` 17, `cuestionario-atras` 5, `sugerencia` 11, `recorrido` 8; personal: `respaldo` 10,
+`perfil` 8, `mas-c7` 4. Todos aprobados. **No comprobado:** teléfono real, tema oscuro, guiones de la comercial, y restaurar en
+`prueba` un archivo de la app personal (cubierto antes solo en la comercial).
+
+## 13. Respaldo local y nube: dos capas distintas
+
+| | Nube (Supabase) | Teléfono (SQLite, esquema 5) | Respaldo (archivo) |
+|---|---|---|---|
+| Qué guarda | La cuenta y la sesión; los servicios del asistente y de derechos | Los datos financieros: movimientos, categorías, activos y deudas, periodos, análisis, perfil | Una copia de todo lo de la base de esa cuenta |
+| Dónde | Servidor | Dentro de la app, una base por cuenta en `prueba` y comercial; una sola en la personal | Donde la persona la guarde |
+| Si se desinstala o se cambia de teléfono | La cuenta sigue | **Se pierde**: la copia automática de Android está desactivada | Permite recuperar los datos |
+| Cifrado | — | El de Android para los datos de las apps | **Sin cifrar** |
+
+- **La nube no guarda los datos financieros y no sustituye al respaldo.** Iniciar sesión en otro teléfono da acceso a la cuenta, no a
+  los movimientos.
+- El chat envía al servicio el texto de la pregunta con las cifras sustituidas por marcadores; no envía la base.
+- El respaldo es la única red de seguridad frente a desinstalar, borrar los datos de la app, perder o cambiar el teléfono.
+- El archivo no incluye la cuenta, la contraseña, la sesión ni la conversación del chat.
+- Para el rediseño: decirlo en una línea donde importa (pantalla de respaldo y «Cuenta»): «Tus datos viven en este teléfono. Guarda
+  una copia».
+
+## 14. V8: cuestionario obligatorio la primera vez
+
+**Decisión (2026-12-03):** la primera vez que se entra a una cuenta, el cuestionario es obligatorio: pantalla completa, por pasos,
+pocas preguntas por pantalla; al terminar, la app queda configurada según las respuestas y muestra solo las secciones elegidas.
+Corresponde a la fase 3. **No está implementado.**
+
+### 14.1 Qué cambia respecto de lo que hay
+
+| Hoy | Con V8 |
+|---|---|
+| Se ofrece; «Configurar después» entra a Inicio (`personalizacion.md` §7 y §10, D14) | Sin «Configurar después», «Cancelar» ni barra inferior la primera vez |
+| Existe la ruta nativa `PUT /personalizacion/pospuesto` y su marca por apertura | Deja de usarse en el primer uso; retirarla es un paso aparte |
+| Las funciones apagadas retiran solo los accesos de creación; lo registrado sigue visible | «Solo las secciones elegidas» pide ocultar más (ver 14.2) |
+
+### 14.2 Por precisar antes de programar la fase 3
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| a | ¿Qué es «primera vez»? | Una cuenta **sin perfil guardado**. Incluye a quienes antes eligieron «Configurar después» |
+| b | ¿Y si se cierra la app a medias? | No se guarda nada; al volver, el cuestionario empieza de nuevo |
+| c | ¿Las preguntas opcionales siguen siéndolo? | Sí: obligatorio es recorrerlo y confirmar, no responder cada una |
+| d | ¿«Pocas preguntas por pantalla»? | Una por pantalla, como hoy |
+| e | ¿Qué secciones se ocultan? | Las apagadas desaparecen de la navegación y los accesos; «Gastos y movimientos», respaldo, «Cuenta» y el perfil siempre están |
+| f | ¿Y los datos ya registrados de una sección apagada? | **No se ocultan sin avisar:** se conserva el acceso a verlos desde «Funciones desactivadas» |
+| g | ¿Al restaurar un respaldo sin perfil? | Se pide el cuestionario, porque la cuenta queda sin perfil |
+| h | ¿Debe poder salirse? | «Cerrar sesión» sigue disponible siempre |
+| i | ¿La app personal? | Sin cambios: V8 aplica a las cuentas (`prueba`) |
+
+El perfil sigue sin cambiar ningún cálculo ni recomendación.

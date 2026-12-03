@@ -1474,3 +1474,10 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Detalle y resultados:** `docs/plan-rediseño-visual.md` §12.
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** el fallo de «Respaldo» en `prueba` se reprodujo antes de corregirlo; tras el cambio, Vitest 865 de 865, tipos y 21 guiones del emulador aprobados.
 - **No comprobado:** teléfono real, tema oscuro, variante comercial en ejecución.
+
+### Rediseño visual, fase 0b: respaldo en `prueba` (2026-12-03; rama `feat/rediseno-visual`)
+
+- **Detalle y resultados:** `docs/plan-rediseño-visual.md` §12.1.
+- **Cambio de seguridad:** el control de `prueba` permite ahora las cinco rutas `/respaldo/*` (antes denegadas); `POST /auth/logout` sigue denegado.
+- **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 867, JVM 105/389/433/430, autopruebas de `prueba` 38 de 38 y 14 guiones del emulador, incluido exportar y restaurar con el selector real, también en otra cuenta.
+- **No comprobado:** teléfono real y guiones de la comercial.
