@@ -46,7 +46,7 @@ class AnalisisServiceTest {
 
     private val servicio = AnalisisService(
         periodos, periodoService, resumenes, gastoReferencia, IndicadorFinancieroService(), motor,
-        GeneradorRecomendacionesPorReglas(), repositorio, reloj(MEDIODIA_3_NOV_2026),
+        GeneradorRecomendacionesPorReglas(), repositorio, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas,
     )
 
     private val guardado = slot<NuevoAnalisis>()

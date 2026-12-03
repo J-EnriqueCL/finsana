@@ -27,7 +27,7 @@ Se usa desde **celular y PC** con una sola aplicación: una PWA responsive insta
 ```
 finsana/
 ├── backend/            Spring Boot (módulos: usuario, finanzas, difuso, shared; cada uno con api/domain/infrastructure)
-├── frontend/           React + TypeScript + Vite (PWA); código escrito, sin compilar (ver docs/frontend.md)
+├── frontend/           React + TypeScript + Vite (PWA); compilado y probado con tsc, Vitest y build (ver docs/frontend.md)
 ├── docs/               Documentación de diseño y estado
 ├── CLAUDE.md           Decisiones estables y comandos para el asistente
 └── docker-compose.yml  PostgreSQL 16 para desarrollo
@@ -64,7 +64,7 @@ Se avanza módulo por módulo. No se pasa al siguiente hasta que el actual compi
 | 2 | **API financiera**: controladores, DTOs, validación, errores globales, `/api/v1`, identidad temporal `dev` | **Aprobado** (219 pruebas). Ver [docs/api.md](docs/api.md) |
 | 3 | **Análisis**: orquestación indicadores → motor difuso → snapshot → recomendaciones (migración V6) | **Aprobado** (315 pruebas); V6 aplicada a la base de desarrollo (esquema v6). Ver [docs/analisis.md](docs/analisis.md) |
 | 4 | **Seguridad**: registro, inicio y cierre de sesión, Spring Security con sesión HTTP y cookie (sin JWT), CSRF, límites de intentos | **Implementado** (375 pruebas, incluidas pruebas con Tomcat real); pendiente de tu aprobación. Esquema sin cambios (v6). Ver [docs/seguridad.md](docs/seguridad.md) |
-| 5 | **Frontend**: React + TypeScript + Vite, PWA responsive | **Código escrito, sin compilar ni probar**: Node.js no está instalado (bloqueo). Ver [docs/frontend.md](docs/frontend.md) |
+| 5 | **Frontend**: React + TypeScript + Vite, PWA responsive | **Compilado y probado** con tsc, Vitest y build (Node 26.13.0; 823 pruebas de Vitest pasaron el 2026-12-02). Ver [docs/frontend.md](docs/frontend.md) |
 
 El requisito PWA/móvil **no cambia este orden ni las dependencias del backend**. Solo agrega restricciones de
 diseño a la API y a la seguridad, recogidas en [docs/frontend-pwa.md](docs/frontend-pwa.md).

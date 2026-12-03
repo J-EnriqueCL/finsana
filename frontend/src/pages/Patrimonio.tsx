@@ -1,45 +1,89 @@
 import { useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
-import type { Activo, Deuda, Pasivo, TipoActivo, TipoDeuda } from '../api/tipos'
+import type { Activo, Deuda, Pasivo, Perfil, TipoActivo, TipoDeuda } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Campo, aApiError, useCarga } from '../components/ui'
-import { useCatalogo } from '../hooks'
+import { useCatalogo, usePerfilPersonalizado } from '../hooks'
+import { IngresosContraGastos, PanoramaDeCuentas } from '../components/PanoramaDeCuentas'
 import { etiqueta, mostrarImporte, normalizarImporte, normalizarTasa } from '../util/formato'
+import {
+  RUTA_FUNCIONES,
+  accionesDeActivo,
+  necesitaExistenciaDeDeudas,
+  pestanaInicial,
+  pestanasVisibles,
+  puedeCrearDeuda,
+  tiposDeActivoCreables,
+  type PestanaCuentas,
+} from '../util/modulos'
 
-type Pestana = 'deudas' | 'activos' | 'pasivos'
+type Pestana = PestanaCuentas
 
-/** Deudas, activos (con la marca de reserva de emergencia) y otros pasivos. Son saldos ACTUALES, sin historial. */
+/**
+ * Deudas, activos (con la marca de reserva de emergencia) y otros pasivos. Son saldos ACTUALES, sin historial.
+ *
+ * Con la capacidad de personalización (B4a) el perfil decide qué accesos de CREACIÓN se ofrecen y cuál es la pestaña inicial (la primera habilitada);
+ * sin ella, o con el perfil sin configurar, es la pantalla de siempre. El perfil se consulta solo con la capacidad y las deudas, solo con Deudas apagado.
+ */
 export function Patrimonio() {
-  const [pestana, setPestana] = useState<Pestana>('deudas')
+  const { conCapacidad, cargando, perfil } = usePerfilPersonalizado()
+  if (cargando) return <Cargando />
+  // Solo con Deudas apagado hace falta saber si HAY deudas (para decidir si la pestaña sigue); si no, no se consulta nada de más.
+  if (necesitaExistenciaDeDeudas(perfil, conCapacidad)) return <CuentasConExistencia perfil={perfil} />
+  return <Cuentas perfil={perfil} hayDeudas={false} conCapacidad={conCapacidad} />
+}
+
+function CuentasConExistencia({ perfil }: { perfil: Perfil | null }) {
+  const existencia = useCarga(() => svc.deudas(), [])
+  if (existencia.cargando) return <Cargando />
+  return <Cuentas perfil={perfil} hayDeudas={(existencia.datos?.length ?? 0) > 0} conCapacidad />
+}
+
+/** Las pestañas de Mis cuentas con el perfil ya conocido. La pestaña pedida por el atajo del enfoque solo cuenta con la capacidad y si está habilitada. */
+export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | null; hayDeudas: boolean; conCapacidad: boolean }) {
+  const [params] = useSearchParams()
+  const visibles = pestanasVisibles(perfil, hayDeudas)
+  const pedida = conCapacidad ? (params.get('pestana') as Pestana | null) : null
+  const [version, setVersion] = useState(0) // sube cuando se guarda algo en una pestaña: el panorama se vuelve a leer
+  const alCambiar = () => setVersion((v) => v + 1)
+  const [pestana, setPestana] = useState<Pestana>(() => (pedida && visibles.includes(pedida) ? pedida : pestanaInicial(perfil, hayDeudas)))
   return (
     <section>
-      <h1>Patrimonio</h1>
+      <h1>Mis cuentas</h1>
+      <p>Tus activos, deudas y otros pasivos. Los registras tú a mano: FinSana no se conecta con bancos ni con ninguna otra cuenta.</p>
       <Aviso>
         Aquí registras tus saldos <strong>actuales</strong>. Para que un mes cuente en el análisis, declara sus saldos al cierre en{' '}
         <em>Periodos</em>: los saldos actuales nunca se guardan solos como históricos.
       </Aviso>
+      <PanoramaDeCuentas perfil={perfil} version={version} />
+      <IngresosContraGastos />
       <div className="pestanas" role="tablist">
-        {(['deudas', 'activos', 'pasivos'] as Pestana[]).map((p) => (
+        {visibles.map((p) => (
           <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? 'activo' : ''} onClick={() => setPestana(p)}>
             {p === 'deudas' ? 'Deudas' : p === 'activos' ? 'Activos y reserva' : 'Otros pasivos'}
           </button>
         ))}
       </div>
-      {pestana === 'deudas' && <PanelDeudas />}
-      {pestana === 'activos' && <PanelActivos />}
-      {pestana === 'pasivos' && <PanelPasivos />}
+      {pestana === 'deudas' && <PanelDeudas perfil={perfil} alCambiar={alCambiar} />}
+      {pestana === 'activos' && <PanelActivos perfil={perfil} alCambiar={alCambiar} />}
+      {pestana === 'pasivos' && <PanelPasivos alCambiar={alCambiar} />}
     </section>
   )
 }
 
 // ------------------------------------------------------------------------------------------------ deudas
 
-function PanelDeudas() {
+export function PanelDeudas({ perfil, alCambiar }: { perfil: Perfil | null; alCambiar?: () => void }) {
   const [verInactivas, setVerInactivas] = useState(false)
   const [editando, setEditando] = useState<Deuda | 'nueva' | null>(null)
   const [saldoDe, setSaldoDe] = useState<Deuda | null>(null)
   const catalogo = useCatalogo()
   const lista = useCarga(() => svc.deudas(verInactivas ? undefined : true), [verInactivas])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.() // el panorama de arriba se vuelve a leer
+  }
 
   return (
     <div>
@@ -48,10 +92,17 @@ function PanelDeudas() {
           <input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} />
           <span>Mostrar deudas inactivas</span>
         </label>
-        <button type="button" onClick={() => setEditando('nueva')}>
-          Nueva deuda
-        </button>
+        {puedeCrearDeuda(perfil) && (
+          <button type="button" onClick={() => setEditando('nueva')}>
+            Nueva deuda
+          </button>
+        )}
       </div>
+      {!puedeCrearDeuda(perfil) && (
+        <p className="caja info" data-sin-alta="deudas">
+          Deudas está desactivado en tu perfil: aquí sigues viendo, editando y actualizando las deudas que ya tienes. <Link to={RUTA_FUNCIONES}>Reactivar Deudas</Link>
+        </p>
+      )}
       <p className="nota">
         La cuota mensual es la <strong>prevista</strong> (entra en la carga de deuda del análisis). Registrar un pago no cambia el saldo:
         actualízalo aquí de forma explícita. Las deudas no se borran, se desactivan.
@@ -63,7 +114,7 @@ function PanelDeudas() {
           tipos={catalogo.datos.tiposDeuda}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -72,7 +123,7 @@ function PanelDeudas() {
           deuda={saldoDe}
           alCerrar={(recargar) => {
             setSaldoDe(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -130,7 +181,7 @@ function FormularioDeuda({ deuda, tipos, alCerrar }: { deuda: Deuda | null; tipo
     const pagoMensual = normalizarImporte(cuota)
     if (!pagoMensual) return setAviso('La cuota mensual prevista debe ser un importe válido (hasta 2 decimales).')
     const tasaTexto = tasa.trim()
-    const tasaInteresAnual = tasaTexto ? normalizarTasa(tasaTexto) : undefined
+    const tasaInteresAnual = tasaTexto ? (normalizarTasa(tasaTexto) ?? undefined) : undefined
     if (tasaTexto && !tasaInteresAnual) return setAviso('La tasa anual admite hasta 4 enteros y 2 decimales.')
     setEnviando(true)
     try {
@@ -242,17 +293,21 @@ function FormularioSaldo({ deuda, alCerrar }: { deuda: Deuda; alCerrar: (recarga
 
 // ------------------------------------------------------------------------------------------------ activos
 
-function PanelActivos() {
+export function PanelActivos({ perfil, alCambiar }: { perfil: Perfil | null; alCambiar?: () => void }) {
   const [editando, setEditando] = useState<Activo | 'nuevo' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const catalogo = useCatalogo()
   const lista = useCarga(() => svc.activos(), [])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.()
+  }
 
   async function alternarReserva(a: Activo) {
     setError(null)
     try {
       await svc.marcarReserva(a.id, !a.esReservaEmergencia)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -263,7 +318,7 @@ function PanelActivos() {
     setError(null)
     try {
       await svc.eliminarActivo(a.id)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -284,10 +339,10 @@ function PanelActivos() {
       {editando && catalogo.datos && (
         <FormularioActivo
           activo={editando === 'nuevo' ? null : editando}
-          tipos={catalogo.datos.tiposActivo}
+          tipos={editando === 'nuevo' ? tiposDeActivoCreables(perfil, catalogo.datos.tiposActivo) : catalogo.datos.tiposActivo}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}
@@ -307,11 +362,7 @@ function PanelActivos() {
             <div className="fila-secundaria">
               <span>{a.esReservaEmergencia ? <span className="chip ok">Reserva de emergencia</span> : ' '}</span>
               <span className="acciones">
-                {a.tipo === 'LIQUIDO' && (
-                  <button type="button" className="enlace" onClick={() => alternarReserva(a)}>
-                    {a.esReservaEmergencia ? 'Quitar de la reserva' : 'Marcar como reserva'}
-                  </button>
-                )}
+                <AccionReserva activo={a} perfil={perfil} alAlternar={() => void alternarReserva(a)} />
                 <button type="button" className="enlace" onClick={() => setEditando(a)}>
                   Editar
                 </button>
@@ -327,7 +378,18 @@ function PanelActivos() {
   )
 }
 
-function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo | null; tipos: TipoActivo[]; alCerrar: (recargar: boolean) => void }) {
+/** «Marcar como reserva» (creación de la marca) solo con Reserva activa; «Quitar de la reserva» permanece en un activo ya marcado. Sin perfil, como siempre. */
+export function AccionReserva({ activo, perfil, alAlternar }: { activo: Activo; perfil: Perfil | null; alAlternar: () => void }) {
+  const { marcarReserva, quitarReserva } = accionesDeActivo(perfil, activo)
+  if (!marcarReserva && !quitarReserva) return null
+  return (
+    <button type="button" className="enlace" onClick={alAlternar}>
+      {quitarReserva ? 'Quitar de la reserva' : 'Marcar como reserva'}
+    </button>
+  )
+}
+
+export function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo | null; tipos: TipoActivo[]; alCerrar: (recargar: boolean) => void }) {
   const [nombre, setNombre] = useState(activo?.nombre ?? '')
   const [tipo, setTipo] = useState<TipoActivo>(activo?.tipo ?? 'LIQUIDO')
   const [valor, setValor] = useState(activo?.valor ?? '')
@@ -389,17 +451,21 @@ function FormularioActivo({ activo, tipos, alCerrar }: { activo: Activo | null; 
 
 // ------------------------------------------------------------------------------------------------ pasivos
 
-function PanelPasivos() {
+function PanelPasivos({ alCambiar }: { alCambiar?: () => void }) {
   const [editando, setEditando] = useState<Pasivo | 'nuevo' | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const lista = useCarga(() => svc.pasivos(), [])
+  const recargarTodo = () => {
+    lista.recargar()
+    alCambiar?.()
+  }
 
   async function borrar(p: Pasivo) {
     if (!window.confirm(`¿Eliminar el pasivo «${p.nombre}»?`)) return
     setError(null)
     try {
       await svc.eliminarPasivo(p.id)
-      lista.recargar()
+      recargarTodo()
     } catch (e) {
       setError(aApiError(e))
     }
@@ -418,7 +484,7 @@ function PanelPasivos() {
           pasivo={editando === 'nuevo' ? null : editando}
           alCerrar={(recargar) => {
             setEditando(null)
-            if (recargar) lista.recargar()
+            if (recargar) recargarTodo()
           }}
         />
       )}

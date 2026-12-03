@@ -1,0 +1,12 @@
+# Configuracion del servicio de derechos (Supabase CLI). El proyecto de PRODUCCION de la variante comercial es el que lo aloja (docs/suscripcion.md, D16).
+
+[functions.verificar]
+# Exige la sesion de Supabase de la persona: la funcion la valida ella misma con auth.getUser (toma SOLO el id del usuario).
+verify_jwt = true
+
+[functions.borrar-cuenta]
+verify_jwt = true
+
+[functions.google-rtdn]
+# Google no envia una sesion de Supabase: la autenticidad la comprueba la funcion con el token OIDC de Pub/Sub (firma, audiencia, cuenta de servicio).
+verify_jwt = false

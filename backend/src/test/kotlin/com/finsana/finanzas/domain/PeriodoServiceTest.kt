@@ -25,7 +25,7 @@ class PeriodoServiceTest {
     private val saldos = mockk<SaldoPeriodoRepositorio>(relaxed = true)
     private val patrimonio = mockk<PosicionPatrimonialRepositorio>()
     private val ahora = Instant.parse(MEDIODIA_3_NOV_2026)
-    private val servicio = PeriodoService(periodos, saldos, patrimonio, reloj(MEDIODIA_3_NOV_2026))
+    private val servicio = PeriodoService(periodos, saldos, patrimonio, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val usuario = 1L
 
     private val octubre = YearMonth.of(2026, 10)

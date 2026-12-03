@@ -4,6 +4,7 @@ import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
 import type { Periodo, Posicion, ProcedenciaSaldos, SaldosSolicitud } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Campo, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
+import { Etiqueta } from '../diseno/componentes'
 import { useMesSeleccionado } from '../hooks'
 import { etiqueta, mostrarFecha, mostrarImporte, mostrarInstante, mostrarMes, normalizarImporte, ultimoDiaDelMes } from '../util/formato'
 
@@ -51,10 +52,10 @@ function Detalle({ mes, setMes }: { mes: string; setMes: (m: string) => void }) 
 
       {p && (
         <>
-          <div className="tarjeta">
+          <div className="tarjeta tarjeta-mes" data-periodo={p.estado}>
             <h2>{mostrarMes(mes)}</h2>
             <p className="chips">
-              <span className={`chip ${p.estado === 'CERRADO' ? 'ok' : ''}`}>{etiqueta(p.estado)}</span>
+              <Etiqueta tono={p.estado === 'CERRADO' ? 'ok' : 'info'}>{etiqueta(p.estado)}</Etiqueta>
               {p.cerradoEn && <span className="chip">Cerrado el {mostrarInstante(p.cerradoEn)}</span>}
             </p>
             <p>

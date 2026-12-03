@@ -110,12 +110,12 @@ Un análisis lee varias tablas con consultas distintas; en `READ COMMITTED` cada
 todas las escrituras:
 
 1. Toda operación que cambia un mes (crear, editar o borrar movimientos; cerrar; reabrir; declarar saldos) toma un bloqueo de
-   escritura (`SELECT ... FOR UPDATE`) sobre la cabecera de ese mes. Las que tocan dos meses los toman **en orden cronológico
+   escritura (`SELECT ... FOR NO KEY UPDATE`) sobre la cabecera de ese mes. Las que tocan dos meses los toman **en orden cronológico
    ascendente**.
 2. El análisis toma el mismo bloqueo sobre los **tres meses anteriores y el analizado, en orden ascendente, antes de leer**, y lo
    conserva hasta confirmar.
 3. No lee los saldos vivos (activos, deudas, pasivos): solo los saldos declarados del periodo.
-4. **Cabecera anterior inexistente.** `FOR UPDATE` no bloquea una fila ausente. Si no existe la cabecera de un mes anterior,
+4. **Cabecera anterior inexistente.** `FOR NO KEY UPDATE` no bloquea una fila ausente. Si no existe la cabecera de un mes anterior,
    el análisis la **crea** (abierta, equivalente a su ausencia) y luego la bloquea. Sin eso, un cierre concurrente de ese mes
    podría colarse entre la lectura de su estado y la de sus movimientos. Efecto secundario: puede aparecer una fila de
    cabecera abierta en los tres meses anteriores.

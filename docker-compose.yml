@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${FINSANA_DB_USER:-finsana}
       POSTGRES_PASSWORD: ${FINSANA_DB_PASSWORD:-finsana_dev}
     ports:
-      - "${FINSANA_DB_PORT:-5432}:5432"
+      - "127.0.0.1:${FINSANA_DB_PORT:-5432}:5432"
     volumes:
       - finsana-pgdata:/var/lib/postgresql/data
     healthcheck:

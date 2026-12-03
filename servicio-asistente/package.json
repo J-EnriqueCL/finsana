@@ -1,0 +1,12 @@
+{
+  "name": "finsana-servicio-asistente",
+  "private": true,
+  "type": "module",
+  "description": "Proxy del asistente de chat de FinSana (Etapa 3a): funcion de Supabase Edge Functions. Sin dependencias de ejecucion: el nucleo es TypeScript puro y se prueba con Node.",
+  "scripts": {
+    "test": "node --test pruebas/"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14"
+  }
+}

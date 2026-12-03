@@ -27,7 +27,7 @@ class GastoReferenciaServiceTest {
 
     private val movimientos = mockk<MovimientoRepositorio>()
     private val periodos = mockk<PeriodoRepositorio>()
-    private val servicio = GastoReferenciaService(movimientos, periodos)
+    private val servicio = GastoReferenciaService(movimientos, periodos, TransaccionesDirectas)
     private val usuario = 1L
 
     private val octubre = YearMonth.of(2026, 10)

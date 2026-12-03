@@ -1,0 +1,4 @@
+# Secretos locales de las funciones: nunca en Git.
+supabase/functions/.env
+.env
+node_modules/

@@ -22,6 +22,9 @@ repositories {
 }
 
 dependencies {
+    // Núcleo compartido con la futura app Android (../nucleo, sustituido mediante includeBuild en settings.gradle.kts).
+    implementation("com.finsana:finsana-nucleo:0.1.0-SNAPSHOT")
+
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")

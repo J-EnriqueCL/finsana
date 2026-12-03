@@ -1,10 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState } from 'react'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
-import type { Movimiento, MovimientoSolicitud, TipoMovimiento } from '../api/tipos'
-import { Cargando, CajaError, Campo, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
-import { useCatalogo, useMesSeleccionado } from '../hooks'
-import { etiqueta, mostrarFecha, mostrarImporte, normalizarImporte } from '../util/formato'
+import type { Movimiento, TipoMovimiento } from '../api/tipos'
+import { Cargando, CajaError, Dato, SelectorMes, aApiError, useCarga } from '../components/ui'
+import { FormularioMovimiento } from '../components/FormularioMovimiento'
+import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
+import { etiqueta, mostrarFecha, mostrarImporte, mostrarMes } from '../util/formato'
+import { fechaDeAyer } from '../diseno/presentacion'
+import { IconoDeMovimiento } from '../components/IconoDeMovimiento'
+import { detalleDeMovimiento, tituloDeMovimiento } from '../util/movimientoFila'
 
 const TIPOS: TipoMovimiento[] = ['INGRESO', 'GASTO', 'PAGO_DEUDA']
 
@@ -23,8 +27,10 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
   const [errorBorrado, setErrorBorrado] = useState<ApiError | null>(null)
 
   const catalogo = useCatalogo()
+  const { perfil } = usePerfilPersonalizado() // solo con la capacidad (B4a); sin ella, null
   const lista = useCarga(() => svc.movimientos({ mes, tipo, categoria: categoria || undefined, pagina }), [mes, tipo, categoria, pagina])
 
+  const hayFiltro = tipo !== '' || categoria !== ''
   const categoriasFiltro = (catalogo.datos?.categorias ?? []).filter((c) => !tipo || c.tipo === tipo)
 
   async function borrar(m: Movimiento) {
@@ -94,9 +100,32 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
         </button>
       </div>
 
+      {hayFiltro && (
+        <p className="filtros-activos" data-filtros="activos">
+          <span>
+            Mostrando:{' '}
+            <strong>
+              {[tipo ? etiqueta(tipo) : null, categoria ? etiqueta(categoria) : null].filter(Boolean).join(' · ')}
+            </strong>
+          </span>
+          <button
+            type="button"
+            className="enlace"
+            onClick={() => {
+              setTipo('')
+              setCategoria('')
+              setPagina(0)
+            }}
+          >
+            Quitar filtros
+          </button>
+        </p>
+      )}
+
       {formulario.abierto && catalogo.datos && (
         <FormularioMovimiento
           inicial={formulario.movimiento}
+          perfil={perfil}
           fechaNegocio={fechaNegocio}
           categorias={catalogo.datos.categorias}
           alCancelar={() => setFormulario({ abierto: false, movimiento: null })}
@@ -123,33 +152,49 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
           <p className="nota">Los totales cubren todo el conjunto filtrado, no solo la página visible.</p>
 
           {p.elementos.length === 0 ? (
-            <p className="estado">No hay movimientos con este filtro.</p>
+            hayFiltro ? (
+              <p className="estado">No hay movimientos con este filtro.</p>
+            ) : (
+              <div className="vacio" data-vacio="movimientos">
+                <h2>Aún no hay movimientos en {mostrarMes(mes)}</h2>
+                <p>Anota tus ingresos, gastos y pagos de deuda para ver aquí el detalle de cada día. Empieza con «Nuevo movimiento».</p>
+              </div>
+            )
           ) : (
-            <ul className="lista">
-              {p.elementos.map((m) => (
-                <li key={m.id} className="fila">
-                  <div className="fila-principal">
-                    <strong>{etiqueta(m.categoria ?? m.tipo)}</strong>
-                    <span className={`importe ${m.tipo === 'INGRESO' ? 'positivo' : 'negativo'}`}>
-                      {m.tipo === 'INGRESO' ? '+' : '−'}
-                      {mostrarImporte(m.monto)}
-                    </span>
-                  </div>
-                  <div className="fila-secundaria">
-                    <span>
-                      {mostrarFecha(m.fecha)} · {etiqueta(m.tipo)}
-                      {m.concepto ? ` · ${m.concepto}` : ''}
-                    </span>
-                    <span className="acciones">
-                      <button type="button" className="enlace" onClick={() => setFormulario({ abierto: true, movimiento: m })}>
-                        Editar
-                      </button>
-                      <button type="button" className="enlace peligro" onClick={() => borrar(m)}>
-                        Eliminar
-                      </button>
-                    </span>
-                  </div>
-                </li>
+            <ul className="lista lista-dias">
+              {p.elementos.map((m, i) => (
+                <Fragment key={m.id}>
+                  {(i === 0 || p.elementos[i - 1].fecha !== m.fecha) && (
+                    <li className="dia-cabecera" role="presentation">
+                      <span>{etiquetaDelDia(m.fecha, fechaNegocio)}</span>
+                    </li>
+                  )}
+                  <li className="fila fila-movimiento">
+                    <div className="fila-principal">
+                      <strong className="fila-titulo">
+                        <IconoDeMovimiento m={m} clase="fila-icono" />
+                        {tituloDeMovimiento(m)}
+                      </strong>
+                      <span className={`importe ${m.tipo === 'INGRESO' ? 'positivo' : 'negativo'}`}>
+                        {m.tipo === 'INGRESO' ? '+' : '−'}
+                        {mostrarImporte(m.monto)}
+                      </span>
+                    </div>
+                    <div className="fila-secundaria">
+                      <span>
+                        {detalleDeMovimiento(m).join(' · ')}
+                      </span>
+                      <span className="acciones">
+                        <button type="button" className="enlace" onClick={() => setFormulario({ abierto: true, movimiento: m })}>
+                          Editar
+                        </button>
+                        <button type="button" className="enlace peligro" onClick={() => borrar(m)}>
+                          Eliminar
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                </Fragment>
               ))}
             </ul>
           )}
@@ -171,122 +216,9 @@ function Lista({ mes, setMes, fechaNegocio }: { mes: string; setMes: (m: string)
   )
 }
 
-function FormularioMovimiento(props: {
-  inicial: Movimiento | null
-  fechaNegocio: string
-  categorias: Array<{ codigo: string; tipo: TipoMovimiento }>
-  alCancelar: () => void
-  alGuardar: () => void
-}) {
-  const { inicial, fechaNegocio, categorias } = props
-  const [tipo, setTipo] = useState<TipoMovimiento>(inicial?.tipo ?? 'GASTO')
-  const [monto, setMonto] = useState(inicial?.monto ?? '')
-  const [fecha, setFecha] = useState(inicial?.fecha ?? fechaNegocio)
-  const [categoria, setCategoria] = useState(inicial?.categoria ?? '')
-  const [deudaId, setDeudaId] = useState(inicial?.deudaId ? String(inicial.deudaId) : '')
-  const [concepto, setConcepto] = useState(inicial?.concepto ?? '')
-  const [error, setError] = useState<ApiError | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  const deudas = useCarga(() => svc.deudas(), [])
-  const categoriasDelTipo = categorias.filter((c) => c.tipo === tipo)
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setAviso(null)
-    const importe = normalizarImporte(monto)
-    if (!importe || Number(importe) <= 0) return setAviso('Escribe un monto mayor que cero, con hasta 2 decimales.')
-    const solicitud: MovimientoSolicitud = { tipo, monto: importe, fecha }
-    if (tipo === 'PAGO_DEUDA') {
-      if (!deudaId) return setAviso('Elige la deuda a la que corresponde el pago.')
-      solicitud.deudaId = Number(deudaId)
-    } else {
-      if (!categoria) return setAviso('Elige una categoría.')
-      solicitud.categoria = categoria
-    }
-    if (concepto.trim()) solicitud.concepto = concepto.trim()
-
-    setEnviando(true)
-    try {
-      if (inicial) await svc.reemplazarMovimiento(inicial.id, solicitud)
-      else await svc.crearMovimiento(solicitud)
-      props.alGuardar()
-    } catch (err) {
-      setError(aApiError(err))
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <form className="tarjeta" onSubmit={enviar}>
-      <h2>{inicial ? 'Editar movimiento' : 'Nuevo movimiento'}</h2>
-      <div className="rejilla-form">
-        <Campo etiqueta="Tipo">
-          <select
-            value={tipo}
-            onChange={(e) => {
-              setTipo(e.target.value as TipoMovimiento)
-              setCategoria('')
-            }}
-          >
-            {TIPOS.map((t) => (
-              <option key={t} value={t}>
-                {etiqueta(t)}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo etiqueta="Monto" ayuda="Hasta 2 decimales.">
-          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" required placeholder="0.00" />
-        </Campo>
-        <Campo etiqueta="Fecha" ayuda="No puede ser futura.">
-          <input type="date" value={fecha} max={fechaNegocio} onChange={(e) => setFecha(e.target.value)} required />
-        </Campo>
-        {tipo === 'PAGO_DEUDA' ? (
-          <Campo etiqueta="Deuda" ayuda="El pago no reduce por sí solo el saldo: actualízalo en Patrimonio.">
-            <select value={deudaId} onChange={(e) => setDeudaId(e.target.value)} required>
-              <option value="">Elige…</option>
-              {(deudas.datos ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nombre}
-                  {d.activa ? '' : ' (inactiva)'}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        ) : (
-          <Campo etiqueta="Categoría">
-            <select value={categoria} onChange={(e) => setCategoria(e.target.value)} required>
-              <option value="">Elige…</option>
-              {categoriasDelTipo.map((c) => (
-                <option key={c.codigo} value={c.codigo}>
-                  {etiqueta(c.codigo)}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        )}
-        <Campo etiqueta="Concepto (opcional)">
-          <input value={concepto} onChange={(e) => setConcepto(e.target.value)} maxLength={200} />
-        </Campo>
-      </div>
-      {tipo === 'PAGO_DEUDA' && deudas.datos?.length === 0 && (
-        <p className="caja info">Aún no tienes deudas registradas. Créalas primero en Patrimonio.</p>
-      )}
-      {aviso && <p className="caja alerta">{aviso}</p>}
-      <CajaError error={error} />
-      {error?.codigo === 'PERIODO_CERRADO' && <p className="caja info">Ese mes está cerrado. Reábrelo en Periodos para modificar sus movimientos.</p>}
-      <p className="acciones">
-        <button type="submit" disabled={enviando}>
-          {enviando ? 'Guardando…' : 'Guardar'}
-        </button>
-        <button type="button" className="secundario" onClick={props.alCancelar}>
-          Cancelar
-        </button>
-      </p>
-    </form>
-  )
+/** «Hoy», «Ayer» o la fecha, como encabezado de cada día de la lista. */
+function etiquetaDelDia(fecha: string, fechaNegocio: string): string {
+  if (fecha === fechaNegocio) return `Hoy · ${mostrarFecha(fecha)}`
+  if (fecha === fechaDeAyer(fechaNegocio)) return `Ayer · ${mostrarFecha(fecha)}`
+  return mostrarFecha(fecha)
 }

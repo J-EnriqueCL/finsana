@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      SOLO en el gemelo de depuración `comercialDepuracion` (copia del manifiesto comercial MÁS la actividad de autopruebas; nunca se publica). Internet existe aquí para el acceso con Supabase; la app personal
+      (release) y debug siguen sin ningún permiso. Es el ÚNICO permiso: Billing y el servicio de derechos llegan en bloques posteriores (S6, S8).
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:label="FinSana" tools:replace="android:label">
+        <!--
+          La ENTRADA ÚNICA es el acceso con cuenta. `MainActivity` (la pantalla de la app personal sobre la `finsana.db` heredada) se queda sin icono y
+          sin poder lanzarse desde fuera: se le quitan los filtros de intención y se deja NO exportada. Su código no se toca.
+        -->
+        <activity
+            android:name="com.finsana.app.MainActivity"
+            android:exported="false"
+            tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <activity
+            android:name="com.finsana.app.prueba.AccesoPruebaActivity"
+            android:exported="true"
+            android:label="FinSana"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pantalla de datos de la cuenta autenticada: solo la abre la propia app. -->
+        <activity
+            android:name="com.finsana.app.sesion.FinanzasPruebaActivity"
+            android:exported="false"
+            android:label="FinSana"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <!--
+          Autopruebas del derecho y de la exportación (SOLO en este gemelo de depuración, que no se publica): SIN icono y SIN filtros; se exporta PROTEGIDA con
+          `android.permission.DUMP` (solo el shell de adb). Usa UIDs simulados y bases temporales; nunca abre `finsana.db`.
+        -->
+        <activity
+            android:name="com.finsana.app.derechos.autopruebas.AutopruebasDerechosActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

@@ -20,5 +20,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    css: true, // la prueba de contraste lee styles.css real (?raw)
   },
 })

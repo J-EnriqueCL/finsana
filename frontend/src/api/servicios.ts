@@ -9,11 +9,14 @@ import type {
   DeudaNueva,
   Mes,
   Movimiento,
+  PerfilConsulta,
   MovimientoSolicitud,
+  BorradorPerfil,
   PaginaAnalisis,
   PaginaMovimientos,
   Pasivo,
   Periodo,
+  RequisitosAnalisis,
   ResumenPeriodo,
   SaldoPeriodo,
   SaldosSolicitud,
@@ -21,6 +24,7 @@ import type {
   TipoMovimiento,
   Usuario,
 } from './tipos'
+import type { ContadoresDeSugerencia, RegistroDeSugerencia } from '../util/usoDeSugerencia'
 
 /** Una función por endpoint REAL del backend (docs/api.md). No hay ninguna otra ruta. */
 
@@ -53,6 +57,8 @@ export const periodo = (mes: Mes) => get<Periodo>(`/periodos/${mes}`)
 export const resumenPeriodo = (mes: Mes) => get<ResumenPeriodo>(`/periodos/${mes}/resumen`)
 export const cerrarPeriodo = (mes: Mes) => post<Periodo>(`/periodos/${mes}/cerrar`)
 export const reabrirPeriodo = (mes: Mes) => post<Periodo>(`/periodos/${mes}/reabrir`)
+/** Qué falta para analizar un mes (solo lectura: no guarda, no cierra ni genera nada). */
+export const requisitosAnalisis = (mes: Mes) => get<RequisitosAnalisis>(`/periodos/${mes}/requisitos-analisis`)
 export const saldosSugeridos = (mes: Mes) => get<SaldosSugeridos>(`/periodos/${mes}/saldos/sugeridos`)
 export const declararSaldos = (mes: Mes, s: SaldosSolicitud) => put<SaldoPeriodo>(`/periodos/${mes}/saldos`, s)
 
@@ -78,3 +84,11 @@ export const calcularAnalisis = (mes: Mes) => post<Analisis>(`/periodos/${mes}/a
 export const analisisDelPeriodo = (mes: Mes, pagina = 0, tamano = 10) =>
   get<PaginaAnalisis>(`/periodos/${mes}/analisis`, { pagina, tamano })
 export const analisis = (id: number) => get<Analisis>(`/analisis/${id}`)
+
+// --- contadores de la sugerencia de categoría (alcance D; las rutas solo existen en la variante `prueba`, tras la capacidad `sugerencia`)
+export const usoDeSugerencia = () => get<ContadoresDeSugerencia>('/sugerencias/uso')
+export const registrarUsoDeSugerencia = (r: RegistroDeSugerencia) => post<void>('/sugerencias/uso', r)
+
+// --- perfil financiero
+export const perfil = () => get<PerfilConsulta>('/perfil')
+export const guardarPerfil = (p: BorradorPerfil) => put<PerfilConsulta>('/perfil', p)

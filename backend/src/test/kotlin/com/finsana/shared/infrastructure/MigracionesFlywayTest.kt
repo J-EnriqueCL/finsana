@@ -37,7 +37,7 @@ class MigracionesFlywayTest {
                 .locations("classpath:db/migration")
                 .load()
                 .migrate()
-            assertEquals(6, resultado.migrationsExecuted)
+            assertEquals(7, resultado.migrationsExecuted)
             assertTrue(resultado.success)
         }
     }
@@ -519,5 +519,27 @@ class MigracionesFlywayTest {
                 }
             }
         }
+    }
+
+    // --- V7: perfil financiero
+
+    private fun perfilSql(usuarioId: Long, gastos: Boolean = true, deudas: Boolean = true, reserva: Boolean = true, analisis: Boolean = true) =
+        "INSERT INTO perfil_financiero (usuario_id, enfoque, vista, explicacion, mod_gastos, mod_deudas, mod_reserva, mod_inversiones, " +
+            "mod_analisis, creado_en, actualizado_en) VALUES ($usuarioId, 'COMPLETO', 'DETALLADA', 'UNA_ACCION', $gastos, $deudas, $reserva, false, " +
+            "$analisis, now(), now())"
+
+    @Test
+    fun `V7 el perfil es uno por usuario, defiende sus reglas y se borra con el usuario`() {
+        val u = crearUsuario("perfil-v7@finsana.test")
+        ejecutar(perfilSql(u))
+        assertFailsWith<SQLException> { ejecutar(perfilSql(u)) } // una fila por usuario
+        val sinReglas = crearUsuario("perfil-v7-reglas@finsana.test")
+        assertFailsWith<SQLException> { ejecutar(perfilSql(sinReglas, gastos = false, analisis = false)) } // gastos siempre activo
+        assertFailsWith<SQLException> { ejecutar(perfilSql(sinReglas, deudas = false)) } // análisis requiere deudas
+        assertFailsWith<SQLException> { ejecutar(perfilSql(sinReglas, reserva = false)) } // y reserva
+        ejecutar(perfilSql(sinReglas, deudas = false, reserva = false, analisis = false))
+        assertFailsWith<SQLException> { ejecutar(perfilSql(999_999)) } // usuario inexistente
+        ejecutar("DELETE FROM usuario WHERE id = $u")
+        assertEquals(0, consultarEntero("SELECT count(*) FROM perfil_financiero WHERE usuario_id = $u"))
     }
 }

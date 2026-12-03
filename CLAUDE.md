@@ -1,6 +1,6 @@
 # FinSana
 
-Análisis financiero personal con lógica difusa. Backend Spring Boot + Kotlin; frontend React PWA (código escrito, sin compilar ni probar: falta Node.js).
+Análisis financiero personal con lógica difusa. Backend Spring Boot + Kotlin; frontend React PWA (compilado y probado con tsc, Vitest y build; Node 26.13.0).
 Visión y estado: [README.md](README.md) · [docs/ESTADO.md](docs/ESTADO.md) · [docs/frontend-pwa.md](docs/frontend-pwa.md)
 · [docs/contrato-dashboard.md](docs/contrato-dashboard.md).
 
@@ -36,16 +36,30 @@ cd backend
 ## Directorios
 
 - `backend/src/main/kotlin/com/finsana/{usuario,finanzas,difuso,shared}/{api,domain,infrastructure}`
+- `nucleo/src/main/kotlin/com/finsana/...`: núcleo compartido (Kotlin puro, **sin Spring ni JPA**, bytecode Java 17,
+  solo `kotlin-stdlib`), incluido desde el backend con `includeBuild("../nucleo")` (coordenada `com.finsana:finsana-nucleo`).
+  Mismos paquetes que en el backend. Contiene `difuso/domain/{ModeloDifuso,MotorDifusoService}.kt`, `shared/domain/{Excepciones,Transacciones}.kt`
+  y `finanzas/domain/{ParametrosModelo,Movimiento,Patrimonio,Periodo,Calculo,Puertos,Analisis,OperacionesPatrimonio,ResumenPeriodoService,GastoReferenciaService,PeriodoService,MovimientoService,IndicadorFinancieroService,GeneradorRecomendacionesPorReglas,AnalisisService}.kt`
+  (fases 1a, 1b, 2, 3 y 4, `docs/ESTADO.md` §11–17).
+  Los servicios del núcleo no llevan anotaciones: declaran su límite con el puerto `Transacciones` (`escritura`/`lectura` + `"Clase.metodo"`). En
+  el backend lo implementa `TransaccionesSpring`, que replica `@Transactional`, y los beans se declaran en `*Config`
+  (`ServiciosPatrimonioConfig`, `ServiciosConsultaPeriodoConfig`, `ServiciosPeriodoMovimientoConfig`, `ServiciosAnalisisConfig`). Una llamada interna
+  entre métodos públicos usa una función privada sin transacción (como la auto-invocación sin proxy). Ya no queda ningún servicio con `@Transactional`
+  en el backend. Kotlin no permite el *smart cast* sobre propiedades públicas de clases del
+  núcleo usadas desde el backend: usar `when (val x = ...)`. `verificacion-android/` (app aislada de verificación) consume el JAR del núcleo con `includeBuild("../nucleo")`, sin copiar el dominio
+  (`docs/ESTADO.md` §18); su `TransaccionesRegistradora` solo registra el uso del puerto: no valida atomicidad ni persistencia.
 - `backend/src/main/resources/db/migration` · `backend/src/main/resources/fuzzy/finsana.fcl`
-- `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; código escrito sin compilar: falta Node; ver `docs/frontend.md`)
+- `backend/src/test/kotlin/...` · `docs/` · `frontend/` (React+TS+Vite; compilado y probado; ver `docs/frontend.md`)
 
 ## Decisiones estables
 
 **Arquitectura**
 - Controladores sin lógica de negocio; DTOs en el borde HTTP; Bean Validation; `@RestControllerAdvice`.
 - Montos en `BigDecimal`. Dominio fuera de JPA/HTTP; adaptadores en `infrastructure`.
-- **Migraciones Flyway: nunca editar una ya aplicada.** V1–V6 están aplicadas en la base de uso (esquema v6); la siguiente
-  es V7. V6 fue evolutiva (renombró columnas y agregó restricciones) y aborta si hay datos en `analisis_financiero` o
+- **Migraciones Flyway: nunca editar una ya aplicada.** El repositorio llega a V7 (`perfil_financiero`, solo aditiva); la
+  siguiente es V8. Consta que V1–V6 se aplicaron a la base de uso (esquema v6, `docs/ESTADO.md` §5); **no consta en las notas
+  que V7 se haya aplicado a ella** (sí probada en pruebas: `docs/ESTADO.md`, «Perfil financiero, Etapa 1»). Tampoco editar V7.
+  V6 fue evolutiva (renombró columnas y agregó restricciones) y aborta si hay datos en `analisis_financiero` o
   `recomendacion`. Prohibido `DROP ... CASCADE`. Borrar tablas o columnas exige aprobación específica.
 
 **Motor difuso**
@@ -88,8 +102,8 @@ cd backend
 - Niveles (20/40/60/80 y 35/65) y umbrales de recomendaciones (36 % sobre ingreso neto, 3 y 6 meses, 10 % y 20 %) son
   **parámetros académicos**, no una escala validada; viven en `ParametrosModelo`. Cambiarlos o cambiar el FCL o los textos de
   recomendaciones exige subir `VersionModelo` y la huella fijada en las pruebas.
-- Protocolo de bloqueo: toda escritura sobre un mes toma `FOR UPDATE` de su cabecera (dos meses: orden ascendente); el
-  análisis toma los 3 meses anteriores (creando la cabecera si falta, porque `FOR UPDATE` no bloquea filas ausentes) y el
+- Protocolo de bloqueo: toda escritura sobre un mes toma `FOR NO KEY UPDATE` de su cabecera (dos meses: orden ascendente); el
+  análisis toma los 3 meses anteriores (creando la cabecera si falta, porque `FOR NO KEY UPDATE` no bloquea filas ausentes) y el
   analizado, en orden ascendente, antes de leer. No se afirma ausencia de interbloqueos.
 - La traza de reglas (grado de soporte) es intensidad de activación, no probabilidad; la explicación por indicadores va aparte.
 
@@ -100,7 +114,7 @@ cd backend
   son defensa adicional, no sustituyen la autorización.
 - **Autenticación (Módulo 4, `docs/seguridad.md`)**: Spring Security con **sesión HTTP en memoria + cookie `FINSANA_SESION`**
   (`HttpOnly`, `Secure` por defecto, `SameSite=Strict`, `Path=/`, sin `Domain`), inactividad 2 h (sin límite absoluto aún),
-  **sin JWT, refresh tokens, OAuth ni Redis**. Mismo origen y sin CORS. Migraciones: ninguna (esquema v6).
+  **sin JWT, refresh tokens, OAuth ni Redis**. Mismo origen y sin CORS. El Módulo 4 no añadió migraciones.
 - CSRF por doble envío: cookie `XSRF-TOKEN` + cabecera `X-XSRF-TOKEN`. El cliente pide `GET /api/v1/auth/csrf` al iniciar y tras
   `login` y `logout`, lo guarda en memoria y reintenta **solo** `403 CSRF_INVALIDO`, una vez. No es la cookie de sesión, ni
   garantía de origen, ni protección contra XSS.
@@ -126,4 +140,4 @@ cd backend
   sin filtrar correos, anti-abuso, HTTPS y proxies, límite absoluto de sesión, almacén de sesiones compartido.
 
 **Frontend/PWA**: el service worker cachea solo código; `/api/**` va siempre por red; sin datos financieros ni tokens en
-almacenamiento del navegador. Detalle en `docs/frontend-pwa.md`. Implementación y estado en `docs/frontend.md` (Node.js no instalado: nada del frontend verificado; no instalar Node global sin permiso).
+almacenamiento del navegador. Detalle en `docs/frontend-pwa.md`. Implementación y estado en `docs/frontend.md` (Node 26.13.0 disponible; frontend verificado con tsc, Vitest y build; no instalar ni actualizar Node global sin permiso).

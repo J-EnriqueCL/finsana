@@ -4,12 +4,14 @@ React + TypeScript + Vite + Recharts, PWA responsive. Cliente de la API existent
 backend**. Diseño de la PWA y decisiones de caché en [frontend-pwa.md](frontend-pwa.md); autenticación y CSRF en
 [seguridad.md](seguridad.md); rutas reales en [api.md](api.md).
 
-> ## ESTADO: código escrito, **NO compilado ni probado**
-> Node.js y npm **no están instalados** en la máquina donde se escribió (bloqueo registrado en
-> [ESTADO.md](ESTADO.md#5d-módulo-5-frontend-en-curso-autorizado-a-avanzar-sin-pausas-de-aprobación-el-2026-11-04)).
-> Las reglas de la sesión prohibían instalar herramientas globales, así que nadie ha ejecutado `npm install`, `tsc`, `vite build`,
-> `vitest` ni abierto la aplicación en un navegador. **Puede haber errores de tipos o de ejecución** que aparecerán en el primer
-> `npm run build`. No hay ninguna afirmación de "probado" en este documento.
+> ## ESTADO: compila y pasa 14 pruebas unitarias; **NO probado en navegador**
+> El 2026-11-04 (Node 26.13.0, npm 11.20.0) se ejecutaron `npm install`, `typecheck` (tras corregir 2 errores de tipos en
+> `Patrimonio.tsx`), `npm test` (14/14) y `npm run build` (OK). Después se subieron `vite` a 6.4.5, `vitest` a 4.1.12 y
+> `react-router-dom` a 7.18.5 por avisos de seguridad; repetidas las comprobaciones: mismos resultados y `npm audit` con
+> 0 vulnerabilidades (también con `--omit=dev`). Detalle en
+> [ESTADO.md](ESTADO.md#5d-módulo-5-frontend-compila-y-pasa-sus-14-pruebas-automatizadas-pruebas-de-navegador-pendientes).
+> **Sigue sin verificar** todo lo que requiere navegador y backend: flujos de pantalla, CSRF real, gráficas, PWA. Las notas de este
+> documento sobre comportamiento describen el diseño, no una prueba.
 
 ## Comandos
 
@@ -130,7 +132,7 @@ parámetros vacíos; nombre de cabecera. `src/util/formato.test.ts` (5 casos): i
 
 ## Pendientes y bloqueos
 
-1. **Node.js/npm ausentes** (bloqueo): instalar y ejecutar `npm install`, `npm run typecheck`, `npm test`, `npm run build`; corregir lo que salga.
+1. ~~Node.js/npm ausentes~~ Resuelto el 2026-11-04: instalación, typecheck, pruebas y build ejecutados (ver ESTADO.md). Avisos de `npm audit` resueltos con vite 6 / vitest 4 / react-router-dom 7 (0 vulnerabilidades). Recharts 2.x queda como está (obsoleto, sin avisos).
 2. Probar en navegador: registro, login, CSRF (token anterior inválido tras login y logout), movimientos, cierre/reapertura, saldos, análisis.
 3. Verificar PWA: instalación (Chrome Android, Safari iOS, Chrome/Edge de escritorio), Cache Storage sin `/api/**`, Lighthouse.
 4. Decidir el modo de servir en producción (sección anterior) y la CSP.

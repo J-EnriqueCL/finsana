@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App de VERIFICACIÓN aislada (no es la app FinSana). Sin permisos: ni internet ni acceso a datos personales.
+  Solo lee sus propios recursos (vectores sintéticos) y escribe el informe en su almacenamiento interno.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:label="FinSana · verificación de vectores"
+        android:largeHeap="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name="com.finsana.verificacion.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|density|fontScale"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

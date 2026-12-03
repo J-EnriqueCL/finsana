@@ -1,4 +1,5 @@
 import type { CsrfRespuesta, ErrorApi, DetalleError } from './tipos'
+import { puenteNativo, solicitarNativo } from './transporte'
 
 /**
  * Cliente HTTP de la API (mismo origen, cookie de sesión HttpOnly). Reglas (docs/seguridad.md, sección 5):
@@ -75,7 +76,12 @@ async function enviar(metodo: Metodo, url: string, cuerpo: unknown, csrf: string
 
   const control = new AbortController()
   const temporizador = setTimeout(() => control.abort(), TIMEOUT_MS)
+  // En la app Android la petición viaja por el puente nativo (sin servidor); en el navegador, por fetch.
+  const nativo = puenteNativo()
   try {
+    if (nativo) {
+      return await solicitarNativo(nativo, metodo, url, cuerpo === undefined ? undefined : JSON.stringify(cuerpo), control.signal)
+    }
     return await fetch(url, {
       method: metodo,
       headers: cabeceras,
@@ -89,7 +95,7 @@ async function enviar(metodo: Metodo, url: string, cuerpo: unknown, csrf: string
     if (e instanceof DOMException && e.name === 'AbortError') {
       throw new ApiError(0, CODIGO_TIMEOUT, 'La solicitud tardó demasiado. No se sabe si se aplicó; revisa antes de repetir.')
     }
-    throw new ApiError(0, CODIGO_RED, 'No hay conexión con el servidor.')
+    throw new ApiError(0, CODIGO_RED, nativo ? 'No se pudo comunicar con la aplicación.' : 'No hay conexión con el servidor.')
   } finally {
     clearTimeout(temporizador)
   }

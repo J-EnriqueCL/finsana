@@ -39,7 +39,7 @@ class OperacionesPatrimonioTest {
     // --- Deudas
 
     private val deudas = mockk<DeudaRepositorio>()
-    private val servicioDeudas = DeudaService(deudas, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioDeudas = DeudaService(deudas, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val deuda = Deuda(7, usuario, bd("5000"), bd("500"), true, "Tarjeta", TipoDeuda.TARJETA_CREDITO, bd("45"))
 
     @Test
@@ -84,7 +84,7 @@ class OperacionesPatrimonioTest {
     // --- Activos y reserva
 
     private val activos = mockk<ActivoRepositorio>()
-    private val servicioActivos = ActivoService(activos, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioActivos = ActivoService(activos, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val liquido = Activo(3, usuario, TipoActivo.LIQUIDO, bd("1000"), false, "Cuenta")
     private val inversion = Activo(4, usuario, TipoActivo.INVERSION, bd("1000"), false, "Fondo")
 
@@ -127,7 +127,7 @@ class OperacionesPatrimonioTest {
     // --- Pasivos
 
     private val pasivos = mockk<PasivoRepositorio>()
-    private val servicioPasivos = PasivoService(pasivos, reloj(MEDIODIA_3_NOV_2026))
+    private val servicioPasivos = PasivoService(pasivos, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
 
     @Test
     fun `un pasivo ajeno es indistinguible de uno inexistente`() {
@@ -145,7 +145,7 @@ class OperacionesPatrimonioTest {
     @Test
     fun `la consulta resume todo el conjunto filtrado y no la pagina`() {
         val movimientos = mockk<MovimientoRepositorio>()
-        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026))
+        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
         val filtro = FiltroMovimientos(mes = java.time.YearMonth.of(2026, 11))
         every { movimientos.listar(usuario, filtro, 0, 2) } returns Pagina(emptyList(), total = 5, pagina = 0, tamano = 2)
         every { movimientos.totalesFiltrados(usuario, filtro) } returns listOf(
@@ -167,7 +167,7 @@ class OperacionesPatrimonioTest {
     @Test
     fun `una consulta sin resultados tiene resumen en cero`() {
         val movimientos = mockk<MovimientoRepositorio>()
-        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026))
+        val servicio = MovimientoService(movimientos, mockk(), mockk(), reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
         every { movimientos.listar(usuario, any(), 0, 20) } returns Pagina(emptyList(), 0, 0, 20)
         every { movimientos.totalesFiltrados(usuario, any()) } returns emptyList()
 

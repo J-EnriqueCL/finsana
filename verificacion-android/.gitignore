@@ -1,0 +1,14 @@
+# Rutas locales de esta PC (SDK y JDK): nunca en Git.
+/local.properties
+
+# Artefactos y cachés de compilación (el .gitignore raíz ya cubre build/, .gradle/ y .kotlin/).
+/build/
+/app/build/
+/.gradle/
+/.kotlin/
+*.apk
+*.aab
+*.idsig
+
+# Informes descargados del teléfono.
+/informes/

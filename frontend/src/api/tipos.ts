@@ -291,3 +291,74 @@ export interface Analisis {
   }
   recomendaciones: Recomendacion[]
 }
+
+// --- requisitos del análisis (solo lectura: GET /periodos/{mes}/requisitos-analisis)
+export type FuenteReferencia = 'PROMEDIO_TRES_MESES_CERRADOS' | 'ESTIMADO_USUARIO' | 'FALTA_ESTIMADO'
+export type RevisionGastoBasico = 'BASICO_SUGERIDO' | 'POR_REVISAR'
+
+export interface RequisitosAnalisis {
+  mes: Mes
+  mesTerminado: boolean
+  estado: EstadoPeriodo
+  cerradoEn: string | null
+  fechaSaldoEsperada: Fecha
+  movimientos: {
+    cantidad: number
+    ingresosNetos: Decimal
+    gastosConsumo: Decimal
+    pagosDeudaReales: Decimal
+    egresosTotales: Decimal
+    excedente: Decimal
+  }
+  saldos: SaldoPeriodo | null
+  suficiencia: { suficiente: boolean; motivos: Motivo[] }
+  historial: {
+    meses: Array<{ mes: Mes; estado: EstadoPeriodo | null }>
+    todosCerrados: boolean
+    promedioEsencial: Decimal | null
+  }
+  gastosBasicosDelMes: {
+    total: Decimal
+    porCategoria: Array<{ categoria: string; revision: RevisionGastoBasico; total: Decimal; cantidad: number }>
+  }
+  referencia: {
+    fuente: FuenteReferencia
+    disponible: boolean
+    metodo: 'PROMEDIO_TRES_MESES_CERRADOS' | 'ESTIMADO_USUARIO' | null
+    mesesUtilizados: Mes[]
+    gastoEsencialMensual: Decimal | null
+    cuotasPrevistas: Decimal | null
+    gastoReferenciaMensual: Decimal | null
+    motivo: string | null
+    mensaje: string | null
+  }
+  puedeAnalizar: boolean
+  motivos: Motivo[]
+  listoParaCerrar: boolean
+}
+
+// --- perfil financiero (solo preferencias: no cambia fórmulas, resultados ni recomendaciones)
+export type EnfoqueFinanciero = 'CONTROL_GASTOS' | 'DEUDAS' | 'RESERVA' | 'AHORRO' | 'COMPLETO'
+export type VistaPreferida = 'SENCILLA' | 'DETALLADA'
+export type NivelExplicacion = 'UNA_ACCION' | 'VARIAS_OPCIONES' | 'SOLO_ALERTAS'
+export type ModuloPerfil = 'moduloGastos' | 'moduloDeudas' | 'moduloReserva' | 'moduloInversiones' | 'moduloAnalisis'
+
+export interface BorradorPerfil {
+  enfoque: EnfoqueFinanciero
+  vista: VistaPreferida
+  explicacion: NivelExplicacion
+  moduloGastos: boolean
+  moduloDeudas: boolean
+  moduloReserva: boolean
+  moduloInversiones: boolean
+  moduloAnalisis: boolean
+}
+export interface Perfil extends BorradorPerfil {
+  creadoEn: string
+  actualizadoEn: string
+}
+/** `configurado: false` y `perfil: null` = sin perfil: la app se comporta como siempre. */
+export interface PerfilConsulta {
+  configurado: boolean
+  perfil: Perfil | null
+}

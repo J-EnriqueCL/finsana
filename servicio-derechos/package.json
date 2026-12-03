@@ -1,0 +1,12 @@
+{
+  "name": "finsana-servicio-derechos",
+  "private": true,
+  "type": "module",
+  "description": "Servicio de derechos de FinSana (alcance B, S6): funciones de Supabase Edge Functions. Sin dependencias: el nucleo es TypeScript puro y se prueba con Node.",
+  "scripts": {
+    "test": "node --test pruebas/"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14"
+  }
+}

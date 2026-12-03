@@ -1,0 +1,9 @@
+# Secretos locales de las funciones: nunca en Git.
+supabase/functions/.env
+.env
+node_modules/
+
+# Herramientas portables (Deno, CLI de Supabase): binarios descargados, nunca en Git.
+.herramientas/
+supabase/.temp/
+supabase/.branches/

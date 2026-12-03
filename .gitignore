@@ -12,7 +12,25 @@ build/
 # Frontend
 node_modules/
 dist/
+# Construcción del frontend con el chat financiero (solo variante prueba): la genera `npm run build:prueba`.
+dist-prueba/
 
 # Entorno local
 .env
 *.log
+
+# 4.7: evidencia cruda (capturas, volcados de adb, registros) y secretos locales
+evidencia-4.7/
+.env.*
+!.env.example
+*.pem
+*.key
+usuarios-e2e.txt
+
+# Notas locales de Claude Code y temporales del CLI de Supabase.
+.claude/tarea-noche.txt
+servicio-derechos/supabase/.temp/
+
+# Artefactos de compilacion del backend y del nucleo.
+backend/bin/
+nucleo/bin/

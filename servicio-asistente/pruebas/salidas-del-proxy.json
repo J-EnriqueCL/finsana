@@ -1,0 +1,116 @@
+[
+  {
+    "caso": "marzo de 2027",
+    "pregunta": "¿Qué pasa si gasto {IMPORTE_1} en marzo de 2027?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2027",
+        "mes": "3"
+      }
+    }
+  },
+  {
+    "caso": "mes actual (noviembre de 2026)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en noviembre de 2026?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2026",
+        "mes": "11"
+      }
+    }
+  },
+  {
+    "caso": "mes pasado (octubre de 2026)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en octubre de 2026?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2026",
+        "mes": "10"
+      }
+    }
+  },
+  {
+    "caso": "diciembre a enero (enero de 2027)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en enero de 2027?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2027",
+        "mes": "1"
+      }
+    }
+  },
+  {
+    "caso": "justo 24 meses (noviembre de 2028)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en noviembre de 2028?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2028",
+        "mes": "11"
+      }
+    }
+  },
+  {
+    "caso": "25 meses (diciembre de 2028)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en diciembre de 2028?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2028",
+        "mes": "12"
+      }
+    }
+  },
+  {
+    "caso": "mucho mas de 24 meses (enero de 2099)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en enero de 2099?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2099",
+        "mes": "1"
+      }
+    }
+  },
+  {
+    "caso": "resolver fecha (diciembre de 2026)",
+    "pregunta": "¿Qué mes es diciembre de 2026?",
+    "propuesta": {
+      "herramienta": "resolver_fecha",
+      "parametros": {
+        "anio": "2026",
+        "mes": "12"
+      }
+    }
+  },
+  {
+    "caso": "mes sin anio (ambigua)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} en marzo?",
+    "propuesta": {
+      "herramienta": "fuera_de_lista",
+      "parametros": {}
+    }
+  },
+  {
+    "caso": "dentro de 4 meses (sin fecha de calendario)",
+    "pregunta": "¿Puedo gastar {IMPORTE_1} dentro de 4 meses?",
+    "propuesta": {
+      "herramienta": "simular_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "meses": "4"
+      }
+    }
+  }
+]

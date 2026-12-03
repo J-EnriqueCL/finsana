@@ -24,7 +24,7 @@ class ResumenPeriodoServiceTest {
 
     private val movimientos = mockk<MovimientoRepositorio>()
     private val periodos = mockk<PeriodoRepositorio>()
-    private val servicio = ResumenPeriodoService(movimientos, periodos, reloj(MEDIODIA_3_NOV_2026))
+    private val servicio = ResumenPeriodoService(movimientos, periodos, reloj(MEDIODIA_3_NOV_2026), TransaccionesDirectas)
     private val usuario = 1L
     private val octubre = YearMonth.of(2026, 10)
 

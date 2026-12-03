@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      SOLO en la variante `prueba` (com.finsana.app.prueba). Internet existe únicamente aquí (acceso con Supabase); el manifiesto de la app personal
+      (release) y el de debug siguen sin ningún permiso.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:label="FinSana Prueba" tools:replace="android:label">
+        <!--
+          ETAPA 3: la ENTRADA ÚNICA de la variante. `MainActivity` (la pantalla de la app personal sobre la `finsana.db` heredada, con su propio
+          `Composicion.servicios`) se queda sin icono y sin poder lanzarse desde fuera: aquí se le quitan los filtros de intención y se deja
+          NO exportada. Su código no se toca.
+        -->
+        <activity
+            android:name="com.finsana.app.MainActivity"
+            android:exported="false"
+            tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <activity
+            android:name="com.finsana.app.prueba.AccesoPruebaActivity"
+            android:exported="true"
+            android:label="FinSana Prueba"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pantalla de datos de la cuenta autenticada: solo la abre la propia app. -->
+        <activity
+            android:name="com.finsana.app.sesion.FinanzasPruebaActivity"
+            android:exported="false"
+            android:label="FinSana Prueba"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <!--
+          Autopruebas de la infraestructura de cuentas y de la sesión. SIN icono y SIN filtros de intención: no aparece en la interfaz ni se activa
+          desde ella. Una actividad NO exportada no puede lanzarse ni desde `adb shell am start` (comprobado: SecurityException), así que se exporta
+          PROTEGIDA con `android.permission.DUMP`, que en la práctica solo posee el shell de adb y no una app normal. Usa UIDs simulados y bases
+          temporales; nunca abre `finsana.db`.
+        -->
+        <activity
+            android:name="com.finsana.app.cuentas.autopruebas.AutopruebasCuentasActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

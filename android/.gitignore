@@ -1,0 +1,28 @@
+# Rutas locales de esta PC (SDK, JDK y, más adelante, la clave de firma): nunca en Git.
+/local.properties
+*.keystore
+*.jks
+
+# Artefactos y cachés de compilación.
+/build/
+/app/build/
+/.gradle/
+/.kotlin/
+*.apk
+*.aab
+*.idsig
+
+# Copia del frontend construido (la genera compilar.ps1 desde ../frontend).
+/app/src/main/assets/www/
+
+# Copia del frontend CON el chat financiero, solo para la variante prueba (la genera compilar.ps1; se entrega por encima de la anterior).
+/app/src/prueba/assets/www/
+
+# Informes de las autopruebas en el emulador.
+/informes/
+
+# Datos de la clave de firma propia (rutas y contraseñas): nunca en Git. Ver FIRMA.md.
+/firma.properties
+
+# Datos de la clave de firma de la variante comercial (clave propia, distinta de la personal): nunca en Git.
+/firma-comercial.properties
