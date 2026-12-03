@@ -44,7 +44,7 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 | T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | **Hecha** (§5) |
 | T2 | E2: autopruebas en el emulador (personal, `prueba`, `comercialDepuracion`), con Supabase ficticio | **Hecha** (§5) |
 | T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | **Comprobada: FALLA al 150 %** (§5); arreglo pendiente de DP6 |
-| T4 | E4: investigar `cuestionario-atras` | Pendiente |
+| T4 | E4: investigar `cuestionario-atras` | **Investigado: no se reprodujo; causa sin determinar** (§5) |
 
 Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
 renglón y dentro del hueco, y objetivos táctiles de 44 px.
@@ -84,3 +84,32 @@ renglón y dentro del hueco, y objetivos táctiles de 44 px.
   - **Hallazgo sobre pruebas existentes (leído):** `alcance-e-p4.mjs` comprueba «dentro del hueco» contra esa misma caja
     `.dona-centro` (y `alcance-e-p5.mjs` igual), así que esa aserción no detectaría un total sobre el anillo. No los modifiqué.
   - No se cambió ningún archivo de producto.
+- 2026-12-03, **T4 (medido):** `cuestionario-atras.mjs` en el emulador Pixel_9 (Android 17, WebView 157.0.8103.50, navegación por
+  gestos, 34 minutos encendido tras un arranque en frío): **5 de 5 en dos pasadas seguidas**. No se reprodujo y **la causa sigue
+  sin determinar**. No se cambió nada.
+  - Documentado antes: falló en 2 de 5 pasos («Atrás» desde la bienvenida y desde Inicio no manda la app a segundo plano), también
+    sin P5 (`alcance-e.md` §8.4); falla con el emulador encendido muchas horas y pasa tras arrancarlo en frío
+    (`bitacora-alcances.md` §4; `rediseno.md` §10).
+  - Leído: los dos pasos que fallaban son los únicos que esperan la rama `moveTaskToBack` de `FinanzasPruebaActivity.retroceder`,
+    que solo se toma si `canGoBack()` es falso; el guion deduce el primer plano de `dumpsys activity activities`.
+  - **Inferencia, no comprobada:** la causa estaría en una entrada de historial sobrante en esa situación o en esa detección del
+    primer plano. Para distinguirlas habría que registrar, en el momento de un fallo, `history.length`, la ruta y la salida de
+    `dumpsys`.
+
+## 6. Parada (2026-12-03)
+
+**Motivo:** no quedan tareas sin una decisión o un permiso pendiente. No hubo aviso de límite de uso.
+
+**Hecho:** T1 (línea base), T2 (autopruebas), T3 (comprobación al 150 %: falla; sin arreglo) y T4 (no reproducido). En D no se
+implementó nada.
+
+**Pendiente:** E1 (DP1), E5 y E6 (DP2), E7 (DP3), E8 (DP4), arreglo del 150 % (DP6), D (DP5), E10 (solo la usuaria) y E9 (cuando
+se toquen esas pantallas).
+
+**Efectos fuera del repositorio:** en el emulador se actualizaron con `install -r` las apps personal (`debug`), `prueba` y
+`comercialDepuracion`; las dos últimas quedan con configuración de Supabase ficticia. La app `prueba` conserva cuentas y datos
+ficticios nuevos. No se borró ningún dato ni se desinstaló nada. La escala de letra quedó en 1.0 y el emulador apagado. El
+teléfono físico no se usó.
+
+**No ejecutado:** backend (Docker no estaba en marcha), servicios de Node, resto de guiones de interfaz, APK `release`.
+`docs/MAESTRO.md` no se actualizó con esta rama.
