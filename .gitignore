@@ -27,6 +27,10 @@ evidencia-4.7/
 *.key
 usuarios-e2e.txt
 
+# Notas locales de Claude Code y temporales del CLI de Supabase.
+.claude/tarea-noche.txt
+servicio-derechos/supabase/.temp/
+
 # Artefactos de compilacion del backend y del nucleo.
 backend/bin/
 nucleo/bin/
