@@ -3,7 +3,7 @@
 // Criterios (los ya documentados en §7.3 y §8.4): sin desbordamiento horizontal, el total del centro de cada dona en un solo renglón y dentro del hueco, y
 // objetivos táctiles de al menos 44 px. «Dentro del hueco» se mide contra el círculo interior DIBUJADO (radio interior = 62 % del exterior, como en
 // DonaDePorciones.tsx), no contra la caja `.dona-centro`, que ocupa todo el gráfico. Cambia la escala de letra del dispositivo y la restaura al terminar.
-// ESTADO el 2026-12-03: con ESCALA=1.5 FALLA (el total se monta sobre el anillo; ver docs/progreso-d-e.md, DP6).
+// Además, con letra normal (ESCALA <= 1) el total NO debe llevar ninguna escala: quedan los tamaños base de §7.3. El rótulo del centro se mide solo como dato.
 // Uso: node e2e/cuentas-letra-grande.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.5)
 import path from 'node:path'
 import { Guion, afirmar, dormir } from './cdp.mjs'
@@ -73,7 +73,11 @@ const centro = (dona) =>
     const medio = (r.top + r.bottom) / 2
     const dx = Math.max(Math.abs(r.left - cx), Math.abs(r.right - cx))
     const dy = Math.max(Math.abs(medio - alto / 2 - cy), Math.abs(medio + alto / 2 - cy))
-    return { texto: t.textContent, clase: t.className, letra: parseFloat(getComputedStyle(t).fontSize), renglones: lineas.length, ancho: Math.round(r.width), diametroDelHueco: Math.round(2 * radio), sobra: Math.round(Math.hypot(dx, dy) - radio) }
+    // informativo: el rótulo, renglón por renglón
+    const rotulo = document.createRange()
+    rotulo.selectNodeContents(raiz.querySelector('.dona-centro small'))
+    const sobraRotulo = Math.max(...[...rotulo.getClientRects()].map((x) => Math.hypot(Math.max(Math.abs(x.left - cx), Math.abs(x.right - cx)), Math.abs((x.top + x.bottom) / 2 - cy)) - radio))
+    return { sobraDelRotulo: Math.round(sobraRotulo), escalaAplicada: t.style.transform, texto: t.textContent, clase: t.className, letra: parseFloat(getComputedStyle(t).fontSize), renglones: lineas.length, ancho: Math.round(r.width), diametroDelHueco: Math.round(2 * radio), sobra: Math.round(Math.hypot(dx, dy) - radio) }
   })()`)
 /** Informativo (no es un criterio documentado): renglones que ocupan el nombre y el importe en cada fila de las leyendas. */
 const leyendas = () =>
@@ -103,6 +107,7 @@ async function comprobar(captura) {
   if (medido.desborde > 0) mal.push(`desplazamiento horizontal de ${medido.desborde}px`)
   for (const k of ['activos', 'deudas']) {
     if (medido[k].renglones !== 1) mal.push(`el total de ${k} ocupa ${medido[k].renglones} renglones`)
+    if (Number(ESCALA) <= 1 && medido[k].escalaAplicada) mal.push(`con letra normal el total de ${k} no debía escalarse (${medido[k].escalaAplicada})`)
     if (medido[k].sobra > 0) mal.push(`el total de ${k} (${medido[k].ancho}px) se mete ${medido[k].sobra}px en el anillo (hueco de ${medido[k].diametroDelHueco}px)`)
   }
   if (medido.chicos.length) mal.push('objetivos de menos de 44px: ' + JSON.stringify(medido.chicos))

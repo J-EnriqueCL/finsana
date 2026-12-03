@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
+import { HUECO_PORCENTAJE, useAjusteDelTotal } from '../diseno/ajusteDelTotal'
 import { textoAccesibleDelPastel, type Pastel, type Porcion } from '../diseno/pastel'
 import { mostrarImporte } from '../util/formato'
 
@@ -36,17 +37,20 @@ export default function DonaDePorciones({ pastel, textos = TEXTOS_DE_SALIDAS }: 
   const alternar = (clave: string) => setElegida((actual) => (actual === clave ? null : clave))
   const datos = pastel.porciones.map((p) => ({ clave: p.clave, valor: Number(p.centavos) })) // solo para dibujar
   const porcion = pastel.porciones.find((p) => p.clave === elegida) ?? null
+  const grafico = useRef<HTMLDivElement>(null)
+  const total = useRef<HTMLElement>(null)
+  useAjusteDelTotal(grafico, total, mostrarImporte(pastel.total))
 
   return (
     <div className="dona" data-dona={textos.clave}>
-      <div className="dona-grafico" role="img" aria-label={textoAccesibleDelPastel(pastel, mostrarImporte, textos.encabezado)}>
+      <div ref={grafico} className="dona-grafico" role="img" aria-label={textoAccesibleDelPastel(pastel, mostrarImporte, textos.encabezado)}>
         <ResponsiveContainer width="100%" height={240}>
           <PieChart>
             <Pie
               data={datos}
               dataKey="valor"
               nameKey="clave"
-              innerRadius="62%"
+              innerRadius={`${HUECO_PORCENTAJE}%`}
               outerRadius="100%"
               startAngle={90}
               endAngle={-270}
@@ -63,7 +67,7 @@ export default function DonaDePorciones({ pastel, textos = TEXTOS_DE_SALIDAS }: 
         </ResponsiveContainer>
         <div className="dona-centro" aria-hidden="true">
           <small>{textos.centro}</small>
-          <strong className={`tam-${tamanoDelTotal(mostrarImporte(pastel.total))}`}>{mostrarImporte(pastel.total)}</strong>
+          <strong ref={total} className={`tam-${tamanoDelTotal(mostrarImporte(pastel.total))}`}>{mostrarImporte(pastel.total)}</strong>
         </div>
       </div>
 

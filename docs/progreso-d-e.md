@@ -43,8 +43,24 @@ E tiene entregadas las tandas 1 y 2 (con P4) y la 3 (P5); P3 está descartada (`
 |---|---|---|
 | T1 | Línea base en la rama: Vitest, tipos y pruebas JVM de las cuatro variantes | **Hecha** (§5) |
 | T2 | E2: autopruebas en el emulador (personal, `prueba`, `comercialDepuracion`), con Supabase ficticio | **Hecha** (§5) |
-| T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | **Comprobada: FALLA al 150 %** (§5); arreglo pendiente de DP6 |
+| T3 | E3: comprobar «Mis cuentas» con letra al 150 % en la variante `prueba`, sin borrar datos | **Comprobada: fallaba al 150 %; total corregido (T5)** |
 | T4 | E4: investigar `cuestionario-atras` | **Investigado: no se reprodujo; causa sin determinar** (§5) |
+
+
+### Segunda ronda (2026-12-03), con las decisiones de la usuaria
+
+| Decisión | Contenido |
+|---|---|
+| DP6 | **Decidida:** achicar el total del centro según el hueco; no agrandar la dona ni cambiar la leyenda; en escala 1.0 se mantienen los tamaños de `alcance-e.md` §7.3 |
+| DP2 | **Decidida:** `pm clear` permitido solo en el emulador, solo para la app personal y solo cuando el guion lo necesite |
+| DP1, DP3 | Sin decidir: no se implementan |
+| DP4 | Sin aprobar: los textos no se cambian |
+
+| Tarea | Contenido | Estado |
+|---|---|---|
+| T5 | Corregir el total del centro al 150 % | **Hecha** (§5) |
+| T6 | Proponer el alcance de D con opciones cerradas, sin implementar | Pendiente |
+| T7 | Seguir con E en lo que no dependa de DP1, DP3 o DP4 | Pendiente |
 
 Criterios de T3, tomados de `alcance-e.md` §7.3 y §8.4: sin desbordamiento horizontal, total del centro de cada dona en un solo
 renglón y dentro del hueco, y objetivos táctiles de 44 px.
@@ -58,6 +74,7 @@ renglón y dentro del hueco, y objetivos táctiles de 44 px.
 | DP3 | Qué archivo de respaldo v3 usar con `restaurar-v3` | El guion exige su ruta |
 | DP4 | Aprobar o ajustar los textos provisionales de E | Decisión de producto |
 | DP6 | Qué hacer con «Mis cuentas» al 150 %: (a) el total del centro se mete en el anillo; (b) las leyendas parten el nombre en hasta 10 renglones y el importe en 2. Posibles caminos: achicar el total según el hueco, agrandar la dona, otra disposición de la leyenda con letra grande, o aceptarlo como límite | Los tamaños del total están fijados en `alcance-e.md` §7.3 y la disposición de la leyenda no tiene regla para letra grande: cualquier arreglo es una decisión de diseño |
+| DP7 | Con letra al 150 %, el **rótulo** del centro («Todo lo que tienes») se monta unos 11 a 12 px sobre el anillo en la dona de activos | DP6 trata solo el total; no hay regla para el rótulo |
 | DP5 | Documento de alcance de D, y dentro de él: lista de palabras clave por categoría; dónde y cómo se muestra la sugerencia; cómo se registra «aceptada sin corregir» sin sacar datos del teléfono; margen fijado de antemano; límite de tamaño y batería; cómo medir el volumen de movimientos | `bitacora-alcances.md` §8.7 exige el documento; nada de esto está especificado |
 
 ## 5. Registro
@@ -113,3 +130,15 @@ teléfono físico no se usó.
 
 **No ejecutado:** backend (Docker no estaba en marcha), servicios de Node, resto de guiones de interfaz, APK `release`.
 `docs/MAESTRO.md` no se actualizó con esta rama.
+
+### Registro de la segunda ronda
+
+- 2026-12-03, **T5 (medido):** archivo nuevo `frontend/src/diseno/ajusteDelTotal.ts`: mide el total y, **solo si no cabe** en el
+  círculo interior, lo achica con una escala (nunca lo agranda). Lo usa `DonaDePorciones` (las tres donas). Sin cambios en la
+  dona ni en la leyenda. Vitest **829 de 829** (6 nuevas) y tipos sin errores.
+  - Emulador, variante `prueba`, `cuentas-letra-grande.mjs`: **escala 1.5, 3 de 3** en dos ejecuciones (escalas aplicadas
+    entre 0.81 y 0.96; el total queda 2 px dentro del hueco). **Escala 1.0, 3 de 3** en dos ejecuciones y sin ninguna escala
+    aplicada. La primera ejecución a 1.0, justo después de reinstalar, falló antes de medir: el acceso intentó resolver el
+    servidor ficticio, es decir, el Supabase simulado no estaba instalado en ese proceso; no se reprodujo.
+  - Sigue igual a 150 %: la leyenda parte nombres (hasta 10 renglones) e importes (2), por la decisión de no cambiarla; y el
+    rótulo del centro se monta sobre el anillo (DP7). El guion mide ambos como dato, sin exigirlos.
