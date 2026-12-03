@@ -227,3 +227,33 @@ el total, solo si no cabe); la leyenda **no se cambia**, solo se analiza; D sigu
   | D. Aceptarlo como límite | Se documenta | Sin trabajo | Con importes enormes la leyenda es poco legible |
 
   Abreviar los importes queda descartado: `alcance-e.md` §2 exige mostrar las cadenas originales. **Recomendación: A.**
+- **R4, regresión de cierre (medido), con el producto final de la rama:** `movimientos-cuentas-c5` 8 de 8, `modulos-prueba` 17 de
+  17, `respaldo` 10 de 10 y `release.mjs` **6 de 6** sobre un APK `release` nuevo (1,501,262 bytes). Después se repuso el APK de
+  depuración.
+
+## 9. Parada de la tercera ronda (2026-12-03)
+
+**Motivo:** no queda nada de E que esté definido y no dependa de una decisión. Ninguna prueba falló dos veces seguidas y no hubo
+aviso de límite de uso.
+
+**Pendiente de E:**
+
+| # | Estado |
+|---|---|
+| E1 migrar `components/ui.tsx` | Espera DP1 |
+| E3 letra al 150 % | Total y rótulo corregidos; la leyenda espera decisión (R3) |
+| E4 `cuestionario-atras` | No reproducido; causa sin determinar |
+| E5 `release.mjs` | Aprobado, 6 de 6 |
+| E7 `restaurar-v3` | Espera DP3 |
+| E8 textos provisionales | Esperan DP4 |
+| E9 capturas de dos pantallas | Condicional; no se tocaron |
+| E10 TalkBack y teléfono real | Solo la usuaria |
+
+**D:** sin implementar; espera la aprobación de `propuesta-alcance-d.md` (DP5).
+
+**No ejecutado en esta ronda:** pruebas JVM (no cambió Kotlin), backend, servicios de Node, el resto de guiones de interfaz y el
+teléfono físico.
+
+**Efectos fuera del repositorio:** emulador apagado. App personal en depuración con los datos ficticios de `respaldo`; `prueba` con
+la corrección y cuentas ficticias nuevas. Red y escala de letra restauradas. `respaldo.mjs` crea carpetas temporales en la
+carpeta temporal de Windows, que no borré.
