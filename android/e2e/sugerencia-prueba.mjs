@@ -157,7 +157,7 @@ try {
   await g.paso('«Mi perfil» muestra los números', async () => {
     await p().evaluar("location.hash = '#/mi-perfil'")
     const t = await p().esperarTexto('Sugerencias de categoría')
-    for (const linea of ['Movimientos nuevos con concepto: 3', 'Sugerencias mostradas: 2', 'Sugerencias aceptadas: 1', 'Aceptadas por cada movimiento con concepto: 33 %']) {
+    for (const linea of ['Movimientos nuevos con concepto 3', 'Sugerencias mostradas 2', 'Sugerencias aceptadas 1', 'Aceptadas por cada movimiento con concepto: 33 %']) {
       afirmar(t.includes(linea), 'falta: ' + linea)
     }
     if (SALIDA) {

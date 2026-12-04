@@ -180,7 +180,7 @@ async function cerrarSesionNativo() {
 
 async function crearActivo(nombre) {
   await p.e2e('click', 'Patrimonio')
-  await p.esperarTexto('Aquí registras tus saldos')
+  await p.esperarTexto('Activos y reserva')
   await p.e2e('click', 'Activos y reserva')
   await p.e2e('click', 'Nuevo activo')
   await p.esperarTexto('Nuevo activo')
@@ -193,7 +193,7 @@ async function crearActivo(nombre) {
 
 async function verActivos() {
   await p.e2e('click', 'Patrimonio')
-  await p.esperarTexto('Aquí registras tus saldos')
+  await p.esperarTexto('Activos y reserva')
   await p.e2e('click', 'Activos y reserva')
   await dormir(600)
   return p.e2e('texto')

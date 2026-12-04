@@ -6,6 +6,7 @@ import type { BorradorPerfil, EnfoqueFinanciero, ModuloPerfil, NivelExplicacion,
 import { Aviso, Cargando, CajaError, aApiError, useCarga } from '../components/ui'
 import { tieneCapacidad } from '../api/capacidades'
 import { UsoDeSugerencias } from '../components/UsoDeSugerencias'
+import { BarraDeAccion, TituloConInfo } from '../diseno/componentes'
 import { BORRADOR_INICIAL, NOMBRE_MODULO, aBorrador, cambiarModulo, estadoModulo, type EstadoModulo } from '../util/perfil'
 
 const ENFOQUES: Array<[EnfoqueFinanciero, string]> = [
@@ -138,13 +139,42 @@ function Formulario({ inicial, existencia, errorExistencia }: { inicial: PerfilC
     }
   }
 
+  // Rediseño (solo `prueba`): la explicación pasa a «ⓘ», los contadores suben sobre el botón y «Guardar perfil» queda fijo y solo si hay cambios.
+  const nuevo = tieneCapacidad('disenoNuevo')
+  const explicacion = (
+    <Aviso>
+      Tu perfil solo cambia <strong>qué ves y en qué orden</strong>. No cambia ninguna fórmula, ningún resultado ni las recomendaciones que genera la app.{' '}
+      {guardado.configurado ? '' : 'Todavía no has guardado un perfil: la app funciona como siempre.'}
+    </Aviso>
+  )
+  const botonGuardar = (
+    <button type="submit" disabled={guardando || !hayCambios}>
+      {guardando ? 'Guardando…' : 'Guardar perfil'}
+    </button>
+  )
+  const volver = (
+    <Link className="boton secundario" to="/mas">
+      Volver
+    </Link>
+  )
+  const guardadoBien = confirmacion && (
+    <p className="caja ok" role="status">
+      {confirmacion}
+    </p>
+  )
   return (
-    <section>
-      <h1>Mi perfil</h1>
-      <Aviso>
-        Tu perfil solo cambia <strong>qué ves y en qué orden</strong>. No cambia ninguna fórmula, ningún resultado ni las recomendaciones que
-        genera la app. {guardado.configurado ? '' : 'Todavía no has guardado un perfil: la app funciona como siempre.'}
-      </Aviso>
+    <section className={nuevo ? 'perfil-nuevo' : undefined}>
+      {nuevo ? (
+        <>
+          <p>{volver}</p>
+          <TituloConInfo titulo="Mi perfil">{explicacion}</TituloConInfo>
+        </>
+      ) : (
+        <>
+          <h1>Mi perfil</h1>
+          {explicacion}
+        </>
+      )}
       <CajaError error={error} />
       {errorExistencia && <Aviso tono="alerta">No se pudo comprobar qué datos tienes guardados; el perfil se puede editar igual.</Aviso>}
 
@@ -224,21 +254,23 @@ function Formulario({ inicial, existencia, errorExistencia }: { inicial: PerfilC
           )}
         </div>
 
-        <div className="acciones">
-          <button type="submit" disabled={guardando || !hayCambios}>
-            {guardando ? 'Guardando…' : 'Guardar perfil'}
-          </button>
-          <Link className="boton secundario" to="/mas">
-            Volver
-          </Link>
-        </div>
-        {confirmacion && (
-          <p className="caja ok" role="status">
-            {confirmacion}
-          </p>
+        {nuevo ? (
+          <>
+            {tieneCapacidad('sugerencia') && <UsoDeSugerencias visual />}
+            {guardadoBien}
+            {(hayCambios || guardando) && <BarraDeAccion>{botonGuardar}</BarraDeAccion>}
+          </>
+        ) : (
+          <>
+            <div className="acciones">
+              {botonGuardar}
+              {volver}
+            </div>
+            {guardadoBien}
+          </>
         )}
       </form>
-      {tieneCapacidad('sugerencia') && <UsoDeSugerencias />}
+      {!nuevo && tieneCapacidad('sugerencia') && <UsoDeSugerencias />}
     </section>
   )
 }

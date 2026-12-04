@@ -136,6 +136,28 @@ export function ControlSegmentado<T extends string>({ etiqueta, opciones, valor,
   )
 }
 
+/** El título de una pantalla con su explicación larga a un toque, en «ⓘ». El texto no cambia: solo deja de ocupar la primera vista. */
+export function TituloConInfo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div className="titulo-con-info">
+      <h1>{titulo}</h1>
+      <Info>{children}</Info>
+    </div>
+  )
+}
+
+export function Info({ resumen = 'Sobre esta pantalla', children }: { resumen?: string; children: ReactNode }) {
+  return (
+    <details className="info-pantalla">
+      <summary>
+        <span aria-hidden="true">ⓘ</span>
+        <span className="solo-lectores">{resumen}</span>
+      </summary>
+      {children}
+    </details>
+  )
+}
+
 /** Barra de acción que se queda sobre la navegación inferior (cuestionario, formularios largos). */
 export function BarraDeAccion({ children }: { children: ReactNode }) {
   return <div className="barra-accion">{children}</div>

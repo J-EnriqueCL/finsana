@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Bienvenida, Pregunta, Recorrido, Revision } from './Cuestionario'
 import { MasVista } from './Mas'
 import { ListaFunciones } from './FuncionesDesactivadas'
+import { Cuentas } from './Patrimonio'
 import { comprobarPrimerUso, entrarEnPaso, marcarOfertaMostrada, reiniciarOferta } from '../util/cuestionario'
 import { crearBorrador, elegirCampo, prepararRevision, type Borrador, type Modo } from '../util/personalizacion'
 import { BORRADOR_INICIAL } from '../util/perfil'
@@ -111,5 +112,22 @@ describe('lo apagado sale de los accesos, sin esconder lo guardado', () => {
   it('los análisis guardados se alcanzan desde «Funciones desactivadas»', () => {
     vi.stubGlobal('window', PRUEBA)
     expect(funciones()).toContain('Ver análisis guardados')
+  })
+})
+
+describe('rediseño, fase 6: explicaciones en «ⓘ»', () => {
+  const cuentas = () => html(createElement(Cuentas, { perfil: null, hayDeudas: false, conCapacidad: true }))
+  const AVISO = 'los saldos actuales nunca se guardan solos como históricos'
+
+  it('en «Mis cuentas» los dos textos quedan dentro de «ⓘ», sin cambiar; sin el rediseño, a la vista', () => {
+    vi.stubGlobal('window', PRUEBA)
+    const h = cuentas()
+    expect(h).toContain('<span class="solo-lectores">Sobre esta pantalla</span>')
+    const info = h.slice(h.indexOf('<details class="info-pantalla">'), h.indexOf('</details>'))
+    expect(info).toContain('FinSana no se conecta con bancos')
+    expect(info.replace(/\s+/g, ' ')).toContain(AVISO)
+    vi.stubGlobal('window', {})
+    expect(cuentas()).not.toContain('info-pantalla')
+    expect(cuentas()).toContain('FinSana no se conecta con bancos')
   })
 })
