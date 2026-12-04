@@ -1,5 +1,8 @@
 # Personalización de FinSana: cuestionario de primer uso (alcance A)
 
+> **Cambio posterior (2026-12-04), solo en `prueba`:** el cuestionario es obligatorio la primera vez y no hay «Configurar después»
+> (`plan-rediseño-visual.md` §14 y §16). Lo que sigue describe el alcance A; la comercial lo conserva.
+
 **Estado:** **implementado y verificado** (bloques B1 a B5, commits `17dccdb`, `69e09e1`, `442c1e1`, `2fcffd7`, `203329c` y
 `417caef`, del 16 y 17 de noviembre de 2026; ver «Estado de implementación y verificación» al final del §14). Base de la
 redacción de esta especificación: rama `chore/frontend-validado-laptop`, commit `7f690f0`, 2026-11-16.

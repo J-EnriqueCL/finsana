@@ -1,6 +1,6 @@
 # Plan de rediseño visual y de uso
 
-**Estado: aprobado el 2026-12-03 (decisiones en §11). Hechas las fases 0, 0b y la Ronda 1 (fases 1, 2 y 5; §15).** No toca la lógica existente, ni D2 ni D3.
+**Estado: aprobado el 2026-12-03 (decisiones en §11). Hechas las fases 0, 0b, la Ronda 1 (fases 1, 2 y 5; §15) y la Ronda 2 (fases 3, 4 y 6; §16). La fase 7 se omite (§16.5).** No toca la lógica existente, ni D2 ni D3.
 
 ## 1. Cómo se hizo la auditoría y qué no cubre
 
@@ -439,7 +439,7 @@ Tamaño relativo: P pequeño, M medio, G grande. Cada fase termina con sus prueb
 | **4. Chat** | Acceso visible, conversación, sugerencias, entrada fija, modo guiado en hoja | G | `Chat.tsx`, navegación | Medio: teclado y letra grande; privacidad sin cambios |
 | **5. Acceso** | Rediseño nativo | M | `AccesoPruebaActivity` | Medio: la comparte la comercial; seguridad sin cambios |
 | **6. Mis cuentas y Mi perfil** | Menos texto, contadores visuales | M | `Patrimonio`, `MiPerfil` | Medio: no romper lo medido en E |
-| **7. Cierre** | Textos para aprobar, TalkBack, letra al 150 %, oscuro, plegable, variantes | M | — | Regresión completa |
+| **7. Cierre** (**omitida**, §16.5) | Textos para aprobar, TalkBack, letra al 150 %, oscuro, plegable, variantes | M | — | Regresión completa |
 
 **Por qué este orden:** primero lo que bloquea; luego la base, para no rediseñar cada pantalla a mano; después lo que se ve en cada
 entrada. Si el acceso pesa más en la primera impresión, la fase 5 puede ir antes de la 3.
@@ -558,7 +558,7 @@ nativo**, así que volver a mostrarlo exigió habilitarlo, con el mismo mecanism
 
 **Decisión (2026-12-03):** la primera vez que se entra a una cuenta, el cuestionario es obligatorio: pantalla completa, por pasos,
 pocas preguntas por pantalla; al terminar, la app queda configurada según las respuestas y muestra solo las secciones elegidas.
-Corresponde a la fase 3. **No está implementado.**
+Corresponde a la fase 3. **Implementado en `prueba` en la Ronda 2 (§16).**
 
 ### 14.1 Qué cambia respecto de lo que hay
 
@@ -635,3 +635,71 @@ buscaba nombres de mes que ahora están en el selector (ahora cuenta los anális
 
 Fases 3 (cuestionario obligatorio a pantalla completa; precisar antes §14.2), 4 (chat), 6 y 7. La tarjeta de elección, el control
 segmentado y la barra de acción están listos y todavía sin usar.
+
+## 16. Ronda 2: hecha (2026-12-04; fases 3, 4 y 6; rama `feat/rediseno-ronda2`)
+
+### 16.1 Qué se hizo
+
+Todo se activa **solo en `prueba`** (V1). La comercial y la personal conservan sus pantallas.
+
+| Fase | Hecho | Commit |
+|---|---|---|
+| 3. Cuestionario | Pantalla completa, una sola barra de progreso, sin avance automático, revisión en filas compactas y obligatorio la primera vez (V8). Al repetirlo desde «Más», «✕» es «Cancelar» | `accdaaa` |
+| 4. Chat | Conversación al centro, entrada fija abajo, sugerencias que abren el modo guiado ya rellenado (sin conexión ni gasto de consultas), modo guiado en hoja con tarjetas, tres puntos de espera con texto para lector de pantalla y sin animación si el sistema lo pide; índigo solo en el chat | `f30154d` |
+| 6. Mis cuentas y Mi perfil | Textos largos a «ⓘ», contadores visuales sobre el botón, «Guardar perfil» fijo y solo con cambios, «Aún no hay datos» en lugar de 0 % | `0a2c01a` |
+| Ajustes vistos en el emulador | La pantalla se encoge con el teclado (cambio nativo, solo `prueba`); estilo del cuestionario (una clase chocaba con la de «Analizar mes»); sugerencias del chat por encima de la explicación; guiones al día | `bcbe08b` |
+
+**Sin cambios:** cálculos, motor difuso, categorías, recomendaciones, plantillas del núcleo, esquema de datos, control de acceso, D2/D3,
+«Continuar con Google», donas, colores, ajuste del total y leyenda. Sin dependencias nuevas ni almacenamiento en el navegador; la
+conversación sigue solo en memoria.
+
+**Textos:** los aprobados en E no se reescribieron; los largos quedaron plegados en «ⓘ». Son nuevos y **provisionales**: «6 preguntas ·
+1 minuto», «Lo que no elegiste quedó con un valor neutro.», «Asistente» (título del chat), «¿Qué quieres probar?», «Escribe tu
+pregunta», «Otro importe», «Otro mes», «Cerrar», la línea educativa bajo la caja del chat, «Aún no hay datos» y los rótulos de «ⓘ».
+
+### 16.2 Puntos de §14.2: lo aplicado, por confirmar
+
+| # | Decisión aplicada | Recomendación |
+|---|---|---|
+| a | «Primera vez» es una cuenta sin perfil guardado, también si antes eligió «Configurar después» o canceló | Confirmar |
+| b | Si se cierra a medias, no se guarda nada y empieza de nuevo | Confirmar |
+| c | Las preguntas opcionales siguen siéndolo | Confirmar |
+| d | Una pregunta por pantalla | Confirmar |
+| e | Lo apagado sale de los accesos: «Más» oculta el análisis no disponible. Gastos, respaldo, «Cuenta» y perfil siguen. Inicio conserva su aviso de análisis desactivado | Confirmar |
+| f | Lo ya registrado sigue accesible: «Funciones desactivadas» ofrece «Ver análisis guardados»; la pestaña de deudas aparece si hay deudas | Confirmar |
+| g | Una cuenta restaurada desde un respaldo sin perfil debe pasar por el cuestionario | Confirmar. En un teléfono nuevo hay que terminar el cuestionario antes de restaurar (el archivo sustituye después el perfil); valorar ofrecer «Restaurar» en la bienvenida |
+| h | «Cerrar sesión» sigue disponible en la cabecera nativa «Cuenta» | Confirmar |
+| i | La personal no cambia; la comercial conserva «Configurar después» | Confirmar |
+
+Añadido: **si el perfil no se puede leer, se deja entrar** (no encerrar a nadie por un fallo). La ruta nativa
+`/personalizacion/pospuesto` sigue existiendo y `prueba` ya no la usa.
+
+### 16.3 Qué se comprobó (Claude; emulador y PC, datos ficticios)
+
+| Prueba | Resultado |
+|---|---|
+| Vitest y tipos | 922 de 922; sin errores |
+| JVM `debug`, `prueba`, `comercial`, `comercialDepuracion` (tras el cambio nativo) | 105 (resultado reutilizado por Gradle), 391, 435, 432; 0 fallos |
+| `rediseno-ronda2-prueba` (nuevo: cuestionario, chat, cuentas y perfil), letra 1.0 y 1.5 | 12 de 12 y 12 de 12 |
+| `sugerencia` y `cuentas-letra-grande`, letra 1.0 y 1.5 | 11 y 3 en ambas |
+| Letra 1.0: cuestionario, «Atrás», módulos, presentación, regresión, respaldo, fase 0, ronda 1, sesión, capacidades, recorrido | 16, 5, 17, 10, 11, 5, 3, 9, 15, 10, 8; todos aprobados |
+
+En la primera tanda fallaron guiones por carpetas de capturas que el lanzador no había creado. Además, «Atrás», presentación y respaldo
+esperaban el comportamiento anterior a V8 y se corrigieron **los guiones**. En presentación se retiró el paso «sin perfil», que en
+`prueba` ya no se puede dar.
+
+### 16.4 Qué no se comprobó
+
+- Teléfono real (tiene la Ronda 1), teclado de ese teléfono y pantalla plegable.
+- TalkBack, tema oscuro y «quitar animaciones» en el dispositivo (los tres puntos de espera).
+- Restaurar un respaldo sin perfil (punto g): hoy `prueba` no permite crear uno desde la interfaz.
+- El cuestionario con letra 1.5 solo en el guion de la ronda 2, no en `cuestionario-prueba`.
+- Chat contra el servicio real: el transporte fue simulado.
+- Variantes personal y comercial en ejecución (el diseño nuevo no se activa en ellas) y sus guiones.
+- «Continuar con Google»: no se tocó ni se probó.
+- Autopruebas, `alcance-e-p4`/`p5` y `release`.
+
+### 16.5 Fase 7: omitida
+
+Por decisión del proyecto (2026-12-04), la fase 7 (cierre: textos para aprobar, TalkBack, letra al 150 %, oscuro, plegable, variantes) **se omite**.
+Lo que habría cubierto y no está comprobado figura en §16.4.
