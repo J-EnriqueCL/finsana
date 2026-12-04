@@ -1486,7 +1486,8 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 
 - **Detalle, resultados y lo no comprobado:** `docs/plan-rediseño-visual.md` §16. La fase 7 se omite por decisión del proyecto.
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 922, JVM 105/391/435/432 y los guiones afectados de `prueba`, aprobados.
-- **No comprobado:** teléfono real, TalkBack, tema oscuro, servicio real del chat, variantes personal y comercial en ejecución.
+- **Segunda verificación en el emulador (§16.3):** claro, oscuro y sin animaciones, letra 1.0 y 1.5; puntos de §14.2 confirmados. Corregido: el tema oscuro del sistema no llegaba a la interfaz de `prueba`.
+- **No comprobado:** teléfono real, TalkBack, pantallas nativas a la vista, servicio real del chat, variantes personal y comercial en ejecución.
 
 ### Rediseño visual, Ronda 1: fases 1, 2 y 5 (2026-12-03; rama `feat/rediseno-ronda1`)
 

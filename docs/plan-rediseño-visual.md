@@ -657,19 +657,19 @@ conversación sigue solo en memoria.
 1 minuto», «Lo que no elegiste quedó con un valor neutro.», «Asistente» (título del chat), «¿Qué quieres probar?», «Escribe tu
 pregunta», «Otro importe», «Otro mes», «Cerrar», la línea educativa bajo la caja del chat, «Aún no hay datos» y los rótulos de «ⓘ».
 
-### 16.2 Puntos de §14.2: lo aplicado, por confirmar
+### 16.2 Puntos de §14.2: confirmados (2026-12-04) tal como se propusieron
 
-| # | Decisión aplicada | Recomendación |
+| # | Decisión confirmada | Observación |
 |---|---|---|
-| a | «Primera vez» es una cuenta sin perfil guardado, también si antes eligió «Configurar después» o canceló | Confirmar |
-| b | Si se cierra a medias, no se guarda nada y empieza de nuevo | Confirmar |
-| c | Las preguntas opcionales siguen siéndolo | Confirmar |
-| d | Una pregunta por pantalla | Confirmar |
-| e | Lo apagado sale de los accesos: «Más» oculta el análisis no disponible. Gastos, respaldo, «Cuenta» y perfil siguen. Inicio conserva su aviso de análisis desactivado | Confirmar |
-| f | Lo ya registrado sigue accesible: «Funciones desactivadas» ofrece «Ver análisis guardados»; la pestaña de deudas aparece si hay deudas | Confirmar |
-| g | Una cuenta restaurada desde un respaldo sin perfil debe pasar por el cuestionario | Confirmar. En un teléfono nuevo hay que terminar el cuestionario antes de restaurar (el archivo sustituye después el perfil); valorar ofrecer «Restaurar» en la bienvenida |
-| h | «Cerrar sesión» sigue disponible en la cabecera nativa «Cuenta» | Confirmar |
-| i | La personal no cambia; la comercial conserva «Configurar después» | Confirmar |
+| a | «Primera vez» es una cuenta sin perfil guardado, también si antes eligió «Configurar después» o canceló | — |
+| b | Si se cierra a medias, no se guarda nada y empieza de nuevo | Comprobado en el emulador (§16.3) |
+| c | Las preguntas opcionales siguen siéndolo | — |
+| d | Una pregunta por pantalla | — |
+| e | Lo apagado sale de los accesos: «Más» oculta el análisis no disponible. Gastos, respaldo, «Cuenta» y perfil siguen. Inicio conserva su aviso de análisis desactivado | — |
+| f | Lo ya registrado sigue accesible: «Funciones desactivadas» ofrece «Ver análisis guardados»; la pestaña de deudas aparece si hay deudas | — |
+| g | Una cuenta restaurada desde un respaldo sin perfil debe pasar por el cuestionario | En un teléfono nuevo hay que terminar el cuestionario antes de restaurar (el archivo sustituye después el perfil); valorar ofrecer «Restaurar» en la bienvenida |
+| h | «Cerrar sesión» sigue disponible en la cabecera nativa «Cuenta» | — |
+| i | La personal no cambia; la comercial conserva «Configurar después» | — |
 
 Añadido: **si el perfil no se puede leer, se deja entrar** (no encerrar a nadie por un fallo). La ruta nativa
 `/personalizacion/pospuesto` sigue existiendo y `prueba` ya no la usa.
@@ -688,12 +688,29 @@ En la primera tanda fallaron guiones por carpetas de capturas que el lanzador no
 esperaban el comportamiento anterior a V8 y se corrigieron **los guiones**. En presentación se retiró el paso «sin perfil», que en
 `prueba` ya no se puede dar.
 
+#### Segunda verificación en el emulador (2026-12-04)
+
+| Prueba | Resultado |
+|---|---|
+| `rediseno-ronda2-verificacion` (nuevo: cierre a medias, cancelar al repetir, cuenta con perfil, escribir con teclado, indicador de espera), letra 1.0 y 1.5, en claro, oscuro y sin animaciones | 6 de 6 en las seis combinaciones |
+| `rediseno-ronda2-prueba` en claro y en oscuro, letra 1.0 y 1.5 | 12 de 12 en las cuatro |
+| `cuestionario-prueba` con letra 1.5 | 16 de 16 |
+| Sonda (no guardada en el repositorio): cambiar el tema del sistema con la app abierta; «Claro»/«Oscuro» en «Más» contra el sistema | La interfaz sigue al sistema en «Sistema» y respeta la elección |
+| JVM `prueba`, `comercial`, `comercialDepuracion` | 391, 435, 432; 0 fallos |
+
+**Fallo corregido:** con el sistema en oscuro y apariencia «Sistema», la interfaz de `prueba` seguía clara (el WebView toma el tema de
+la actividad, que era siempre claro). La pantalla de datos de `prueba` usa ahora un tema con variante nocturna. Es anterior a la Ronda 2.
+La personal y la comercial no se cambiaron; por la misma causa es previsible que les ocurra (**no ejecutado**).
+
+Con «quitar animaciones», los tres puntos quedan quietos y se mantiene el texto «Consultando…» para lector de pantalla. En el guion,
+tras forzar el cierre se volvió a entrar con contraseña (la sesión no se restauró con el transporte simulado).
+
 ### 16.4 Qué no se comprobó
 
 - Teléfono real (tiene la Ronda 1), teclado de ese teléfono y pantalla plegable.
-- TalkBack, tema oscuro y «quitar animaciones» en el dispositivo (los tres puntos de espera).
+- TalkBack (se comprobó la estructura del indicador, no su lectura en voz).
+- El aspecto de las pantallas nativas, también en oscuro (la protección contra capturas lo impide).
 - Restaurar un respaldo sin perfil (punto g): hoy `prueba` no permite crear uno desde la interfaz.
-- El cuestionario con letra 1.5 solo en el guion de la ronda 2, no en `cuestionario-prueba`.
 - Chat contra el servicio real: el transporte fue simulado.
 - Variantes personal y comercial en ejecución (el diseño nuevo no se activa en ellas) y sus guiones.
 - «Continuar con Google»: no se tocó ni se probó.

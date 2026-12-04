@@ -16,8 +16,8 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda
 | Tema | Estado | Fuente |
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | Rediseño: hechas las fases 0, 0b y 1 a 6; la 7 se omite. Falta confirmar los puntos de V8 | `plan-rediseño-visual.md` §16 |
-| Paso inmediato | Probar la Ronda 2 en el teléfono; publicar `feat/rediseno-ronda2` y su PR | `plan-rediseño-visual.md` §16 |
+| Qué sigue | Rediseño: hechas las fases 0, 0b y 1 a 6; la 7 se omite. Puntos de V8 confirmados | `plan-rediseño-visual.md` §16 |
+| Paso inmediato | Publicar `feat/rediseno-ronda2` y su PR; la prueba en el teléfono queda para la fase final | `plan-rediseño-visual.md` §16 |
 | `main` | `86932f7`, fusión del PR #4 (Ronda 1) | Git |
 | Alcances D y E | D: **cerrado con la parte básica**; D2 y D3 pospuestos. E: lo definido, hecho salvo `restaurar-v3`. En `main`. Probados en el teléfono, TalkBack incluido (reportado) | `progreso-d-e.md` §15 y §16 |
 | Esquema SQLite de las apps Android | En `main`, versión 5. En el teléfono, `prueba` migrada sin incidencias (reportado); la app personal del teléfono no se actualizó al instalar `prueba` | `progreso-d-e.md` §16; Git (`cf33892`) |
