@@ -5,7 +5,7 @@
 // de recomendaciones SIMULADAS (el motor real no produce todos los casos; en particular, ninguna lista vacía): lo que se prueba es la interfaz real.
 // Cuentas NUEVAS en cada ejecución (correos con sufijo numérico; no se borra nada). Uso: node e2e/presentacion-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
+import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const g = new Guion('Presentación según el perfil: vista y estilo de orientación (interfaz y WebView reales de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -21,8 +21,7 @@ async function entrar(c) {
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   await S.p.esperarTexto(BIENVENIDA, 20000)
-  await p().e2e('click', 'Configurar después')
-  await p().esperarTexto(INICIO, 20000)
+  await completarPrimerUso(p())
 }
 
 const pedir = (metodo, url, cuerpo = null) =>

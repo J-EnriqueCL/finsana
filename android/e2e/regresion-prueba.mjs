@@ -137,23 +137,23 @@ try {
     console.log(`      foto de Ana: ${foto0.length} caracteres; análisis #${idAnalisis}`)
   })
 
-  await g.paso('criterios 1 y 11: recorrer todo el cuestionario y CANCELAR EN LA REVISIÓN: ninguna escritura, sin perfil y los datos idénticos', async () => {
+  await g.paso('V8: recorrer todo el cuestionario del primer uso sin confirmar no escribe nada, y no hay forma de saltarlo', async () => {
     await vaciarEnviados()
     await hastaLaRevision(async (k) => { if (k === 1) await p().e2e('marcar', 'Principiante', true) })
     afirmar((await texto()).includes('Revisión de tu configuración'), 'debía estar en la revisión')
-    await clic('Cancelar')
-    await p().esperarTexto(INICIO, 20000)
-    afirmar((await cuantos('PUT /api/v1/perfil')) === 0 && (await cuantos('PUT /api/v1/personalizacion/pospuesto')) === 0, 'cancelar en la revisión no escribe')
+    afirmar(!(await p().e2e('existe', 'Cancelar')) && !(await p().e2e('existe', 'Configurar después')), 'la primera vez no hay salida')
+    afirmar((await cuantos('PUT /api/v1/perfil')) === 0 && (await cuantos('PUT /api/v1/personalizacion/pospuesto')) === 0, 'recorrer no escribe')
     afirmar((await api('GET', '/perfil')).configurado === false, 'sigue sin perfil')
-    afirmar((await foto()) === foto0, 'los datos financieros deben ser idénticos tras cancelar')
+    afirmar((await foto()) === foto0, 'los datos financieros deben ser idénticos sin confirmar')
   })
 
-  await g.paso('criterio 1: recorrer y CONFIRMAR (primer uso): se crea el perfil y los datos financieros siguen idénticos', async () => {
-    await irA('#/mas', 'Personalizar mi app')
-    await p().e2e('clickContiene', 'Personalizar mi app')
-    await p().esperarTexto(BIENVENIDA)
+  await g.paso('criterio 1: CONFIRMAR (primer uso) crea el perfil y los datos financieros siguen idénticos', async () => {
     await vaciarEnviados()
-    await hastaLaRevision(async (k) => { if (k === 2) await p().e2e('marcar', 'Controlar mis gastos', true) })
+    await p().evaluar("document.querySelector('[data-campo=enfoque] button').click()")
+    await p().esperarTexto('Volver a la revisión')
+    await p().e2e('marcar', 'Controlar mis gastos', true)
+    await clic('Listo')
+    await p().esperarTexto('Revisión de tu configuración')
     await clic('Confirmar')
     await p().esperarTexto(INICIO, 20000) // el primer uso termina en Inicio
     afirmar((await cuantos('PUT /api/v1/perfil')) === 1, 'un solo PUT /perfil')
@@ -243,9 +243,9 @@ try {
     }
   })
 
-  await g.paso('criterio 29: con Análisis apagado, el análisis ya guardado sigue alcanzable desde Más (lista y detalle)', async () => {
+  await g.paso('criterio 29: con Análisis apagado, el análisis ya guardado sigue alcanzable desde «Funciones desactivadas» (lista y detalle)', async () => {
     await api('PUT', '/perfil', perfilCfg({ moduloAnalisis: false, moduloInversiones: false }))
-    await irA('#/mas', 'Ver análisis guardados')
+    await irA('#/funciones-desactivadas', 'Ver análisis guardados')
     await p().evaluar("document.querySelector('[data-acceso=analisis-guardados]').click()")
     await p().esperarTexto('Análisis')
     afirmar((await p().evaluar('location.hash')).startsWith('#/analisis'), 'la lista de análisis guardados')
@@ -258,8 +258,6 @@ try {
     afirmar((await entrar(BETO)) === 'BIENVENIDA', 'Beto, sin perfil, ve la bienvenida (el perfil de Ana no es suyo)')
     afirmar((await api('GET', '/perfil')).configurado === false, 'Beto no tiene perfil')
     afirmar(JSON.parse(JSON.stringify(await api('GET', '/deudas'))).length === 0, 'Beto no ve las deudas de Ana')
-    await p().e2e('click', 'Configurar después')
-    await p().esperarTexto(INICIO, 20000)
     await api('PUT', '/perfil', perfilCfg({ enfoque: 'RESERVA', vista: 'SENCILLA', explicacion: 'SOLO_ALERTAS' }))
     await cerrarSesionNativo()
     afirmar((await entrar(ANA)) === 'INICIO', 'Ana tiene perfil configurado: entra a Inicio sin cuestionario')
@@ -269,13 +267,14 @@ try {
     await cerrarSesionNativo()
   })
 
-  await g.paso('criterio 13: «Configurar después» con datos existentes no escribe perfil ni cambia ningún dato (Carla)', async () => {
+  await g.paso('criterio 13 (V8): sin perfil y con datos existentes, el cuestionario es obligatorio y mostrarlo no escribe ni cambia ningún dato (Carla)', async () => {
     afirmar((await entrar(CARLA)) === 'BIENVENIDA', 'Carla ve la bienvenida')
     await poblar()
     const antes = await foto()
     await vaciarEnviados()
-    await p().e2e('click', 'Configurar después')
-    await p().esperarTexto(INICIO, 20000)
+    await p().evaluar("location.hash = '#/patrimonio'")
+    await dormir(800)
+    afirmar((await p().evaluar('location.hash')) === '#/personalizar', 'cambiar de ruta no permite saltarlo')
     afirmar((await cuantos('PUT /api/v1/perfil')) === 0, 'no escribe el perfil')
     afirmar((await api('GET', '/perfil')).configurado === false, 'sin fila de perfil')
     afirmar((await foto()) === antes, 'los datos financieros no cambian')

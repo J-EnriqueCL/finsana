@@ -3,7 +3,7 @@
 // Cuentas NUEVAS en cada ejecución (no se borra ninguna base). Los archivos que exporta se borran de Descargas al terminar.
 // Uso: node e2e/respaldo-prueba.mjs [carpeta-de-capturas]
 import { Guion, afirmar, dormir, pulsarNativo as pulsarSistema } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, dump, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, textos, uidDeSimulado, esperarCuentaAbierta, hayCuentaAbierta } from './ayudas-prueba.mjs'
+import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, dump, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, textos, uidDeSimulado, esperarCuentaAbierta, hayCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
 const DESCARGAS = '/sdcard/Download'
@@ -41,7 +41,7 @@ async function entrar(c, primeraVez) {
   S.p = await conectarPrueba()
   if (primeraVez) {
     await p().esperarTexto('Vamos a ajustar FinSana a tu manera', 20000)
-    await p().e2e('click', 'Configurar después')
+    await completarPrimerUso(p())
   }
   await p().esperarTexto('Registrar movimiento', 20000)
 }
@@ -107,12 +107,10 @@ try {
     afirmar((await activos()) === 'Caja Ana', 'tras restaurar: ' + (await activos()))
     await p().e2e('click', 'Recargar')
     await dormir(2500)
-    // El archivo no trae perfil: sin perfil guardado, al recargar se vuelve a ofrecer el cuestionario (comportamiento anterior a este cambio).
-    await p().esperarTexto('Vamos a ajustar FinSana a tu manera', 30000)
+    // El archivo trae el perfil (el cuestionario es obligatorio antes de poder exportar): al recargar se entra a Inicio.
+    await p().esperarTexto('Registrar movimiento', 30000)
     await sinAccesoWeb()
     sigueDentro()
-    await p().e2e('click', 'Configurar después')
-    await p().esperarTexto('Registrar movimiento', 20000)
     afirmar((await activos()) === 'Caja Ana', 'los datos restaurados siguen tras recargar')
   })
 

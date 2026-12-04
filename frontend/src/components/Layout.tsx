@@ -12,6 +12,7 @@ import { ApiError } from '../api/http'
 import { esNativo } from '../api/transporte'
 import { AvisoActualizacion } from '../pwa/AvisoActualizacion'
 import { useAltoDeBarra } from '../diseno/barraInferior'
+import { RUTA_CUESTIONARIO } from '../util/cuestionario'
 
 /** Navegación corta: lo de todos los días a la vista y lo ocasional agrupado en «Más». Las rutas de siempre siguen existiendo. */
 const ENLACES: Array<{ ruta: string; texto: string; icono: ReactNode; rutasPropias?: string[] }> = [
@@ -45,7 +46,9 @@ export function Layout() {
   useAltoDeBarra(barraInferior) // el botón flotante y el margen siguen el alto real de la barra (letra grande del sistema)
   // Rediseño (solo `prueba`): la cabecera es la nativa, con «Cuenta»; aquí queda solo la navegación.
   const nuevo = tieneCapacidad('disenoNuevo')
-  const conChat = usePestanaQueCabe(barraInferior, nuevo && chatDisponible())
+  // El cuestionario va a pantalla completa: sin navegación ni pie (la cabecera nativa, con «Cuenta», sigue).
+  const completa = nuevo && ubicacion.pathname === RUTA_CUESTIONARIO
+  const conChat = usePestanaQueCabe(barraInferior, nuevo && !completa && chatDisponible())
 
   async function salir() {
     setError(null)
@@ -57,7 +60,7 @@ export function Layout() {
   }
 
   return (
-    <div className="marco">
+    <div className={completa ? 'marco completa' : 'marco'}>
       <header className={nuevo ? 'barra solo-navegacion' : 'barra'}>
         {!nuevo && <strong className="marca">FinSana</strong>}
         <nav ref={barraInferior} className="menu" aria-label="Principal">

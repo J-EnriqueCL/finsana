@@ -3,7 +3,7 @@
 // También: pestaña inicial de Mis cuentas, botón «Analizar», atajo del enfoque, «Funciones desactivadas (n)» con reactivar y análisis guardados desde Más.
 // Cuentas NUEVAS en cada ejecución (correos con sufijo numérico; no se borra nada). Uso: node e2e/modulos-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
+import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const g = new Guion('Accesos y navegación según el perfil, con módulos apagados (interfaz y WebView reales de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -22,8 +22,7 @@ async function entrar(c) {
   S.p = await conectarPrueba()
   await S.p.esperarTexto(BIENVENIDA, 20000)
   await instalar()
-  await p().e2e('click', 'Configurar después') // estos escenarios prueban otra cosa: se pospone el cuestionario
-  await p().esperarTexto(INICIO, 20000)
+  await completarPrimerUso(p()) // estos escenarios prueban otra cosa: se completa el cuestionario y después se fija el perfil que cada uno necesita
 }
 
 const pedir = (metodo, url, cuerpo = null) =>
@@ -215,12 +214,14 @@ try {
     await clic('Cancelar')
   })
 
-  await g.paso('Más: «Funciones desactivadas (4)», «No disponible» con «Ver análisis guardados», y los análisis guardados siguen alcanzables', async () => {
+  await g.paso('Más: «Funciones desactivadas (4)» sin la función apagada entre los accesos; los análisis guardados se alcanzan desde ahí', async () => {
     await irA('#/mas', 'Herramientas que usas de vez en cuando')
     const t = await texto()
     afirmar(t.includes('Funciones desactivadas (4)'), 'debía decir (4): ' + t.slice(0, 300))
-    afirmar(t.includes('No disponible') && t.includes('Ver análisis guardados'), 'faltan «No disponible» o «Ver análisis guardados»')
+    afirmar(!t.includes('No disponible'), 'lo apagado no debe quedar como acceso en «Más»')
     afirmar(t.includes('Personalizar mi app'), '«Personalizar mi app» sigue')
+    await p().e2e('clickContiene', 'Funciones desactivadas (4)')
+    await p().esperarTexto('Ver análisis guardados')
     await p().evaluar("document.querySelector('[data-acceso=analisis-guardados]').click()")
     await p().esperarTexto('Análisis')
     afirmar((await p().evaluar('location.hash')).startsWith('#/analisis'), 'debía abrir los análisis guardados: ' + (await p().evaluar('location.hash')))

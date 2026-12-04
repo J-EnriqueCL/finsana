@@ -2453,3 +2453,97 @@ input[type='checkbox'] {
     justify-content: center;
   }
 }
+
+/* ================================================================== rediseño, fase 3: cuestionario a pantalla completa (solo `prueba`) */
+.marco.completa > header,
+.marco.completa > .pie {
+  display: none;
+}
+.marco.completa .contenido {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.cuestionario.nuevo,
+.cuestionario.nuevo .paso {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.cuestionario.nuevo .barra-accion {
+  margin-top: auto;
+  bottom: 0;
+  padding-bottom: calc(var(--e-3) + var(--seguro-abajo));
+}
+.cuestionario-arriba {
+  display: flex;
+  min-height: 48px;
+}
+.cuestionario-arriba .al-final {
+  margin-left: auto;
+}
+button.boton-icono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto);
+}
+.etapa-palabra {
+  margin: var(--e-3) 0 0;
+  color: var(--suave);
+  font-size: var(--t-xs);
+  font-weight: var(--peso-fuerte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cuestionario.nuevo fieldset.campo legend h1 {
+  font-size: var(--t-xl);
+}
+.cuestionario.nuevo fieldset.campo .casilla {
+  min-height: 64px;
+  border-width: 2px;
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  padding: var(--e-3) var(--e-4);
+}
+.cuestionario.nuevo fieldset.campo .casilla:has(input:checked) {
+  border-color: var(--primario);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.bienvenida-nueva .garantias {
+  margin-top: var(--e-3);
+}
+.revision.compacta li {
+  align-items: center;
+  gap: var(--e-3);
+}
+.revision.compacta li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--e-2);
+  flex: 1;
+}
+.revision.compacta .revision-nombre {
+  flex-basis: 100%;
+  color: var(--suave);
+  font-size: var(--t-sm);
+}
+.revision.compacta .motivo {
+  flex-basis: 100%;
+}
+.revision-icono {
+  display: inline-flex;
+  flex: none;
+  padding: var(--e-2);
+  border-radius: var(--radio);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}

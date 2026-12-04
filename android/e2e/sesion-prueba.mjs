@@ -1,7 +1,7 @@
 // Etapa 3 en el EMULADOR: sesión, cuenta por UID y WebView de la variante `prueba`, con Supabase SIMULADO (sin red real ni credenciales reales).
 // Usuarios, contraseñas y UID son inventados (ver TransporteFalso.kt). Maneja la pantalla de acceso y la barra nativa con uiautomator y la WebView con CDP.
 // No borra datos: usa identidades propias de esta prueba y NO hace `pm clear`. Uso: node e2e/sesion-prueba.mjs
-import { esperarCuentaAbierta, pulsarCerrarSesion } from './ayudas-prueba.mjs'
+import { esperarCuentaAbierta, pulsarCerrarSesion , esperarInicio } from './ayudas-prueba.mjs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -160,23 +160,6 @@ function hashDe(nombre) {
 const g = new Guion('Sesión y cuentas de la variante prueba (interfaz real, Supabase simulado, emulador)')
 let p
 const cerrarPagina = () => { try { p?.cerrar() } catch { /* ya cerrada */ } p = undefined }
-
-/** B3: si la cuenta recibe la oferta del cuestionario (perfil sin configurar), se pulsa «Configurar después» y se espera Inicio como siempre. */
-async function esperarInicio(pagina, ms = 15000) {
-  const limite = Date.now() + ms
-  while (Date.now() < limite) {
-    let t = ''
-    try { t = await pagina.e2e('texto') } catch { /* la página puede estar cargando */ }
-    if (t.includes('Registrar movimiento')) return
-    if (t.includes('Vamos a ajustar FinSana a tu manera')) {
-      await pagina.e2e('click', 'Configurar después')
-      await pagina.esperarTexto('Registrar movimiento', ms)
-      return
-    }
-    await dormir(150)
-  }
-  await pagina.esperarTexto('Registrar movimiento', 1000)
-}
 
 async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)

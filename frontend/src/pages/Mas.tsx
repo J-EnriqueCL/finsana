@@ -16,14 +16,14 @@ import { CON_CHAT, chatDisponible } from '../util/chatActivo'
 export function Mas() {
   // Si no se puede leer el perfil, se asume que no hay: la app se comporta como siempre (el análisis sigue accesible).
   const consulta = useCarga(svc.perfil, [])
-  return <MasVista perfil={consulta.datos?.perfil ?? null} conCapacidad={leerCapacidades().personalizacion} conDerechos={tieneCapacidad('derechos')} conChat={chatDisponible()} recordatorio={<RecordatorioExportacion enMas />} />
+  return <MasVista perfil={consulta.datos?.perfil ?? null} conCapacidad={leerCapacidades().personalizacion} conDerechos={tieneCapacidad('derechos')} conChat={chatDisponible()} ocultarApagadas={tieneCapacidad('disenoNuevo')} recordatorio={<RecordatorioExportacion enMas />} />
 }
 
 /**
  * El contenido de «Más». Sin la capacidad es el de siempre. Con ella (B4a): «Personalizar mi app», «Funciones desactivadas (n)» cuando hay alguna
  * apagada, y, con el análisis «No disponible», un acceso a los análisis ya guardados (que siguen siendo consultables).
  */
-export function MasVista({ perfil, conCapacidad, conDerechos = false, conChat = false, recordatorio = null }: { perfil: Perfil | null; conCapacidad: boolean; conDerechos?: boolean; conChat?: boolean; recordatorio?: ReactNode }) {
+export function MasVista({ perfil, conCapacidad, conDerechos = false, conChat = false, ocultarApagadas = false, recordatorio = null }: { perfil: Perfil | null; conCapacidad: boolean; conDerechos?: boolean; conChat?: boolean; ocultarApagadas?: boolean; recordatorio?: ReactNode }) {
   const acceso = accesoAnalisis(perfil)
   const apagadas = conCapacidad ? funcionesDesactivadas(perfil) : []
 
@@ -99,7 +99,7 @@ export function MasVista({ perfil, conCapacidad, conDerechos = false, conChat = 
             titulo="Análisis de mi situación"
             texto="Una evaluación educativa de un mes cerrado, con recomendaciones generales. No es asesoría personalizada."
           />
-        ) : (
+        ) : ocultarApagadas ? null : (
           <li data-no-disponible="analisis">
             <div className="opcion no-disponible">
               <span className="opcion-icono">
