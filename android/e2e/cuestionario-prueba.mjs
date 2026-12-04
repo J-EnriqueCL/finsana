@@ -380,7 +380,7 @@ try {
     await hastaLaRevision()
     await p().clickSinEsperar('Confirmar')
     await pulsarCerrarSesion()
-    await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
+    await esperarNativo((_x, t) => t.includes('Versión de prueba') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
     cerrarPagina()
     await entrar(DIEGO, BIENVENIDA).catch(async () => {
       // si el PUT alcanzó a escribirse, el perfil ya está configurado y no hay oferta: se entra a Inicio

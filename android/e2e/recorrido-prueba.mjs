@@ -180,7 +180,7 @@ try {
     adb('shell', 'am', 'force-stop', PAQ)
     await dormir(1000)
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso tras reiniciar')
+    const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso tras reiniciar')
     afirmar(!texto.includes('ID técnico') && !texto.includes('Cerrar sesión'), 'tras morir el proceso no debe haber sesión ni datos')
     const e = await estado()
     afirmar(e.estado === 'SIN_SESION' && e.pantallaDeDatos === 'false', `estado inesperado: ${JSON.stringify(e)}`)
