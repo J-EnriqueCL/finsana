@@ -38,7 +38,7 @@ try {
     await p.esperarTexto('Aquí registras tus saldos') // sin esperar, «Deudas» a veces aún no existe
     await p.e2e('click', 'Deudas')
     await p.e2e('click', 'Nueva deuda')
-    await p.esperarTexto('Nueva deuda')
+    await p.esperarCampo('Nombre') // el botón ya dice «Nueva deuda»: se espera el formulario
     await p.e2e('llenar', 'Nombre', 'Tarjeta Azul')
     await p.e2e('elegir', 'Tipo', 'TARJETA_CREDITO')
     await p.e2e('llenar', 'Saldo actual', '9000')

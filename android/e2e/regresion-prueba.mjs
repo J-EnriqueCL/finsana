@@ -4,7 +4,7 @@
 // 13 (con datos), 14 («pospuesto» no sobrevive a `am force-stop`; un perfil confirmado sí), 27 (el atajo de cada enfoque) y 29 (los análisis guardados con Análisis apagado).
 // «Foto» = deudas, activos, pasivos, movimientos, periodos y análisis de la cuenta, comparada antes y después. Cuentas NUEVAS en cada ejecución. Uso: node e2e/regresion-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, PAQ, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, PAQ, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const g = new Guion('Regresión del alcance A: datos intactos, aislamiento, recomendaciones idénticas y ciclo de vida (interfaz y WebView reales de la variante prueba, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -20,7 +20,7 @@ const INICIO = 'Registrar movimiento'
 /** Entra con la pantalla nativa. Devuelve 'BIENVENIDA' o 'INICIO' según lo que muestre la aplicación (sin pulsar nada). */
 async function entrar(c) {
   await iniciarSesionPorLaPantalla(c.correo, c.clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos', 30000)
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   for (let i = 0; i < 100; i++) {

@@ -7,8 +7,7 @@
 // (si «Atrás» saca la app de primer plano, no hay forma nativa de volver a la pantalla de datos sin cerrar el proceso). Uso: node e2e/cuestionario-atras.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
-  PAQ, S, adb, cerrarPagina, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado,
-} from './ayudas-prueba.mjs'
+  PAQ, S, adb, cerrarPagina, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const g = new Guion('Botón «Atrás» del sistema durante el cuestionario (WebView real de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -45,7 +44,7 @@ async function arrancar(c) {
   cerrarPagina()
   await prepararTransporteSimulado()
   await iniciarSesionPorLaPantalla(c.correo, c.clave)
-  const { texto: t } = await esperarNativo((_x, x) => x.includes('Cerrar sesión') && x.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  const { texto: t } = await esperarCuentaAbierta('la pantalla de datos', 30000)
   afirmar(t.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   await S.p.esperarTexto(BIENVENIDA, 20000)

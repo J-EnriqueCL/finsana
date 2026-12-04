@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, CODIGO_RED, CODIGO_TIMEOUT } from '../api/http'
 import { mostrarImporte } from '../util/formato'
+import { tieneCapacidad } from '../api/capacidades'
+import { SelectorMesPropio } from '../diseno/SelectorMesPropio'
 
 /** Convierte cualquier error en un ApiError (para mostrarlo de forma uniforme). */
 export function aApiError(e: unknown): ApiError {
@@ -123,6 +125,7 @@ export function useEnLinea(): boolean {
 }
 
 export function SelectorMes({ valor, alCambiar }: { valor: string; alCambiar: (mes: string) => void }) {
+  if (tieneCapacidad('disenoNuevo')) return <SelectorMesPropio valor={valor} alCambiar={alCambiar} />
   return (
     <label className="campo en-linea">
       <span>Mes</span>

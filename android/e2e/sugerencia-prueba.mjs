@@ -2,7 +2,7 @@
 // interfaz y la WebView reales. Cuenta NUEVA en cada ejecución (no se borra nada). Deja la escala de letra en 1.0 al terminar.
 // Uso: node e2e/sugerencia-prueba.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.0)
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
 const ESCALA = process.env.ESCALA ?? '1.0'
@@ -22,7 +22,7 @@ const escribir = async (concepto) => {
 }
 async function entrar() {
   await iniciarSesionPorLaPantalla(ANA.correo, ANA.clave)
-  await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  await esperarCuentaAbierta('la pantalla de datos', 30000)
   S.p = await conectarPrueba()
 }
 /** Pide una ruta por el mismo puente que usa la interfaz. */

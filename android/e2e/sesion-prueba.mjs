@@ -1,6 +1,7 @@
 // Etapa 3 en el EMULADOR: sesión, cuenta por UID y WebView de la variante `prueba`, con Supabase SIMULADO (sin red real ni credenciales reales).
 // Usuarios, contraseñas y UID son inventados (ver TransporteFalso.kt). Maneja la pantalla de acceso y la barra nativa con uiautomator y la WebView con CDP.
 // No borra datos: usa identidades propias de esta prueba y NO hace `pm clear`. Uso: node e2e/sesion-prueba.mjs
+import { esperarCuentaAbierta, pulsarCerrarSesion } from './ayudas-prueba.mjs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -179,7 +180,7 @@ async function esperarInicio(pagina, ms = 15000) {
 
 async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos con su barra nativa', 30000)
   afirmar(texto.includes(correo), 'la barra nativa debe mostrar el correo')
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), `la barra debe mostrar el ID técnico ${huellaCorta(uid)} de la base de esa cuenta; vista: ${texto.slice(0, 200)}`)
   afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
@@ -188,7 +189,7 @@ async function entrarComo(correo, clave, uid) {
 }
 
 async function cerrarSesionNativo() {
-  await pulsarNativo('Cerrar sesión')
+  await pulsarCerrarSesion()
   const { texto } = await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
   cerrarPagina()
   return texto
@@ -261,10 +262,9 @@ try {
     adb('shell', 'input', 'keyevent', '4')
     await dormir(1200)
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'volver a la pantalla de datos')
+    await esperarCuentaAbierta('volver a la pantalla de datos')
     const e = await estado()
     afirmar(e.estado === 'ACTIVA', `la sesión debe seguir activa: ${e.estado}`)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión'), 'la pantalla de datos de nuevo al frente')
     cerrarPagina()
     p = await conectarPrueba()
     const marca = await p.evaluar('window.__marcaDeA ?? null')

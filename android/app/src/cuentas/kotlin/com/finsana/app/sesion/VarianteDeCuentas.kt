@@ -23,6 +23,9 @@ interface VarianteDeCuentas {
 
     val textos: TextosDeVariante
 
+    /** Rediseño (V1): pantallas nativas nuevas (acceso y cabecera con «Cuenta»). Por omisión, las de siempre: solo `prueba` lo activa. */
+    val disenoNuevo: Boolean get() = false
+
     /** Capacidades que esta variante declara al frontend además de las de personalización (por ejemplo `exportacion`). Por omisión, ninguna. */
     val capacidades: List<String> get() = emptyList()
 

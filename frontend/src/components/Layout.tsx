@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FuncionNoDisponible } from './AvisosNativos'
 import { useVolver } from '../util/useVolver'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { IconoCuentas, IconoInicio, IconoMas, IconoMovimientos, IconoPerfil } from './Iconos'
+import { IconoAsistente, IconoCuentas, IconoInicio, IconoMas, IconoMovimientos, IconoPerfil } from './Iconos'
+import { tieneCapacidad } from '../api/capacidades'
+import { chatDisponible } from '../util/chatActivo'
+import { usePestanaQueCabe } from '../diseno/navegacionQueCabe'
 import { useSesion } from '../auth/AuthContext'
 import { CajaError, aApiError, useEnLinea } from './ui'
 import { ApiError } from '../api/http'
@@ -15,8 +18,15 @@ const ENLACES: Array<{ ruta: string; texto: string; icono: ReactNode; rutasPropi
   { ruta: '/', texto: 'Inicio', icono: <IconoInicio /> },
   { ruta: '/movimientos', texto: 'Movimientos', icono: <IconoMovimientos /> },
   { ruta: '/patrimonio', texto: 'Mis cuentas', icono: <IconoCuentas /> },
-  { ruta: '/mas', texto: 'Más', icono: <IconoMas />, rutasPropias: ['/mas', '/periodos', '/analisis', '/respaldo'] },
+  { ruta: '/mas', texto: 'Más', icono: <IconoMas />, rutasPropias: ['/mas', '/periodos', '/analisis', '/respaldo', '/mi-perfil'] },
 ]
+
+/** V3: la pestaña central del chat (rediseño). */
+const PESTANA_CHAT: (typeof ENLACES)[number] = { ruta: '/chat', texto: 'Chat', icono: <IconoAsistente /> }
+
+export function enlacesDeNavegacion(conChat: boolean): typeof ENLACES {
+  return conChat ? [...ENLACES.slice(0, 2), PESTANA_CHAT, ...ENLACES.slice(2)] : ENLACES
+}
 
 /** Marco de la aplicación autenticada: barra superior en PC, barra inferior en celular. */
 export function Layout() {
@@ -33,6 +43,9 @@ export function Layout() {
   }, [ubicacion.pathname, descartarAviso])
   const barraInferior = useRef<HTMLElement>(null)
   useAltoDeBarra(barraInferior) // el botón flotante y el margen siguen el alto real de la barra (letra grande del sistema)
+  // Rediseño (solo `prueba`): la cabecera es la nativa, con «Cuenta»; aquí queda solo la navegación.
+  const nuevo = tieneCapacidad('disenoNuevo')
+  const conChat = usePestanaQueCabe(barraInferior, nuevo && chatDisponible())
 
   async function salir() {
     setError(null)
@@ -45,21 +58,21 @@ export function Layout() {
 
   return (
     <div className="marco">
-      <header className="barra">
-        <strong className="marca">FinSana</strong>
+      <header className={nuevo ? 'barra solo-navegacion' : 'barra'}>
+        {!nuevo && <strong className="marca">FinSana</strong>}
         <nav ref={barraInferior} className="menu" aria-label="Principal">
-          {ENLACES.map(({ ruta, texto, icono, rutasPropias }) => {
+          {enlacesDeNavegacion(conChat).map(({ ruta, texto, icono, rutasPropias }) => {
             const p = ubicacion.pathname
             const activo = rutasPropias ? rutasPropias.some((x) => p.startsWith(x)) : ruta === '/' ? p === '/' : p.startsWith(ruta)
             return (
-              <Link key={ruta} to={ruta} className={activo ? 'activo' : undefined} aria-current={activo ? 'page' : undefined}>
+              <Link key={ruta} to={ruta} className={[activo ? 'activo' : '', ruta === '/chat' ? 'pestana-chat' : ''].join(' ').trim() || undefined} aria-current={activo ? 'page' : undefined}>
                 {icono}
                 <span>{texto}</span>
               </Link>
             )
           })}
         </nav>
-        <div className="usuario">
+        {!nuevo && <div className="usuario">
           {nativo ? (
             // En el teléfono no hay otra cuenta: en lugar del nombre local («Yo») se ofrece lo que sí sirve, ir a Mi perfil.
             <Link to="/mi-perfil" className="perfil-enlace">
@@ -74,7 +87,7 @@ export function Layout() {
               </button>
             </>
           )}
-        </div>
+        </div>}
       </header>
       {!enLinea && !nativo && (
         <div className="caja alerta" role="status">

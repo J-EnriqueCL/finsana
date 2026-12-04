@@ -2,7 +2,7 @@
 // la revisión del cuestionario y botones de opción del modo guiado a su tamaño (el respaldo tiene su propio guion, `respaldo-prueba.mjs`). Cuenta NUEVA en cada
 // ejecución (no se borra nada). Uso: node e2e/rediseno-fase0-prueba.mjs [carpeta-de-capturas]
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
 const g = new Guion('Rediseño, fase 0: fallos corregidos (variante prueba, Supabase simulado, emulador)')
@@ -15,7 +15,7 @@ try {
   await g.paso('arranque: cuenta nueva en la bienvenida del cuestionario', async () => {
     await prepararTransporteSimulado()
     await iniciarSesionPorLaPantalla(ANA.correo, ANA.clave)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+    await esperarCuentaAbierta('la pantalla de datos', 30000)
     S.p = await conectarPrueba()
     await p().esperarTexto('Vamos a ajustar FinSana a tu manera', 20000)
   })

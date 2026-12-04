@@ -140,7 +140,9 @@ try {
     await p().evaluar("location.hash = '#/analisis'")
     await dormir(800)
     const lista = await p().e2e('texto')
-    afirmar(!lista.includes(titulo(M1).replace(/^./, (c) => c.toUpperCase())) || lista.includes('Aún no'), `la lista de análisis de Beto no debe traer el de Ana: ${lista.slice(0, 300)}`)
+    // Los nombres de los meses están siempre en el selector: se cuentan los análisis listados.
+    const listados = await p().evaluar(`document.querySelectorAll('a[href^="#/analisis/"]').length`)
+    afirmar(listados === 0, `la lista de análisis de Beto no debe traer el de Ana (${listados}): ${lista.slice(0, 300)}`)
     afirmar(archivosDeCuentas().includes(archivoDe(BETO.uid)), 'debe existir la base de Beto, distinta de la de Ana')
   })
 

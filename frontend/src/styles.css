@@ -2404,3 +2404,52 @@ input[type='checkbox'] {
   margin: 0 0 var(--e-2);
   font-size: var(--t-sm);
 }
+
+/* ================================================================== rediseño, fase 2: una sola cabecera (la nativa), mes en español y pestaña de chat */
+.selector-mes {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  width: 100%;
+}
+.selector-mes label {
+  flex: 1;
+}
+.selector-mes select {
+  font-weight: var(--peso-fuerte);
+  text-align: center;
+}
+.selector-mes button {
+  flex: 0 0 48px;
+  min-width: 48px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: var(--t-lg);
+}
+.rejilla-accesos .acceso-rapido {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu a.pestana-chat {
+  color: var(--asistente);
+}
+.menu a.pestana-chat.activo {
+  background: var(--asistente);
+  color: var(--asistente-texto);
+}
+.hero .saber-mas p {
+  color: inherit;
+}
+@media (max-width: 719px) {
+  .barra.solo-navegacion {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+@media (min-width: 720px) {
+  .barra.solo-navegacion {
+    justify-content: center;
+  }
+}
