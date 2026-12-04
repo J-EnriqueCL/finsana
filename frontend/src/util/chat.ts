@@ -28,7 +28,7 @@ export const MAXIMO_DE_MENSAJES = 50
 // ---- textos (PROVISIONALES: decisión del usuario, se usan así para la prueba; educativos y generales, nunca asesoría) --------------------------------
 
 export const TEXTOS = {
-  titulo: 'Chat financiero',
+  titulo: 'Asistente',
   intro:
     'Pregunta qué pasa si gastas un importe en un mes, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.',
   privacidad: 'Tus importes no salen de tu teléfono: el servicio solo recibe tu pregunta con marcadores en lugar de cifras.',

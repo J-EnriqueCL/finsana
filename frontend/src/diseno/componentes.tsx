@@ -107,9 +107,9 @@ export function Chip({ activo, alTocar, children }: { activo?: boolean; alTocar:
 }
 
 /** Opción grande: la selección se marca con borde, fondo y una marca, no solo con color. */
-export function TarjetaDeEleccion({ titulo, linea, icono, elegida, alElegir }: { titulo: string; linea?: string; icono?: ReactNode; elegida: boolean; alElegir: () => void }) {
+export function TarjetaDeEleccion({ titulo, linea, icono, elegida, deshabilitada = false, alElegir }: { titulo: string; linea?: string; icono?: ReactNode; elegida: boolean; deshabilitada?: boolean; alElegir: () => void }) {
   return (
-    <button type="button" className="tarjeta-eleccion" aria-pressed={elegida} onClick={alElegir}>
+    <button type="button" className="tarjeta-eleccion" aria-pressed={elegida} disabled={deshabilitada} onClick={alElegir}>
       {icono}
       <span>
         <strong>{titulo}</strong>

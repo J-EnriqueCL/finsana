@@ -6,7 +6,9 @@ import type { MensajeChat } from '../util/chat'
 import { TEXTOS } from '../util/chat'
 import type { AvisoChat } from '../api/chat'
 import { ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, TEXTOS_GUIADO, ofreceModoGuiado } from '../util/chatGuiado'
-import { ChatVista, GuiadoVista } from './Chat'
+import { ChatVista, GuiadoVista, SIGUIENTES, SUGERENCIAS } from './Chat'
+import css from './chat.css?raw'
+import { validarEntradaGuiada } from '../util/chatGuiado'
 import type { ChatVistaProps, GuiadoVistaProps } from './Chat'
 
 const resultado = (extra: Partial<ResultadoChat> = {}): ResultadoChat => ({
@@ -32,7 +34,9 @@ describe('vista del chat financiero', () => {
     expect(h).toContain('<label for="chat-texto"')
     expect(h).toContain('id="chat-texto"')
     expect(h).toContain('0/500')
-    expect(h).toContain('>Enviar<')
+    expect(h).toContain('<span class="solo-lectores">Enviar</span>')
+    expect(h).toContain('Simular un gasto')
+    expect(h).toContain('¿Qué mes será en 3 meses?')
     expect(h).not.toContain('Te quedan')
     expect(h).not.toContain('role="alert"')
   })
@@ -102,30 +106,56 @@ const guiadoBase: GuiadoVistaProps = {
   opciones: OPCIONES, errorDeMenu: null, entrada: ENTRADA_INICIAL, errores: {}, enviando: false, alCambiarEntrada: () => undefined, alEnviar: () => undefined,
 }
 const htmlGuiado = (extra: Partial<GuiadoVistaProps> = {}) => renderToStaticMarkup(createElement(GuiadoVista, { ...guiadoBase, ...extra }))
-const conPestanas = (extra: Partial<ChatVistaProps> = {}) =>
-  html({ alCambiarPestana: () => undefined, guiado: guiadoBase, ...extra })
+const conGuiado = (extra: Partial<ChatVistaProps> = {}) => html({ guiado: guiadoBase, ...extra })
 
-describe('pestañas «Preguntar» y «Modo guiado»', () => {
-  it('con la función de cambio hay dos pestañas, con la de «Preguntar» activa por omisión', () => {
-    const h = conPestanas()
-    expect(h).toContain('role="tablist"')
-    expect(h).toMatch(/data-pestana="PREGUNTAR"[^>]*>Preguntar</)
-    expect(h).toContain(`>${ETIQUETA_MODO_GUIADO}<`)
-    expect(h).toMatch(/role="tab" aria-selected="true" data-pestana="PREGUNTAR"/)
-    expect(h).toMatch(/role="tab" aria-selected="false" data-pestana="GUIADO"/)
-    expect(h).toContain('id="chat-texto"') // en «Preguntar» se ve la entrada de texto
+describe('conversación al centro y modo guiado en una hoja', () => {
+  it('sin abrirlo no hay formulario guiado; hay un acceso a él junto a la entrada', () => {
+    const h = html()
     expect(h).not.toContain('data-chat-guiado')
+    expect(h).toContain('data-abrir-guiado')
+    expect(h).toContain(`>${ETIQUETA_MODO_GUIADO}<`)
   })
 
-  it('sin la función de cambio (vista antigua) no hay pestañas', () => {
-    expect(html()).not.toContain('role="tablist"')
-  })
-
-  it('en «Modo guiado» se ve el formulario guiado y no la entrada de texto', () => {
-    const h = conPestanas({ pestana: 'GUIADO' })
+  it('abierto, va en un diálogo y la entrada de texto sigue detrás', () => {
+    const h = conGuiado()
+    expect(h).toContain('role="dialog"')
     expect(h).toContain('data-chat-guiado')
-    expect(h).not.toContain('id="chat-texto"')
-    expect(h).toMatch(/role="tab" aria-selected="true" data-pestana="GUIADO"/)
+    expect(h).toContain('id="chat-texto"')
+  })
+
+  it('dice qué sabe hacer, que los importes no salen y que es educativo', () => {
+    const h = html()
+    expect(h).toContain('qué mes será dentro de unos meses')
+    expect(h).toContain(TEXTOS.privacidad)
+    expect(h).toContain('no es asesoría financiera personalizada')
+  })
+
+  it('las sugerencias solo rellenan el modo guiado: no consultan, y lo rellenado es válido o solo pide el importe', () => {
+    const [gasto, fecha] = SUGERENCIAS.map(([, parte]) => validarEntradaGuiada({ ...ENTRADA_INICIAL, ...parte }))
+    expect(gasto).toEqual({ ok: false, errores: { importe: TEXTOS_GUIADO.importeVacio } })
+    expect(fecha).toEqual({ ok: true, solicitud: { opcion: 'RESOLVER_FECHA', fecha: { meses: 3 } } })
+    expect(SIGUIENTES.map(([r]) => r)).toEqual(['Otro importe', 'Otro mes'])
+  })
+
+  it('las sugerencias de arranque desaparecen al haber conversación; tras una respuesta se ofrece seguir', () => {
+    const h = html({ mensajes: [{ id: 1, autor: 'ASISTENTE', resultado: resultado() }] })
+    expect(h).not.toContain('¿Qué quieres probar?')
+    expect(h).toContain('Otro importe')
+    expect(h).toContain('Otro mes')
+  })
+
+  it('la respuesta se ordena sin cambiar el texto: primera línea destacada, supuestos plegados y descargo a la vista', () => {
+    const h = html({ mensajes: [{ id: 1, autor: 'ASISTENTE', resultado: resultado() }] })
+    expect(h).toContain('<p class="chat-principal">Si gastas $5,000.00 en enero de 2027 tu cobertura baja.</p>')
+    expect(h).toMatch(/<details class="chat-plegado"><summary>Supuestos \(1\)<\/summary>/)
+    expect(h).toMatch(/<\/details><p class="chat-descargo">Información educativa y general\.<\/p>/)
+  })
+
+  it('la espera son tres puntos con texto para lectores de pantalla, y se quedan quietos si el sistema pide menos movimiento', () => {
+    const h = html({ pendiente: 'x' })
+    expect(h.match(/<span aria-hidden="true"><\/span>/g)).toHaveLength(3)
+    expect(h).toContain(`<em class="solo-lectores">${TEXTOS.consultando}</em>`)
+    expect(css.replace(/\r\n/g, '\n')).toMatch(/prefers-reduced-motion: reduce\) \{\n  \.chat-escribiendo span\[aria-hidden\] \{\n    animation: none;/)
   })
 })
 
@@ -138,18 +168,16 @@ describe('las respuestas que dicen «usa el modo guiado» ofrecen un botón que 
 
   it('cada aviso que lo menciona muestra «Usar el modo guiado»; los demás no', () => {
     for (const aviso of todos) {
-      const h = conPestanas({ mensajes: respuestaCon(aviso) })
+      const h = html({ mensajes: respuestaCon(aviso) })
       expect(h.includes('data-ir-modo-guiado'), aviso).toBe(ofreceModoGuiado(aviso))
     }
-    expect(conPestanas({ mensajes: respuestaCon(null) })).not.toContain('data-ir-modo-guiado')
-    expect(conPestanas({ mensajes: respuestaCon('SESION') })).toContain('Usar el modo guiado')
+    expect(html({ mensajes: respuestaCon(null) })).not.toContain('data-ir-modo-guiado')
+    expect(html({ mensajes: respuestaCon('SESION') })).toContain('Usar el modo guiado')
   })
 
-  it('el botón solo aparece tras la última respuesta, en «Preguntar» y si la vista puede cambiar de pestaña', () => {
+  it('el botón solo aparece tras la última respuesta', () => {
     const antes = [...respuestaCon('SIN_RED'), { id: 3, autor: 'PERSONA' as const, texto: 'otra' }]
-    expect(conPestanas({ mensajes: antes })).not.toContain('data-ir-modo-guiado')
-    expect(conPestanas({ mensajes: respuestaCon('SIN_RED'), pestana: 'GUIADO' })).not.toContain('data-ir-modo-guiado')
-    expect(html({ mensajes: respuestaCon('SIN_RED') })).not.toContain('data-ir-modo-guiado')
+    expect(html({ mensajes: antes })).not.toContain('data-ir-modo-guiado')
   })
 })
 

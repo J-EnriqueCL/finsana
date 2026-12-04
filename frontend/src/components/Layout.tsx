@@ -60,7 +60,7 @@ export function Layout() {
   }
 
   return (
-    <div className={completa ? 'marco completa' : 'marco'}>
+    <div className={completa ? 'marco completa' : ubicacion.pathname === '/chat' ? 'marco conversacion' : 'marco'}>
       <header className={nuevo ? 'barra solo-navegacion' : 'barra'}>
         {!nuevo && <strong className="marca">FinSana</strong>}
         <nav ref={barraInferior} className="menu" aria-label="Principal">
