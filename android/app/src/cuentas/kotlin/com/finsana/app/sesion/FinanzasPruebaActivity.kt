@@ -163,6 +163,7 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
                 TextView(this).apply {
                     text = "Esta versión de Android System WebView no admite la mensajería segura que necesita FinSana. Actualiza «Android System WebView» desde Play Store."
                     setPadding(48, 48, 48, 48)
+                    if (cabecera != null) setTextColor(coloresDe(this@FinanzasPruebaActivity).texto) // el tema puede no coincidir con la apariencia elegida
                 },
             )
             registrarRetroceso()
