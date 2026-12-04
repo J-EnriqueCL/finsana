@@ -30,12 +30,8 @@ class ControlRestrictivoAsistenteTest {
         "POST" to "/periodos/{mes}/analisis", "GET" to "/periodos/{mes}/analisis", "GET" to "/analisis/{id}",
     )
 
-    /** Copia LITERAL de las 6 denegadas a propósito. */
-    private val denegadasDeSiempre: Set<Pair<String, String>> = setOf(
-        "POST" to "/auth/logout",
-        "GET" to "/respaldo/estado", "POST" to "/respaldo/exportar", "POST" to "/respaldo/restaurar/seleccionar",
-        "POST" to "/respaldo/restaurar/confirmar", "POST" to "/respaldo/restaurar/cancelar",
-    )
+    /** Copia LITERAL de lo denegado a propósito (desde el 2026-12-03 el respaldo tiene su propia lista permitida). */
+    private val denegadasDeSiempre: Set<Pair<String, String>> = setOf("POST" to "/auth/logout")
 
     private val control = ControlRestrictivoPrueba.control
 
@@ -51,8 +47,8 @@ class ControlRestrictivoAsistenteTest {
     }
 
     @Test
-    fun `las 6 denegadas a proposito siguen denegadas, tambien con las rutas del asistente en el control`() {
-        assertEquals(6, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.size)
+    fun `lo denegado a proposito sigue denegado, tambien con las rutas del asistente en el control`() {
+        assertEquals(1, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.size)
         assertEquals(denegadasDeSiempre, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.toSet())
         for ((m, t) in denegadasDeSiempre) assertFalse("$m $t", control.permite(concreta(m, t)))
     }

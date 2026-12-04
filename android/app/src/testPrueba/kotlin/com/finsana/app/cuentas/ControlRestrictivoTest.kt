@@ -25,20 +25,23 @@ class ControlRestrictivoTest {
             ejemplos.forEach { (k, v) -> ruta = ruta.replace(k, v) }
             assertTrue("$metodo $ruta", control.permite(s(metodo, ruta)))
         }
-        assertEquals("38 rutas permitidas (las 44 del router de una cuenta menos 6 denegadas a propósito)", 38, ControlRestrictivoPrueba.RUTAS_PERMITIDAS.size)
-        assertEquals(6, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.size)
+        assertEquals("38 rutas de siempre (las 44 del router de una cuenta menos 5 de respaldo y 1 denegada)", 38, ControlRestrictivoPrueba.RUTAS_PERMITIDAS.size)
+        assertEquals(1, ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO.size)
     }
 
     @Test
-    fun `el respaldo y el cierre de sesion del servidor se deniegan siempre`() {
-        for ((metodo, plantilla) in ControlRestrictivoPrueba.RUTAS_DENEGADAS_A_PROPOSITO) assertFalse("$metodo $plantilla", control.permite(s(metodo, plantilla)))
-        assertFalse(control.permite(s("GET", "/respaldo/estado")))
-        assertFalse(control.permite(s("POST", "/respaldo/exportar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/seleccionar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/confirmar")))
-        assertFalse(control.permite(s("POST", "/respaldo/restaurar/cancelar")))
+    fun `el respaldo permite exactamente sus cinco rutas y el cierre de sesion del servidor se deniega siempre`() {
+        assertEquals(
+            listOf("GET" to "/respaldo/estado", "POST" to "/respaldo/exportar", "POST" to "/respaldo/restaurar/seleccionar",
+                "POST" to "/respaldo/restaurar/confirmar", "POST" to "/respaldo/restaurar/cancelar"),
+            ControlRestrictivoPrueba.RUTAS_DE_RESPALDO,
+        )
+        for ((metodo, plantilla) in ControlRestrictivoPrueba.RUTAS_DE_RESPALDO) assertTrue("$metodo $plantilla", control.permite(s(metodo, plantilla)))
         assertFalse(control.permite(s("POST", "/auth/logout")))
-        assertFalse("variantes y prefijos del respaldo tampoco", control.permite(s("GET", "/respaldo")) || control.permite(s("GET", "/respaldo/otra")))
+        for ((metodo, ruta) in listOf("POST" to "/respaldo/estado", "GET" to "/respaldo/exportar", "DELETE" to "/respaldo/estado", "GET" to "/respaldo",
+            "GET" to "/respaldo/otra", "POST" to "/respaldo/restaurar", "POST" to "/respaldo/restaurar/confirmar/x", "POST" to "/exportacion/legible")) {
+            assertFalse("$metodo $ruta", control.permite(s(metodo, ruta)))
+        }
     }
 
     @Test

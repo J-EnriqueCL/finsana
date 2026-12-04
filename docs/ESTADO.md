@@ -1468,3 +1468,16 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Ejecutado por Claude:** `com.finsana.app.prueba` compilada desde `8a8925c` e instalada con `install -r` en el perfil principal, sin borrar ni desinstalar; la app personal del teléfono no se tocó.
 - **Reportado por quien es titular del repositorio (no ejecutado ni observado por Claude):** D básico y E probados en el teléfono, TalkBack incluido; la migración de la base al esquema 5 se completó sin incidencias.
 - **Pendiente:** D2 y D3 pospuestos; la app personal del teléfono no se ha actualizado desde esta sesión.
+
+### Rediseño visual, fase 0 (2026-12-03; rama `feat/rediseno-visual`)
+
+- **Detalle y resultados:** `docs/plan-rediseño-visual.md` §12.
+- **Ejecutado por Claude (emulador y PC, datos ficticios):** el fallo de «Respaldo» en `prueba` se reprodujo antes de corregirlo; tras el cambio, Vitest 865 de 865, tipos y 21 guiones del emulador aprobados.
+- **No comprobado:** teléfono real, tema oscuro, variante comercial en ejecución.
+
+### Rediseño visual, fase 0b: respaldo en `prueba` (2026-12-03; rama `feat/rediseno-visual`)
+
+- **Detalle y resultados:** `docs/plan-rediseño-visual.md` §12.1.
+- **Cambio de seguridad:** el control de `prueba` permite ahora las cinco rutas `/respaldo/*` (antes denegadas); `POST /auth/logout` sigue denegado.
+- **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 867, JVM 105/389/433/430, autopruebas de `prueba` 38 de 38 y 14 guiones del emulador, incluido exportar y restaurar con el selector real, también en otra cuenta.
+- **No comprobado:** teléfono real y guiones de la comercial.

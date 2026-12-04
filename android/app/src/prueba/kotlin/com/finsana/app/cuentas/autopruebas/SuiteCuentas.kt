@@ -234,7 +234,7 @@ object SuiteCuentas {
             }
         },
 
-        CasoCuentas("el respaldo no está habilitado en los servicios de cuentas") { ctx ->
+        CasoCuentas("sin un complemento que los habilite, los servicios de cuentas rechazan los archivos de respaldo") { ctx ->
             val e = Entorno(ctx)
             try {
                 e.gestor.abrir(UID_A).recursos()

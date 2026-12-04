@@ -169,6 +169,21 @@
   }
 }
 
+/* Márgenes seguros del dispositivo. En la app Android los aplica la pantalla NATIVA (barras del sistema y recortes): dentro de ella la interfaz no debe
+   sumarlos otra vez (`main.tsx` pone la clase `app-nativa`). */
+:root {
+  --seguro-arriba: env(safe-area-inset-top);
+  --seguro-derecha: env(safe-area-inset-right);
+  --seguro-abajo: env(safe-area-inset-bottom);
+  --seguro-izquierda: env(safe-area-inset-left);
+}
+:root.app-nativa {
+  --seguro-arriba: 0px;
+  --seguro-derecha: 0px;
+  --seguro-abajo: 0px;
+  --seguro-izquierda: 0px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -180,7 +195,7 @@ body {
   background: var(--fondo);
   color: var(--texto);
   font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: var(--seguro-arriba) var(--seguro-derecha) 0 var(--seguro-izquierda);
 }
 h1 {
   font-size: 1.4rem;
@@ -274,7 +289,7 @@ small {
     justify-content: space-around;
     background: var(--superficie);
     border-top: 1px solid var(--borde);
-    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    padding: 0.25rem 0.25rem calc(0.25rem + var(--seguro-abajo));
     z-index: 20;
   }
   .menu a {
@@ -956,7 +971,7 @@ body {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom) + 0.6rem);
+  bottom: calc(var(--alto-barra) + var(--seguro-abajo) + 0.6rem);
   display: flex;
   justify-content: flex-end; /* compacto y a la derecha: tapa lo menos posible del contenido */
   padding: 0 1rem;
@@ -1002,7 +1017,7 @@ body {
   overscroll-behavior: contain;
   background: var(--superficie);
   border-radius: 24px 24px 0 0;
-  padding: 0.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  padding: 0.5rem 1rem calc(1.25rem + var(--seguro-abajo));
 }
 .hoja-asa {
   width: 44px;
@@ -1307,6 +1322,15 @@ fieldset.campo legend {
   gap: 0.75rem;
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--borde);
+}
+.revision li > div {
+  flex: 1;
+  min-width: 0;
+}
+/* «Cambiar» es una sola palabra: el botón no se encoge hasta partirla; cede el texto de la fila. */
+.revision li > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* B4b: vista Sencilla/Detallada y estilo de orientación (solo con la capacidad) */

@@ -21,16 +21,22 @@ import { Cuestionario } from './pages/Cuestionario'
 import { FuncionesDesactivadas } from './pages/FuncionesDesactivadas'
 import { PrimerUso } from './pages/PrimerUso'
 import { CON_CHAT, chatDisponible } from './util/chatActivo'
+import { SinDatosNativo } from './components/AvisosNativos'
 
 // Chat financiero (Etapa 4): solo existe en la construcción de la variante `prueba` (`npm run build:prueba`). En la construcción normal `CON_CHAT` es
 // falso, esta línea queda en `null` y el código de la pantalla NO entra en el paquete (decisión D2, opción B).
 const Chat = CON_CHAT ? lazy(() => import('./pages/Chat').then((m) => ({ default: m.Chat }))) : null
 
+/** En la app Android el acceso es nativo: el acceso web NUNCA se muestra ahí. */
+export function PantallaSinSesion() {
+  return esNativo() ? <SinDatosNativo alReintentar={() => window.location.reload()} /> : <Acceso />
+}
+
 function Rutas() {
   const { iniciando, usuario } = useSesion()
   if (iniciando) return <Cargando texto="Iniciando…" />
   // Sin sesión solo existe la pantalla de acceso. Si la sesión expira a mitad de uso, `usuario` pasa a null y se llega aquí.
-  if (!usuario) return <Acceso />
+  if (!usuario) return <PantallaSinSesion />
   // El cuestionario de personalización solo existe donde el entorno declara la capacidad; en el resto la ruta lleva a Inicio.
   const conPersonalizacion = leerCapacidades().personalizacion
   return (
