@@ -1481,3 +1481,9 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Cambio de seguridad:** el control de `prueba` permite ahora las cinco rutas `/respaldo/*` (antes denegadas); `POST /auth/logout` sigue denegado.
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 867, JVM 105/389/433/430, autopruebas de `prueba` 38 de 38 y 14 guiones del emulador, incluido exportar y restaurar con el selector real, también en otra cuenta.
 - **No comprobado:** teléfono real y guiones de la comercial.
+
+### Rediseño visual, Ronda 1: fases 1, 2 y 5 (2026-12-03; rama `feat/rediseno-ronda1`)
+
+- **Detalle, resultados y lo no comprobado:** `docs/plan-rediseño-visual.md` §15.
+- **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 905, JVM 105/391/435/432 y los guiones afectados de `prueba` y de la app personal, aprobados.
+- **No comprobado:** aspecto de las pantallas nativas, teléfono real, TalkBack, variante comercial en ejecución.

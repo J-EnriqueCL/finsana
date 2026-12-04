@@ -1,6 +1,6 @@
 # Plan de rediseño visual y de uso
 
-**Estado: aprobado el 2026-12-03 (decisiones en §11).** No toca la lógica existente, ni D2 ni D3.
+**Estado: aprobado el 2026-12-03 (decisiones en §11). Hechas las fases 0, 0b y la Ronda 1 (fases 1, 2 y 5; §15).** No toca la lógica existente, ni D2 ni D3.
 
 ## 1. Cómo se hizo la auditoría y qué no cubre
 
@@ -583,3 +583,55 @@ Corresponde a la fase 3. **No está implementado.**
 | i | ¿La app personal? | Sin cambios: V8 aplica a las cuentas (`prueba`) |
 
 El perfil sigue sin cambiar ningún cálculo ni recomendación.
+
+## 15. Ronda 1: hecha (2026-12-03; fases 1, 2 y 5; rama `feat/rediseno-ronda1`)
+
+### 15.1 Qué se hizo
+
+| Fase | Hecho | Commit |
+|---|---|---|
+| 1. Base | Colores de selección y del asistente (claro y oscuro), título de pantalla mayor, objetivos de 48 px y componentes: acceso rápido, «saber más», chip, tarjeta de elección, control segmentado y barra de acción | `5082946` |
+| 2. Cabecera e Inicio | Una sola cabecera nativa («FinSana», «Cuenta») con hoja para correo, identificador técnico y «Cerrar sesión»; Inicio con accesos rápidos, mes en español con flechas y explicaciones a un toque; pestaña central «Chat» | `939173a` |
+| 5. Acceso | Pantalla nativa nueva: marca, campos etiquetados, «Ver», error junto a los campos, estado «Entrando…», Google y el detalle técnico a un toque | `f940894` |
+
+**Alcance:** las fases 2 y 5 se activan **solo en `prueba`** (V1). La comercial comparte esas pantallas y **conserva las de siempre**. La
+fase 1 (tipografía y alturas) afecta a todas las variantes.
+
+**Se apartó de la maqueta:** la tarjeta sigue diciendo «Resultado del mes» (no «Te queda este mes»): esa cifra no es dinero
+disponible. La fórmula pasó a «¿Cómo se calcula?».
+
+**Se mantienen:** protección contra capturas (también en la hoja «Cuenta», que es una ventana aparte), nada guardado ni restaurado en
+los campos, «Cerrar sesión» como control nativo, el control de acceso, los textos educativos y de privacidad. Sin dependencias nuevas.
+
+**Pestaña de chat (V3):** medida con letra 1.0 y 1.5 en el emulador (pantalla de 1080 px de ancho): caben las cinco sin partir
+palabras. Si con otra letra o pantalla no caben, la pestaña se retira sola y queda la tarjeta «Asistente».
+
+### 15.2 Qué se comprobó (Claude; emulador y PC, datos ficticios)
+
+| Prueba | Resultado |
+|---|---|
+| Vitest y tipos (incluye contraste ampliado) | 905 de 905; sin errores |
+| JVM `debug`, `prueba`, `comercial`, `comercialDepuracion` (incluye contraste de los colores nativos) | 105, 391, 435, 432; 0 fallos |
+| `rediseno-ronda1-prueba` (nuevo), letra 1.0 y 1.5 | 9 de 9 y 9 de 9 |
+| `prueba`: sesión, capacidades, cuestionario, «Atrás», módulos, presentación, regresión, recorrido, sugerencia, respaldo, fase 0, letra 1.5 | 15, 10, 17, 5, 17, 10, 11, 8, 11, 5, 4, 3; todos aprobados |
+| Personal: inicio, piloto, C5, movimientos, patrimonio, `alcance-e`, C7, perfil, respaldo, capacidades | 10, 7, 8, 10, 7, 11, 4, 8, 10, 5; todos aprobados |
+| Posiciones de las pantallas nativas a letra 1.5 | Sin solapes; botones de 48 dp |
+
+Tres guiones fallaron a la primera y se corrigieron **los guiones**: una comprobación esperaba el texto de la barra antigua; otra
+buscaba nombres de mes que ahora están en el selector (ahora cuenta los análisis listados); `perfil` no esperaba al formulario.
+
+### 15.3 Qué no se comprobó
+
+- **El aspecto de las pantallas nativas** (acceso y hoja «Cuenta»): la protección contra capturas impide verlas; se comprobaron
+  textos, posiciones y comportamiento. Hay que mirarlas en el teléfono.
+- Teléfono real, TalkBack, tema oscuro nativo y el repintado de la cabecera al cambiar la apariencia.
+- «Continuar con Google» y el giro de carga.
+- Guiones de la variante comercial, `alcance-e-p4`/`p5`, `release`, autopruebas (no cambió la capa de datos) y letra 1.0 en
+  `cuentas-letra-grande`.
+- El commit intermedio de la fase 2 no se probó por separado; se probó el resultado final.
+- Textos nuevos **provisionales**.
+
+### 15.4 Sigue
+
+Fases 3 (cuestionario obligatorio a pantalla completa; precisar antes §14.2), 4 (chat), 6 y 7. La tarjeta de elección, el control
+segmentado y la barra de acción están listos y todavía sin usar.
