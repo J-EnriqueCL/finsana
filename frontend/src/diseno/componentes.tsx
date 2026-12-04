@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { IconoAviso, IconoCheck } from '../components/Iconos'
 import { ETIQUETA_TEMA, TEMAS, useTema, type Tema } from './tema'
 
@@ -63,4 +64,79 @@ export function SelectorDeTemaVista({ tema, alElegir, persistente = true }: { te
       {!persistente && <small data-tema-sin-guardar>La elección vale mientras la app esté abierta.</small>}
     </fieldset>
   )
+}
+
+// ------------------------------------------------------------------------------------------------ rediseño, fase 1 (docs/plan-rediseño-visual.md §6.4)
+
+/** Acceso rápido: toda la tarjeta se toca; icono y pocas palabras. `a` navega; sin `a`, es un botón. */
+export function AccesoRapido({ icono, texto, a, alTocar, tono = 'primario' }: { icono: ReactNode; texto: string; a?: string; alTocar?: () => void; tono?: 'primario' | 'asistente' }) {
+  const clase = `acceso-rapido${tono === 'asistente' ? ' asistente-tono' : ''}`
+  const cuerpo = (
+    <>
+      <span className="acceso-rapido-icono">{icono}</span>
+      <span>{texto}</span>
+    </>
+  )
+  return a ? (
+    <Link className={clase} to={a}>
+      {cuerpo}
+    </Link>
+  ) : (
+    <button type="button" className={clase} onClick={alTocar}>
+      {cuerpo}
+    </button>
+  )
+}
+
+/** La explicación a un toque: lo que no hace falta leer siempre. */
+export function SaberMas({ resumen = 'Saber más', children }: { resumen?: string; children: ReactNode }) {
+  return (
+    <details className="saber-mas">
+      <summary>{resumen}</summary>
+      {children}
+    </details>
+  )
+}
+
+export function Chip({ activo, alTocar, children }: { activo?: boolean; alTocar: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="chip" aria-pressed={activo === undefined ? undefined : activo} onClick={alTocar}>
+      {children}
+    </button>
+  )
+}
+
+/** Opción grande: la selección se marca con borde, fondo y una marca, no solo con color. */
+export function TarjetaDeEleccion({ titulo, linea, icono, elegida, alElegir }: { titulo: string; linea?: string; icono?: ReactNode; elegida: boolean; alElegir: () => void }) {
+  return (
+    <button type="button" className="tarjeta-eleccion" aria-pressed={elegida} onClick={alElegir}>
+      {icono}
+      <span>
+        <strong>{titulo}</strong>
+        {linea && <small>{linea}</small>}
+      </span>
+      {elegida && (
+        <span className="marca-eleccion">
+          <IconoCheck />
+        </span>
+      )}
+    </button>
+  )
+}
+
+export function ControlSegmentado<T extends string>({ etiqueta, opciones, valor, alElegir }: { etiqueta: string; opciones: ReadonlyArray<readonly [T, string]>; valor: T; alElegir: (v: T) => void }) {
+  return (
+    <div className="segmentado" role="group" aria-label={etiqueta}>
+      {opciones.map(([v, texto]) => (
+        <button key={v} type="button" aria-pressed={v === valor} onClick={() => alElegir(v)}>
+          {texto}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Barra de acción que se queda sobre la navegación inferior (cuestionario, formularios largos). */
+export function BarraDeAccion({ children }: { children: ReactNode }) {
+  return <div className="barra-accion">{children}</div>
 }

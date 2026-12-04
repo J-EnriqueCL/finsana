@@ -8,6 +8,13 @@
   --borde: #d5dedb;
   --primario: #047857; /* esmeralda; con texto blanco da contraste 5.5:1 */
   --primario-texto: #ffffff;
+  /* Selección y chips; «asistente» es el color propio del chat */
+  --primario-suave: #d1fae5;
+  --primario-suave-texto: #065f46;
+  --asistente: #4338ca;
+  --asistente-texto: #ffffff;
+  --asistente-suave: #e0e7ff;
+  --asistente-suave-texto: #3730a3;
   --ok: #166534;
   --ok-fondo: #dcfce7;
   --alerta: #92400e;
@@ -86,6 +93,12 @@
   --borde: #2a3a37;
   --primario: #34d399;
   --primario-texto: #052e2a;
+  --primario-suave: #064e3b;
+  --primario-suave-texto: #a7f3d0;
+  --asistente: #a5b4fc;
+  --asistente-texto: #1e1b4b;
+  --asistente-suave: #312e81;
+  --asistente-suave-texto: #c7d2fe;
   --ok: #86efac;
   --ok-fondo: #14391f;
   --alerta: #fcd34d;
@@ -131,6 +144,12 @@
     --borde: #2a3a37;
     --primario: #34d399;
     --primario-texto: #052e2a;
+    --primario-suave: #064e3b;
+    --primario-suave-texto: #a7f3d0;
+    --asistente: #a5b4fc;
+    --asistente-texto: #1e1b4b;
+    --asistente-suave: #312e81;
+    --asistente-suave-texto: #c7d2fe;
     --ok: #86efac;
     --ok-fondo: #14391f;
     --alerta: #fcd34d;
@@ -198,11 +217,13 @@ body {
   padding: var(--seguro-arriba) var(--seguro-derecha) 0 var(--seguro-izquierda);
 }
 h1 {
-  font-size: 1.4rem;
+  font-size: var(--t-xl);
+  font-weight: var(--peso-negrita);
+  line-height: 1.2;
   margin: 0.5rem 0;
 }
 h2 {
-  font-size: 1.1rem;
+  font-size: var(--t-md);
   margin: 1.25rem 0 0.5rem;
 }
 a {
@@ -468,7 +489,7 @@ button {
 input:not([type='checkbox']),
 select {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
@@ -480,7 +501,7 @@ input[type='checkbox'] {
   height: 1.2rem;
 }
 button {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0.5rem 1rem;
   border: 0;
   border-radius: var(--radio);
@@ -2258,4 +2279,128 @@ input[type='checkbox'] {
 .perfil-enlace .icono {
   width: 20px;
   height: 20px;
+}
+
+/* ================================================================== rediseño, fase 1: componentes base (docs/plan-rediseño-visual.md §6.4) */
+.rejilla-accesos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-3);
+  margin: var(--e-4) 0;
+}
+.acceso-rapido {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e-2);
+  min-height: 96px;
+  padding: var(--e-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: var(--sombra);
+  text-align: left;
+  text-decoration: none;
+  font-weight: var(--peso-fuerte);
+  line-height: 1.25;
+}
+.acceso-rapido-icono {
+  display: inline-flex;
+  padding: var(--e-2);
+  border-radius: var(--radio);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.acceso-rapido.asistente-tono .acceso-rapido-icono {
+  background: var(--asistente-suave);
+  color: var(--asistente-suave-texto);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  min-height: 48px;
+  padding: 0 var(--e-4);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-weight: var(--peso-medio);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--primario);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.tarjeta-eleccion {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  width: 100%;
+  min-height: 64px;
+  margin: var(--e-2) 0;
+  padding: var(--e-3) var(--e-4);
+  border: 2px solid var(--borde);
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  color: var(--texto);
+  text-align: left;
+}
+.tarjeta-eleccion[aria-pressed='true'] {
+  border-color: var(--primario);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.tarjeta-eleccion small {
+  display: block;
+  color: inherit;
+  font-weight: 400;
+}
+.tarjeta-eleccion .marca-eleccion {
+  margin-left: auto;
+}
+.segmentado {
+  display: flex;
+  gap: var(--e-1);
+  padding: var(--e-1);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+}
+.segmentado button {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--suave);
+}
+.segmentado button[aria-pressed='true'] {
+  background: var(--primario);
+  color: var(--primario-texto);
+}
+.barra-accion {
+  position: sticky;
+  bottom: calc(var(--alto-barra) + var(--seguro-abajo));
+  display: flex;
+  gap: var(--e-3);
+  padding: var(--e-3) 0;
+  background: var(--fondo);
+}
+.barra-accion > * {
+  flex: 1;
+}
+.saber-mas > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--t-sm);
+  font-weight: var(--peso-medio);
+  text-decoration: underline;
+}
+.saber-mas p {
+  margin: 0 0 var(--e-2);
+  font-size: var(--t-sm);
 }
