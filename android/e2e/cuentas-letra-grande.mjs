@@ -9,7 +9,7 @@
 // Uso: node e2e/cuentas-letra-grande.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.5)
 import path from 'node:path'
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarInicio, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarInicio, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const g = new Guion('Mis cuentas con letra grande del sistema (variante prueba, Supabase simulado, emulador)')
 const SALIDA = process.argv[2] ?? '.'
@@ -147,7 +147,7 @@ try {
     adb('shell', 'settings', 'put', 'system', 'font_scale', ESCALA)
     await prepararTransporteSimulado()
     await iniciarSesionPorLaPantalla(ANA.correo, ANA.clave)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+    const { texto } = await esperarCuentaAbierta('la pantalla de datos', 30000)
     afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(ANA.uid)}`), 'el ID técnico debe ser el de esta cuenta')
     S.p = await conectarPrueba()
     await esperarInicio(S.p)

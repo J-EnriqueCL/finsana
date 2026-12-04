@@ -1,6 +1,7 @@
 // Etapa 3 en el EMULADOR: sesión, cuenta por UID y WebView de la variante `prueba`, con Supabase SIMULADO (sin red real ni credenciales reales).
 // Usuarios, contraseñas y UID son inventados (ver TransporteFalso.kt). Maneja la pantalla de acceso y la barra nativa con uiautomator y la WebView con CDP.
 // No borra datos: usa identidades propias de esta prueba y NO hace `pm clear`. Uso: node e2e/sesion-prueba.mjs
+import { esperarCuentaAbierta, pulsarCerrarSesion } from './ayudas-prueba.mjs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -73,7 +74,7 @@ async function esperarNativo(pred, que, ms = 25000) {
 
 async function iniciarSesionPorLaPantalla(correo, clave) {
   // Los campos y botones están deshabilitados mientras dura un cierre anterior (remoto o de Credential Manager): se espera a que se habiliten.
-  const { xml } = await esperarNativo((x, t) => t.includes('Acceso (prueba técnica)') && nodos(x).some((n) => n.class === 'android.widget.EditText' && n.enabled === 'true'), 'la pantalla de acceso con los campos habilitados', 30000)
+  const { xml } = await esperarNativo((x, t) => t.includes('Versión de prueba') && nodos(x).some((n) => n.class === 'android.widget.EditText' && n.enabled === 'true'), 'la pantalla de acceso con los campos habilitados', 30000)
   const campos = nodos(xml).filter((n) => n.class === 'android.widget.EditText')
   afirmar(campos.length === 2, 'debía haber dos campos (correo y contraseña)')
   const vaciarYEscribir = (campo, valor) => {
@@ -90,8 +91,8 @@ async function iniciarSesionPorLaPantalla(correo, clave) {
   if (tecladoAbierto) adb('shell', 'input', 'keyevent', '4')
   await dormir(700)
   const xml2 = dump()
-  const boton = nodos(xml2).find((n) => n.text === 'Iniciar sesión' && n.class === 'android.widget.Button')
-  afirmar(boton, 'no se encontró el botón «Iniciar sesión»')
+  const boton = nodos(xml2).find((n) => n.text === 'Entrar' && n.class === 'android.widget.Button')
+  afirmar(boton, 'no se encontró el botón «Entrar»')
   tocarNodo(boton)
 }
 
@@ -179,7 +180,7 @@ async function esperarInicio(pagina, ms = 15000) {
 
 async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos con su barra nativa', 30000)
   afirmar(texto.includes(correo), 'la barra nativa debe mostrar el correo')
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), `la barra debe mostrar el ID técnico ${huellaCorta(uid)} de la base de esa cuenta; vista: ${texto.slice(0, 200)}`)
   afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
@@ -188,8 +189,8 @@ async function entrarComo(correo, clave, uid) {
 }
 
 async function cerrarSesionNativo() {
-  await pulsarNativo('Cerrar sesión')
-  const { texto } = await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
+  await pulsarCerrarSesion()
+  const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
   cerrarPagina()
   return texto
 }
@@ -231,7 +232,7 @@ try {
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.cuentas.autopruebas.AutopruebasCuentasActivity`, '--es', 'modo', 'transporte-falso')
     await dormir(2500)
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso')
+    const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso')
     afirmar(!texto.includes('ID técnico'), 'sin sesión no debe haber datos')
     const e = await estado()
     afirmar(e.estado === 'SIN_SESION' && e.pantallaDeDatos === 'false', `estado inesperado: ${JSON.stringify(e)}`)
@@ -261,10 +262,9 @@ try {
     adb('shell', 'input', 'keyevent', '4')
     await dormir(1200)
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'volver a la pantalla de datos')
+    await esperarCuentaAbierta('volver a la pantalla de datos')
     const e = await estado()
     afirmar(e.estado === 'ACTIVA', `la sesión debe seguir activa: ${e.estado}`)
-    await esperarNativo((_x, t) => t.includes('Cerrar sesión'), 'la pantalla de datos de nuevo al frente')
     cerrarPagina()
     p = await conectarPrueba()
     const marca = await p.evaluar('window.__marcaDeA ?? null')
@@ -343,7 +343,7 @@ try {
   await g.paso('contraseña incorrecta: no hay sesión, ni cuenta, ni pantalla de datos', async () => {
     await iniciarSesionPorLaPantalla('ana@ejemplo.test', 'clave-equivocada')
     await dormir(3500) // da tiempo a la respuesta simulada (400 invalid_credentials)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso')
+    const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso')
     afirmar(!texto.includes('Sesión iniciada') && !texto.includes('ID técnico'), `no debía iniciar sesión: ${texto.slice(0, 200)}`)
     const e = await estado()
     afirmar(e.estado === 'SIN_SESION' && e.pantallaDeDatos === 'false', `estado inesperado: ${JSON.stringify(e)}`)
@@ -377,7 +377,7 @@ try {
     try { vivo = adb('shell', 'pidof', PAQ) } catch { /* sin proceso: pidof sale con error */ }
     afirmar(vivo === '', 'el proceso debía haber terminado')
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso tras reiniciar')
+    const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso tras reiniciar')
     afirmar(!texto.includes('ID técnico') && !texto.includes('Cerrar sesión'), 'tras morir el proceso no debe haber sesión ni datos')
     const e = await estado()
     afirmar(e.estado === 'SIN_SESION' && e.pantallaDeDatos === 'false', `estado inesperado: ${JSON.stringify(e)}`)

@@ -3,7 +3,7 @@
 // También: pestaña inicial de Mis cuentas, botón «Analizar», atajo del enfoque, «Funciones desactivadas (n)» con reactivar y análisis guardados desde Más.
 // Cuentas NUEVAS en cada ejecución (correos con sufijo numérico; no se borra nada). Uso: node e2e/modulos-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const g = new Guion('Accesos y navegación según el perfil, con módulos apagados (interfaz y WebView reales de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -17,7 +17,7 @@ const INICIO = 'Registrar movimiento'
 // ------------------------------------------------------------------------------------------------ ayudas
 async function entrar(c) {
   await iniciarSesionPorLaPantalla(c.correo, c.clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos', 30000)
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   await S.p.esperarTexto(BIENVENIDA, 20000)

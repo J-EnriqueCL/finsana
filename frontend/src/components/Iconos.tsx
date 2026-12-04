@@ -107,3 +107,10 @@ export const IconoAcceso = () => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </Icono>
 )
+
+export const IconoAsistente = () => (
+  <Icono>
+    <path d="M4 5h16v11H9l-5 4V5Z" />
+    <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" strokeWidth="3" />
+  </Icono>
+)

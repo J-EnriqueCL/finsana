@@ -1,7 +1,10 @@
 package com.finsana.app.sesion
 
 import android.app.Activity
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +32,8 @@ import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.cuentas.PantallaDeArchivos
 import com.finsana.app.MainActivity
 import com.finsana.app.apariencia.AlmacenEnPreferencias
+import com.finsana.app.apariencia.coloresDe
+import com.finsana.app.apariencia.pintarBarrasDelSistema
 import com.finsana.app.apariencia.PreferenciaDeApariencia
 import com.finsana.app.apariencia.PuenteDeApariencia
 import com.finsana.app.apariencia.ScriptDeApariencia
@@ -39,8 +44,8 @@ import com.finsana.app.transporte.ManejadorWww
 
 /**
  * ETAPA 3, SOLO variante `prueba`: la pantalla de datos de una cuenta autenticada. Aloja un WebView NUEVO para esta sesión (nunca se reutiliza uno de
- * otra), con la misma configuración de seguridad que la de la app personal (`MainActivity`, que no se toca), y una barra NATIVA con el correo, un
- * identificador técnico de verificación y «Cerrar sesión». El frontend no cambia.
+ * otra), con la misma configuración de seguridad que la de la app personal (`MainActivity`, que no se toca), y una cabecera NATIVA. Con el diseño nuevo
+ * (`prueba`) es «FinSana» y «Cuenta», cuya hoja tiene el correo, el identificador técnico y «Cerrar sesión»; sin él, la barra de siempre.
  *
  * Está marcada FLAG_SECURE (sin capturas ni vista previa en recientes). No usa `Composicion.servicios` (la `finsana.db` heredada): sus datos llegan
  * solo por el puente de la cuenta ([PuenteDeCuenta]). Al cerrar la cuenta se cubre de inmediato con una vista neutra, se limpia y destruye el WebView
@@ -54,7 +59,11 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
 
     private var vista: WebView? = null
     private lateinit var cubierta: TextView
-    private lateinit var botonSalir: Button
+    private var botonSalir: Button? = null
+    private var cabecera: CabeceraDeCuenta? = null
+
+    /** Al cambiar la apariencia desde la interfaz, la cabecera nativa se repinta. Se guarda la referencia: las preferencias no la retienen. */
+    private var alCambiarApariencia: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var generacion = 0L
     private var limpio = false
 
@@ -74,29 +83,43 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
 
         val cuenta = checkNotNull(controlador.cuenta)
         val columna = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val barra = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-        }
-        val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        textos.addView(TextView(this).apply { text = SesionPrueba.correoActual ?: "Sesión activa"; textSize = 14f; maxLines = 1 })
-        // Barra técnica: solo si la variante la muestra (`prueba` sí; la comercial no). Es la huella de la base, NO el UID ni un dato financiero.
-        ConfiguracionAcceso.variante().textos.barraTecnica?.let { barraTecnica ->
-            textos.addView(
-                TextView(this).apply {
-                    text = barraTecnica(cuenta.huella.take(8))
-                    textSize = 11f
-                },
+        val variante = ConfiguracionAcceso.variante()
+        if (variante.disenoNuevo) {
+            // Rediseño (V2): una sola cabecera; el correo, el identificador técnico y «Cerrar sesión» están en la hoja «Cuenta».
+            val c = CabeceraDeCuenta(
+                this,
+                correo = { SesionPrueba.correoActual ?: "Sesión activa" },
+                lineaTecnica = variante.textos.barraTecnica?.invoke(cuenta.huella.take(8)),
+                alCerrarSesion = { SesionPrueba.controlador.cerrarSesion() },
             )
+            columna.addView(c.vista, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            cabecera = c
+        } else {
+            val barra = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+            }
+            val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textos.addView(TextView(this).apply { text = SesionPrueba.correoActual ?: "Sesión activa"; textSize = 14f; maxLines = 1 })
+            // Barra técnica: solo si la variante la muestra (`prueba` sí; la comercial no). Es la huella de la base, NO el UID ni un dato financiero.
+            ConfiguracionAcceso.variante().textos.barraTecnica?.let { barraTecnica ->
+                textos.addView(
+                    TextView(this).apply {
+                        text = barraTecnica(cuenta.huella.take(8))
+                        textSize = 11f
+                    },
+                )
+            }
+            val salir = Button(this).apply {
+                text = "Cerrar sesión"
+                setOnClickListener { SesionPrueba.controlador.cerrarSesion() }
+            }
+            barra.addView(textos, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            barra.addView(salir, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            botonSalir = salir
+            columna.addView(barra, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        botonSalir = Button(this).apply {
-            text = "Cerrar sesión"
-            setOnClickListener { SesionPrueba.controlador.cerrarSesion() }
-        }
-        barra.addView(textos, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        barra.addView(botonSalir, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        columna.addView(barra, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         val contenido = FrameLayout(this)
         columna.addView(contenido, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -124,6 +147,12 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
             insets
         }
         setContentView(raiz)
+        pintar()
+        if (cabecera != null) {
+            val escucha = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> runOnUiThread { pintar() } }
+            getSharedPreferences(AlmacenEnPreferencias.ARCHIVO, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(escucha)
+            alCambiarApariencia = escucha
+        }
 
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             contenido.addView(
@@ -194,6 +223,21 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
         }
     }
 
+    /** Colores de la cabecera, de las barras del sistema y de la cubierta según la apariencia vigente (solo el diseño nuevo). */
+    private fun pintar() {
+        val c = cabecera ?: return
+        val k = coloresDe(this)
+        c.pintar()
+        pintarBarrasDelSistema(k)
+        cubierta.setBackgroundColor(k.fondo)
+        cubierta.setTextColor(k.suave)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        pintar()
+    }
+
     /** Misma configuración de seguridad que `MainActivity`. */
     private fun configurar(s: WebSettings) {
         s.javaScriptEnabled = true // necesario para React
@@ -237,7 +281,8 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
     /** Cubre de inmediato el WebView con una vista neutra y bloquea el botón. Solo el hilo principal. */
     fun cubrir() {
         cubierta.visibility = android.view.View.VISIBLE
-        botonSalir.isEnabled = false
+        botonSalir?.isEnabled = false
+        cabecera?.retirar()
         vista?.visibility = android.view.View.INVISIBLE
     }
 
@@ -309,6 +354,10 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
     }
 
     override fun onDestroy() {
+        alCambiarApariencia?.let { getSharedPreferences(AlmacenEnPreferencias.ARCHIVO, Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(it) }
+        alCambiarApariencia = null
+        cabecera?.retirar()
+        cabecera = null
         complementos?.desenlazar(this)
         complementos = null
         limpiarWebView() // también si el sistema destruye la pantalla: el WebView nunca sobrevive a su actividad

@@ -73,7 +73,7 @@ export async function pulsarNativo(texto, ms = 20000) {
 
 export async function iniciarSesionPorLaPantalla(correo, clave) {
   // Los campos y botones están deshabilitados mientras dura un cierre anterior (remoto o de Credential Manager): se espera a que se habiliten.
-  const { xml } = await esperarNativo((x, t) => t.includes('Acceso (prueba técnica)') && nodos(x).some((n) => n.class === 'android.widget.EditText' && n.enabled === 'true'), 'la pantalla de acceso con los campos habilitados', 30000)
+  const { xml } = await esperarNativo((x, t) => t.includes('Versión de prueba') && nodos(x).some((n) => n.class === 'android.widget.EditText' && n.enabled === 'true'), 'la pantalla de acceso con los campos habilitados', 30000)
   const campos = nodos(xml).filter((n) => n.class === 'android.widget.EditText')
   afirmar(campos.length === 2, 'debía haber dos campos (correo y contraseña)')
   const vaciarYEscribir = (campo, valor) => {
@@ -89,8 +89,8 @@ export async function iniciarSesionPorLaPantalla(correo, clave) {
   try { tecladoAbierto = adb('shell', 'dumpsys', 'input_method').includes('mInputShown=true') } catch { /* se asume cerrado */ }
   if (tecladoAbierto) adb('shell', 'input', 'keyevent', '4')
   await dormir(700)
-  const boton = nodos(dump()).find((n) => n.text === 'Iniciar sesión' && n.class === 'android.widget.Button')
-  afirmar(boton, 'no se encontró el botón «Iniciar sesión»')
+  const boton = nodos(dump()).find((n) => n.text === 'Entrar' && n.class === 'android.widget.Button')
+  afirmar(boton, 'no se encontró el botón «Entrar»')
   tocarNodo(boton)
 }
 
@@ -107,7 +107,7 @@ export async function prepararTransporteSimulado() {
   adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.cuentas.autopruebas.AutopruebasCuentasActivity`, '--es', 'modo', 'transporte-falso')
   await dormir(2500)
   adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-  await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso')
+  await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso')
 }
 
 // ------------------------------------------------------------------------------------------------ CDP hacia la variante prueba
@@ -165,7 +165,7 @@ export async function esperarInicio(pagina, ms = 15000) {
 
 export async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos con su barra nativa', 30000)
   afirmar(texto.includes(correo), 'la barra nativa debe mostrar el correo')
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), `la barra debe mostrar el ID técnico ${huellaCorta(uid)} de la base de esa cuenta; vista: ${texto.slice(0, 200)}`)
   afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
@@ -173,9 +173,28 @@ export async function entrarComo(correo, clave, uid) {
   await esperarInicio(S.p)
 }
 
-export async function cerrarSesionNativo() {
+/** Rediseño: la pantalla de datos tiene una cabecera nativa con «Cuenta»; el correo, el identificador técnico y «Cerrar sesión» están en su hoja. */
+export const hayCuentaAbierta = (xml) => nodos(xml).some((n) => n.class === 'android.widget.Button' && n.text === 'Cuenta')
+export async function abrirCuenta() {
+  await pulsarNativo('Cuenta')
+  return (await esperarNativo((_x, t) => t.includes('Cerrar sesión'), 'la hoja «Cuenta»', 15000)).texto
+}
+/** Espera la pantalla de datos, lee la hoja «Cuenta» y la cierra. */
+export async function esperarCuentaAbierta(que = 'la pantalla de datos', ms = 30000) {
+  await esperarNativo((x) => hayCuentaAbierta(x), que, ms)
+  const texto = await abrirCuenta()
+  await pulsarNativo('Volver')
+  await esperarNativo((x, t) => hayCuentaAbierta(x) && !t.includes('Cerrar sesión'), 'cerrar la hoja «Cuenta»', 15000)
+  return { texto }
+}
+export async function pulsarCerrarSesion() {
+  await abrirCuenta()
   await pulsarNativo('Cerrar sesión')
-  const { texto } = await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
+}
+
+export async function cerrarSesionNativo() {
+  await pulsarCerrarSesion()
+  const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
   cerrarPagina()
   return texto
 }

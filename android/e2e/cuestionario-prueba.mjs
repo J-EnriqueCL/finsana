@@ -5,8 +5,7 @@
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
   S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, pulsarNativo,
-  uidDeSimulado,
-} from './ayudas-prueba.mjs'
+  uidDeSimulado, esperarCuentaAbierta, pulsarCerrarSesion } from './ayudas-prueba.mjs'
 
 const g = new Guion('Cuestionario de personalización (interfaz y WebView reales de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -24,7 +23,7 @@ const INICIO = 'Registrar movimiento'
 /** Entra con la pantalla nativa y espera `esperado` en la WebView (la oferta de primer uso reemplaza a Inicio). */
 async function entrar(c, esperado) {
   await iniciarSesionPorLaPantalla(c.correo, c.clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos', 30000)
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   await S.p.esperarTexto(esperado, 20000)
@@ -380,8 +379,8 @@ try {
     await entrar(DIEGO, BIENVENIDA)
     await hastaLaRevision()
     await p().clickSinEsperar('Confirmar')
-    await pulsarNativo('Cerrar sesión')
-    await esperarNativo((_x, t) => t.includes('Iniciar sesión') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
+    await pulsarCerrarSesion()
+    await esperarNativo((_x, t) => t.includes('Versión de prueba') && !t.includes('ID técnico de la base'), 'volver a la pantalla de acceso', 30000)
     cerrarPagina()
     await entrar(DIEGO, BIENVENIDA).catch(async () => {
       // si el PUT alcanzó a escribirse, el perfil ya está configurado y no hay oferta: se entra a Inicio

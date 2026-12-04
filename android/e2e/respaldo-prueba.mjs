@@ -3,7 +3,7 @@
 // Cuentas NUEVAS en cada ejecución (no se borra ninguna base). Los archivos que exporta se borran de Descargas al terminar.
 // Uso: node e2e/respaldo-prueba.mjs [carpeta-de-capturas]
 import { Guion, afirmar, dormir, pulsarNativo as pulsarSistema } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, dump, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, textos, uidDeSimulado } from './ayudas-prueba.mjs'
+import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, dump, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, textos, uidDeSimulado, esperarCuentaAbierta, hayCuentaAbierta } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
 const DESCARGAS = '/sdcard/Download'
@@ -32,11 +32,11 @@ const sinAccesoWeb = async () => {
   const h = await p().evaluar("({ clave: !!document.querySelector('input[type=password]'), texto: document.body.innerText })")
   afirmar(!h.clave && !h.texto.includes('Iniciar sesión') && !h.texto.includes('Crear una cuenta'), 'apareció el acceso web: ' + h.texto.slice(0, 200))
 }
-const sigueDentro = () => afirmar(textos(dump()).includes('Cerrar sesión'), 'la pantalla de datos debía seguir abierta, sin pedir acceso')
+const sigueDentro = () => afirmar(hayCuentaAbierta(dump()), 'la pantalla de datos debía seguir abierta, sin pedir acceso')
 
 async function entrar(c, primeraVez) {
   await iniciarSesionPorLaPantalla(c.correo, c.clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos', 30000)
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   if (primeraVez) {

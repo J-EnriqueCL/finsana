@@ -57,10 +57,15 @@ const TEXTO: Array<[string, string]> = [
   ['--info', '--info-fondo'],
   ['--peligro', '--superficie'],
   ['--g-eje', '--superficie'],
+  // rediseño, fase 1: selección, chips y color del asistente
+  ['--primario-suave-texto', '--primario-suave'],
+  ['--asistente-texto', '--asistente'],
+  ['--asistente-suave-texto', '--asistente-suave'],
+  ['--asistente', '--superficie'], // icono y pestaña del chat
 ]
 const GRAFICO = ['--g-ingreso', '--g-salida', '--g-resultado']
 
-for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro]] as const) {
+for (const [nombre, t] of [['claro', claro], ['oscuro', oscuro], ['oscuro del sistema', oscuroSistema]] as const) {
   describe(`contraste WCAG AA, tema ${nombre}`, () => {
     for (const [a, b] of TEXTO) {
       it(`${a} sobre ${b} llega a 4,5:1`, () => {
@@ -156,7 +161,7 @@ describe('tema oscuro', () => {
     expect(oscuroSistema).toEqual(oscuro)
   })
   it('cubre todos los tokens de color que define el claro', () => {
-    const colores = Object.keys(claro).filter((k) => /^--(fondo|superficie|texto|suave|borde|primario|primario-texto|ok|ok-fondo|alerta|alerta-fondo|peligro|info|info-fondo|g-[a-z]+|sombra)$/.test(k))
+    const colores = Object.keys(claro).filter((k) => /^--(fondo|superficie|texto|suave|borde|primario|primario-texto|primario-suave|primario-suave-texto|asistente|asistente-texto|asistente-suave|asistente-suave-texto|ok|ok-fondo|alerta|alerta-fondo|peligro|info|info-fondo|g-[a-z]+|sombra)$/.test(k))
     expect(colores.length).toBeGreaterThan(15)
     for (const k of colores) expect(oscuro[k], k).toBeTruthy()
   })

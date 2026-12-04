@@ -140,7 +140,9 @@ try {
     await p().evaluar("location.hash = '#/analisis'")
     await dormir(800)
     const lista = await p().e2e('texto')
-    afirmar(!lista.includes(titulo(M1).replace(/^./, (c) => c.toUpperCase())) || lista.includes('Aún no'), `la lista de análisis de Beto no debe traer el de Ana: ${lista.slice(0, 300)}`)
+    // Los nombres de los meses están siempre en el selector: se cuentan los análisis listados.
+    const listados = await p().evaluar(`document.querySelectorAll('a[href^="#/analisis/"]').length`)
+    afirmar(listados === 0, `la lista de análisis de Beto no debe traer el de Ana (${listados}): ${lista.slice(0, 300)}`)
     afirmar(archivosDeCuentas().includes(archivoDe(BETO.uid)), 'debe existir la base de Beto, distinta de la de Ana')
   })
 
@@ -178,7 +180,7 @@ try {
     adb('shell', 'am', 'force-stop', PAQ)
     await dormir(1000)
     adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
-    const { texto } = await esperarNativo((_x, t) => t.includes('Acceso (prueba técnica)'), 'la pantalla de acceso tras reiniciar')
+    const { texto } = await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso tras reiniciar')
     afirmar(!texto.includes('ID técnico') && !texto.includes('Cerrar sesión'), 'tras morir el proceso no debe haber sesión ni datos')
     const e = await estado()
     afirmar(e.estado === 'SIN_SESION' && e.pantallaDeDatos === 'false', `estado inesperado: ${JSON.stringify(e)}`)

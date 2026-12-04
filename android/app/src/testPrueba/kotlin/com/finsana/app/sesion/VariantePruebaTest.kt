@@ -46,8 +46,9 @@ class VariantePruebaTest {
     }
 
     @Test
-    fun `prueba solo declara las capacidades asistente y sugerencia (sin capacidades del alcance B ni complementos de derecho)`() {
-        assertEquals(listOf("asistente", "sugerencia"), VariantePrueba.capacidades)
+    fun `prueba solo declara las capacidades asistente, sugerencia y disenoNuevo (sin capacidades del alcance B ni complementos de derecho)`() {
+        assertEquals(listOf("asistente", "sugerencia", "disenoNuevo"), VariantePrueba.capacidades)
+        assertTrue(VariantePrueba.disenoNuevo)
         // Los complementos de `prueba` son los de siempre (archivos rechazados, sin rutas de más, puerta siempre abierta): lo comprueban las autopruebas y el e2e de prueba.
         assertSame(com.finsana.app.api.PuertaDeAnalisis.SIEMPRE_ABIERTA, com.finsana.app.cuentas.ComplementosDeCuenta.NINGUNO.puerta)
         assertTrue(com.finsana.app.cuentas.ComplementosDeCuenta.NINGUNO.rutas.isEmpty())

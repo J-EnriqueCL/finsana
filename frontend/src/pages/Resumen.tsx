@@ -5,7 +5,9 @@ import type { Movimiento, Periodo, ResumenPeriodo } from '../api/tipos'
 import type { ApiError } from '../api/http'
 import { FormularioMovimiento } from '../components/FormularioMovimiento'
 import { Hoja } from '../components/Hoja'
-import { IconoAviso, IconoIngreso, IconoMasMovimiento, IconoSalida, IconoSiguiente } from '../components/Iconos'
+import { IconoAnalisis, IconoAsistente, IconoAviso, IconoCuentas, IconoIngreso, IconoMasMovimiento, IconoSalida, IconoSiguiente } from '../components/Iconos'
+import { tieneCapacidad } from '../api/capacidades'
+import { chatDisponible } from '../util/chatActivo'
 import { Cargando, CajaError, Dato, MostrarIndicador, SelectorMes, useCarga } from '../components/ui'
 import { useCatalogo, useMesSeleccionado, usePerfilPersonalizado } from '../hooks'
 import { conPunto, etiqueta, mostrarImporte, mostrarInstante, mostrarMes } from '../util/formato'
@@ -17,7 +19,7 @@ import { EstadoDeSalud, TendenciaReciente } from '../components/BloquesDeInicio'
 import { mesesDeLaTendencia, puntosDeTendencia } from '../diseno/presentacion'
 import { accesoAnalisis } from '../util/perfil'
 import type { CategoriaTotal, Perfil, VistaPreferida } from '../api/tipos'
-import { Tarjeta } from '../diseno/componentes'
+import { AccesoRapido, SaberMas, Tarjeta } from '../diseno/componentes'
 import { pastelDeSalidas } from '../diseno/pastel'
 import { siguientePaso } from '../util/siguientePaso'
 import { QueSignifica } from '../components/Explicacion'
@@ -88,6 +90,9 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
   }, [guardado])
   useEffect(() => setGuardado(false), [mes])
 
+  // Rediseño (solo `prueba`): sin título duplicado, accesos rápidos en lugar del botón flotante y textos a un toque.
+  const nuevo = tieneCapacidad('disenoNuevo')
+
   function alGuardar() {
     setRegistrando(false)
     setGuardado(true)
@@ -99,7 +104,7 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
   return (
     <section className="inicio">
       <div className="encabezado">
-        <div>
+        <div className={nuevo ? 'solo-lectores' : undefined}>
           <p className="saludo">Inicio</p>
           <h1 className="titulo-mes">{mostrarMes(mes)}</h1>
         </div>
@@ -114,15 +119,13 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
       {sinMovimientos && (
         <div className="vacio">
           <h2>Aún no registraste nada en {mostrarMes(mes)}</h2>
-          <p>
-            Anota tus ingresos, gastos y pagos de deuda y aquí verás cómo va el mes. Empieza con el primero: toma unos segundos.
-          </p>
+          <p>{nuevo ? 'Registra tu primer movimiento y aquí verás tu mes.' : 'Anota tus ingresos, gastos y pagos de deuda y aquí verás cómo va el mes. Empieza con el primero: toma unos segundos.'}</p>
         </div>
       )}
 
       {r && !sinMovimientos && (
         <>
-          <ResultadoDelMes resultado={r.excedente} hastaAhora={esHastaAhora(r.estado)} />
+          <ResultadoDelMes resultado={r.excedente} hastaAhora={esHastaAhora(r.estado)} plegar={nuevo} />
           <div className={`mini-tarjetas ${Math.max(mostrarImporte(r.ingresosNetos).length, mostrarImporte(r.egresosTotales).length) > 13 ? 'apiladas' : ''}`}>
             <div className="mini">
               <span className="mini-titulo">
@@ -141,6 +144,15 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         </>
       )}
 
+      {nuevo && r && (
+        <AccesosDeInicio
+          mes={mes}
+          conChat={chatDisponible()}
+          conAnalizar={!sinMovimientos && !cargandoPerfil && accesoAnalisis(perfil).disponible}
+          alRegistrar={() => setRegistrando(true)}
+        />
+      )}
+
       {guardado && (
         <p className="caja ok" role="status" data-guardado>
           Listo, guardamos tu movimiento y el resumen ya lo incluye.
@@ -150,7 +162,13 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
         <section className="tarjeta-base siguiente-paso" data-paso={paso.id} aria-labelledby="siguiente-paso-titulo">
           <p className="cifra-clave-rotulo">Siguiente paso</p>
           <h2 id="siguiente-paso-titulo">{paso.titulo}</h2>
-          <p>{paso.texto}</p>
+          {nuevo ? (
+            <SaberMas>
+              <p>{paso.texto}</p>
+            </SaberMas>
+          ) : (
+            <p>{paso.texto}</p>
+          )}
           {paso.accion && (
             <Link className="boton" to={paso.accion.ruta}>
               {paso.accion.texto}
@@ -191,13 +209,15 @@ function Inicio({ mes, alCambiarMes, fechaNegocio }: { mes: string; alCambiarMes
 
       {r && !sinMovimientos && <DetalleDelMes mes={mes} r={r} perfil={perfil} periodo={periodo.datos} errorPeriodo={periodo.error} />}
 
-      {r && <AccesoAnalizar mes={mes} perfil={perfil} />}
+      {r && !(nuevo && accesoAnalisis(perfil).disponible) && <AccesoAnalizar mes={mes} perfil={perfil} />}
 
-      <div className="boton-fijo">
-        <button type="button" className="registrar" onClick={() => setRegistrando(true)}>
-          <IconoMasMovimiento /> Registrar movimiento
-        </button>
-      </div>
+      {!nuevo && (
+        <div className="boton-fijo">
+          <button type="button" className="registrar" onClick={() => setRegistrando(true)}>
+            <IconoMasMovimiento /> Registrar movimiento
+          </button>
+        </div>
+      )}
 
       {registrando && (
         <Hoja titulo="Registrar movimiento" alCerrar={() => setRegistrando(false)}>
@@ -273,8 +293,20 @@ export function AccesoAnalizar({ mes, perfil }: { mes: string; perfil: Perfil | 
   )
 }
 
+/** Accesos rápidos del rediseño (§7.2): respetan el chat disponible y el módulo de análisis; «Analizar» no aparece si no hay nada que analizar. */
+export function AccesosDeInicio({ mes, conChat, conAnalizar, alRegistrar }: { mes: string; conChat: boolean; conAnalizar: boolean; alRegistrar: () => void }) {
+  return (
+    <div className="rejilla-accesos">
+      <AccesoRapido icono={<IconoMasMovimiento />} texto="Registrar movimiento" alTocar={alRegistrar} />
+      {conChat && <AccesoRapido icono={<IconoAsistente />} texto="Asistente" a="/chat" tono="asistente" />}
+      <AccesoRapido icono={<IconoCuentas />} texto="Mis cuentas" a="/patrimonio" />
+      {conAnalizar && <AccesoRapido icono={<IconoAnalisis />} texto={`Analizar ${mostrarMes(mes)}`} a={`/analizar?mes=${mes}`} />}
+    </div>
+  )
+}
+
 /** Tarjeta principal. No es dinero disponible ni un saldo: es lo que dejan los movimientos REGISTRADOS del mes. */
-function ResultadoDelMes({ resultado, hastaAhora }: { resultado: string; hastaAhora: boolean }) {
+function ResultadoDelMes({ resultado, hastaAhora, plegar = false }: { resultado: string; hastaAhora: boolean; plegar?: boolean }) {
   const negativo = esNegativo(resultado)
   const cifra = mostrarImporte(resultado)
   return (
@@ -289,7 +321,13 @@ function ResultadoDelMes({ resultado, hastaAhora }: { resultado: string; hastaAh
           <IconoAviso /> {AVISO_RESULTADO_NEGATIVO}
         </p>
       )}
-      <p className="hero-nota">{EXPLICACION_RESULTADO}</p>
+      {plegar ? (
+        <SaberMas resumen="¿Cómo se calcula?">
+          <p className="hero-nota">{EXPLICACION_RESULTADO}</p>
+        </SaberMas>
+      ) : (
+        <p className="hero-nota">{EXPLICACION_RESULTADO}</p>
+      )}
     </div>
   )
 }

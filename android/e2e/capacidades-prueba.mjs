@@ -4,8 +4,7 @@
 // Uso: node e2e/capacidades-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
-  S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado,
-} from './ayudas-prueba.mjs'
+  S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
 
 const g = new Guion('Capacidad de personalización y ruta «pospuesto» (WebView real de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -19,7 +18,7 @@ const p = () => S.p
  */
 async function entrarComo(correo, clave, uid) {
   await iniciarSesionPorLaPantalla(correo, clave)
-  const { texto } = await esperarNativo((_x, t) => t.includes('Cerrar sesión') && t.includes('ID técnico de la base'), 'la pantalla de datos con su barra nativa', 30000)
+  const { texto } = await esperarCuentaAbierta('la pantalla de datos con su barra nativa', 30000)
   afirmar(texto.includes(correo), 'la barra nativa debe mostrar el correo')
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(uid)}`), 'la barra debe mostrar el ID técnico de esa cuenta')
   afirmar(!texto.includes(uid), 'la barra nunca debe mostrar el UID')
@@ -93,11 +92,11 @@ try {
     console.log(`      window.finsanaCapacidades = ${JSON.stringify(c)}`)
   })
 
-  await g.paso('personalizacion es true y personalizacionPospuesta es false en una apertura nueva; deben estar exactamente personalizacion, personalizacionPospuesta, asistente y sugerencia', async () => {
+  await g.paso('personalizacion es true y personalizacionPospuesta es false en una apertura nueva; deben estar exactamente personalizacion, personalizacionPospuesta, asistente, sugerencia y disenoNuevo', async () => {
     const c = await capacidades()
     afirmar(c.personalizacion === true, 'personalizacion debe ser true')
     afirmar(c.personalizacionPospuesta === false, 'personalizacionPospuesta debe ser false al abrir la cuenta')
-    afirmar(JSON.stringify(Object.keys(c).sort()) === JSON.stringify(['asistente', 'personalizacion', 'personalizacionPospuesta', 'sugerencia']) && c.asistente === true && c.sugerencia === true, 'deben estar exactamente personalizacion, personalizacionPospuesta, asistente y sugerencia (las dos últimas =true, capacidades de la variante prueba): ' + Object.keys(c))
+    afirmar(JSON.stringify(Object.keys(c).sort()) === JSON.stringify(['asistente', 'disenoNuevo', 'personalizacion', 'personalizacionPospuesta', 'sugerencia']) && c.asistente === true && c.sugerencia === true && c.disenoNuevo === true, 'deben estar exactamente personalizacion, personalizacionPospuesta, asistente, sugerencia y disenoNuevo (capacidades de la variante prueba): ' + Object.keys(c))
   })
 
   await g.paso('el objeto no puede reasignarse, borrarse ni modificarse (modo estricto lanza; modo normal lo ignora)', async () => {
