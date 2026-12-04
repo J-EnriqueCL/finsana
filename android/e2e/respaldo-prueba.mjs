@@ -107,8 +107,9 @@ try {
     afirmar((await activos()) === 'Caja Ana', 'tras restaurar: ' + (await activos()))
     await p().e2e('click', 'Recargar')
     await dormir(2500)
-    // El archivo trae el perfil (el cuestionario es obligatorio antes de poder exportar): al recargar se entra a Inicio.
-    await p().esperarTexto('Registrar movimiento', 30000)
+    // El archivo trae el perfil (el cuestionario es obligatorio antes de poder exportar): al recargar no se exige nada y se sigue en «Respaldo».
+    await p().esperarTexto('Respaldo y restauración', 30000)
+    afirmar(!(await p().e2e('texto')).includes('Vamos a ajustar FinSana a tu manera'), 'con el perfil restaurado no se vuelve a pedir el cuestionario')
     await sinAccesoWeb()
     sigueDentro()
     afirmar((await activos()) === 'Caja Ana', 'los datos restaurados siguen tras recargar')
@@ -127,10 +128,10 @@ try {
     await p().esperarTexto('Datos restaurados', 30000)
     afirmar((await activos()) === 'Caja Ana', 'Beto debía quedar con los datos del archivo')
     await salir()
-    await entrar(BETO, true) // reabrir exige que la marca de propiedad de su base siga siendo la suya
+    await entrar(BETO, false) // ya tiene perfil; reabrir exige que la marca de propiedad de su base siga siendo la suya
     afirmar((await activos()) === 'Caja Ana', 'Beto conserva lo restaurado')
     await salir()
-    await entrar(ANA, true)
+    await entrar(ANA, false)
     afirmar((await activos()) === 'Caja Ana', 'los datos de Ana no debían cambiar')
   })
 } catch {

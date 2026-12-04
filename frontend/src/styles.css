@@ -2465,7 +2465,7 @@ input[type='checkbox'] {
   padding-bottom: 0;
 }
 .cuestionario.nuevo,
-.cuestionario.nuevo .paso {
+.cuestionario.nuevo .paso-cuestionario {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -2501,6 +2501,9 @@ button.boton-icono {
   font-weight: var(--peso-fuerte);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+.cuestionario.nuevo input {
+  accent-color: var(--primario);
 }
 .cuestionario.nuevo fieldset.campo legend h1 {
   font-size: var(--t-xl);

@@ -14,6 +14,7 @@ const n = Date.now() % 1_000_000_000
 const cuenta = (k) => ({ correo: `ana${n + 20 + k}@ejemplo.test`, clave: 'clave-ficticia-A', uid: uidDeSimulado('ana', n + 20 + k) })
 const p = () => S.p
 const BIENVENIDA = 'Vamos a ajustar FinSana a tu manera'
+const BIENVENIDA_REPETIDA = 'Partimos de tu configuración actual' // al repetirlo desde «Más» ya hay perfil (V8: la primera vez es obligatoria)
 
 const atrasDelSistema = () => adb('shell', 'input', 'keyevent', '4')
 const texto = () => p().e2e('texto')
@@ -121,11 +122,11 @@ try {
     await clic('Más')
     await p().esperarTexto('Personalizar mi app')
     await clicContiene('Personalizar mi app')
-    await p().esperarTexto(BIENVENIDA)
+    await p().esperarTexto(BIENVENIDA_REPETIDA)
     await clic('Empezar')
     await p().esperarTexto('Pregunta 1 de 6')
     atrasDelSistema()
-    await p().esperarTexto(BIENVENIDA)
+    await p().esperarTexto(BIENVENIDA_REPETIDA)
     atrasDelSistema()
     await dormir(1500)
     afirmar(enPrimerPlano(), 'la app debía seguir en primer plano')

@@ -48,6 +48,7 @@ describe('la primera vez no hay forma de saltarlo', () => {
     expect(h.match(/role="progressbar"/g)).toHaveLength(1)
     expect(h).not.toContain('class="etapas"')
     expect(h).toContain('<p class="etapa-palabra">Sobre ti</p>')
+    expect(h).not.toMatch(/class="paso[ "]/) // «paso» es del indicador de «Analizar mes»: sus estilos centraban y apagaban el cuestionario
     expect(h).toContain('<span class="solo-lectores">Atrás</span>')
     expect(h).toMatch(/class="barra-accion"><button type="button">Siguiente</)
     expect(pregunta(crearBorrador(), true)).toContain('<span class="solo-lectores">Volver a la revisión</span>')

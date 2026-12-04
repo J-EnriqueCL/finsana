@@ -246,8 +246,9 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
             <IconoAsistente />
           </span>
           <h2>¿Qué quieres probar?</h2>
-          <p>{TEXTOS.intro}</p>
+          {/* Las sugerencias van antes de la explicación: con letra grande quedaban bajo la caja de texto. */}
           {chips(SUGERENCIAS)}
+          <p>{TEXTOS.intro}</p>
         </div>
       )}
 
@@ -317,7 +318,8 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
             {caracteres}/{LIMITE_MENSAJE}
           </span>
         </div>
-        <p className="chat-educativo">Educativo y general: no es asesoría financiera personalizada.</p>
+        {/* Con el chat vacío ya lo dice la explicación. */}
+        {!vacio && <p className="chat-educativo">Educativo y general: no es asesoría financiera personalizada.</p>}
       </div>
 
       {guiado !== undefined && (

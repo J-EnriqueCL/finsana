@@ -257,7 +257,7 @@ export function Bienvenida({
   const repeticion = modo === 'REPETICION'
   if (nuevo) {
     return (
-      <div className="paso bienvenida-nueva">
+      <div className="paso-cuestionario bienvenida-nueva">
         <Arriba alCancelar={repeticion ? alCancelar : undefined} />
         <h1>{repeticion ? 'Personalizar mi app' : 'Vamos a ajustar FinSana a tu manera'}</h1>
         <p className="bienvenida-lema">
@@ -402,7 +402,7 @@ export function Pregunta({
   const p = progreso(paso)
   const textoAdelante = desdeRevision ? 'Listo' : paso === 'P6' ? 'Revisar' : 'Siguiente'
   return (
-    <div className={nuevo ? 'paso' : 'tarjeta'} data-pregunta={paso}>
+    <div className={nuevo ? 'paso-cuestionario' : 'tarjeta'} data-pregunta={paso}>
       {nuevo ? <Arriba alAtras={alAtras} textoAtras={desdeRevision ? 'Volver a la revisión' : 'Atrás'} alCancelar={borrador.modo === 'REPETICION' ? alCancelar : undefined} /> : <Etapas paso={paso} />}
       {p && (
         <div className="progreso" role="progressbar" aria-valuemin={1} aria-valuemax={p.total} aria-valuenow={p.actual} aria-label="Progreso del cuestionario">
@@ -598,7 +598,7 @@ export function Revision({
   }
 
   return (
-    <div className={nuevo ? 'paso' : 'tarjeta'} data-pregunta="REVISION">
+    <div className={nuevo ? 'paso-cuestionario' : 'tarjeta'} data-pregunta="REVISION">
       {nuevo && <Arriba alAtras={alAtras} alCancelar={borrador.modo === 'REPETICION' ? alCancelar : undefined} enCurso={enCurso} />}
       <h1>Revisión de tu configuración</h1>
       <p className="nota">Esto es lo que te proponemos. Nada se guarda hasta que confirmes.</p>
