@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
 import type { Activo, Deuda, Pasivo, Perfil, TipoActivo, TipoDeuda } from '../api/tipos'
 import { Aviso, Cargando, CajaError, Campo, aApiError, useCarga } from '../components/ui'
 import { useCatalogo, usePerfilPersonalizado } from '../hooks'
+import { tieneCapacidad } from '../api/capacidades'
+import { Info, TituloConInfo } from '../diseno/componentes'
 import { IngresosContraGastos, PanoramaDeCuentas } from '../components/PanoramaDeCuentas'
 import { etiqueta, mostrarImporte, normalizarImporte, normalizarTasa } from '../util/formato'
 import {
@@ -48,14 +50,29 @@ export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | 
   const [version, setVersion] = useState(0) // sube cuando se guarda algo en una pestaña: el panorama se vuelve a leer
   const alCambiar = () => setVersion((v) => v + 1)
   const [pestana, setPestana] = useState<Pestana>(() => (pedida && visibles.includes(pedida) ? pedida : pestanaInicial(perfil, hayDeudas)))
+  // Rediseño (solo `prueba`): las explicaciones largas pasan a «ⓘ» para que la cifra y la dona suban.
+  const nuevo = tieneCapacidad('disenoNuevo')
+  const quienRegistra = <p>Tus activos, deudas y otros pasivos. Los registras tú a mano: FinSana no se conecta con bancos ni con ninguna otra cuenta.</p>
+  const saldosActuales = (
+    <Aviso>
+      Aquí registras tus saldos <strong>actuales</strong>. Para que un mes cuente en el análisis, declara sus saldos al cierre en <em>Periodos</em>: los saldos
+      actuales nunca se guardan solos como históricos.
+    </Aviso>
+  )
   return (
     <section>
-      <h1>Mis cuentas</h1>
-      <p>Tus activos, deudas y otros pasivos. Los registras tú a mano: FinSana no se conecta con bancos ni con ninguna otra cuenta.</p>
-      <Aviso>
-        Aquí registras tus saldos <strong>actuales</strong>. Para que un mes cuente en el análisis, declara sus saldos al cierre en{' '}
-        <em>Periodos</em>: los saldos actuales nunca se guardan solos como históricos.
-      </Aviso>
+      {nuevo ? (
+        <TituloConInfo titulo="Mis cuentas">
+          {quienRegistra}
+          {saldosActuales}
+        </TituloConInfo>
+      ) : (
+        <>
+          <h1>Mis cuentas</h1>
+          {quienRegistra}
+          {saldosActuales}
+        </>
+      )}
       <PanoramaDeCuentas perfil={perfil} version={version} />
       <IngresosContraGastos />
       <div className="pestanas" role="tablist">
@@ -69,6 +86,16 @@ export function Cuentas({ perfil, hayDeudas, conCapacidad }: { perfil: Perfil | 
       {pestana === 'activos' && <PanelActivos perfil={perfil} alCambiar={alCambiar} />}
       {pestana === 'pasivos' && <PanelPasivos alCambiar={alCambiar} />}
     </section>
+  )
+}
+
+/** Con el rediseño la explicación queda a un toque; sin él, a la vista como siempre. */
+function NotaLarga({ resumen, children }: { resumen: string; children: ReactNode }) {
+  if (!tieneCapacidad('disenoNuevo')) return <>{children}</>
+  return (
+    <Info resumen={resumen}>
+      {children}
+    </Info>
   )
 }
 
@@ -103,10 +130,12 @@ export function PanelDeudas({ perfil, alCambiar }: { perfil: Perfil | null; alCa
           Deudas está desactivado en tu perfil: aquí sigues viendo, editando y actualizando las deudas que ya tienes. <Link to={RUTA_FUNCIONES}>Reactivar Deudas</Link>
         </p>
       )}
-      <p className="nota">
-        La cuota mensual es la <strong>prevista</strong> (entra en la carga de deuda del análisis). Registrar un pago no cambia el saldo:
-        actualízalo aquí de forma explícita. Las deudas no se borran, se desactivan.
-      </p>
+      <NotaLarga resumen="Sobre cuotas y saldos">
+        <p className="nota">
+          La cuota mensual es la <strong>prevista</strong> (entra en la carga de deuda del análisis). Registrar un pago no cambia el saldo:
+          actualízalo aquí de forma explícita. Las deudas no se borran, se desactivan.
+        </p>
+      </NotaLarga>
 
       {editando && catalogo.datos && (
         <FormularioDeuda
@@ -331,11 +360,13 @@ export function PanelActivos({ perfil, alCambiar }: { perfil: Perfil | null; alC
           Nuevo activo
         </button>
       </div>
-      <p className="nota">
-        La reserva de emergencia se marca sobre el <strong>valor completo</strong> de un activo líquido y forma parte de los activos
-        totales (no se suma otra vez). Si solo una parte está reservada, registra dos activos distintos. El tipo de un activo no se puede
-        cambiar.
-      </p>
+      <NotaLarga resumen="Sobre la reserva de emergencia">
+        <p className="nota">
+          La reserva de emergencia se marca sobre el <strong>valor completo</strong> de un activo líquido y forma parte de los activos
+          totales (no se suma otra vez). Si solo una parte está reservada, registra dos activos distintos. El tipo de un activo no se puede
+          cambiar.
+        </p>
+      </NotaLarga>
       {editando && catalogo.datos && (
         <FormularioActivo
           activo={editando === 'nuevo' ? null : editando}

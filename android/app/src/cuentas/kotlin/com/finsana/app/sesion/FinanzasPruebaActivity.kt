@@ -94,6 +94,9 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
             )
             columna.addView(c.vista, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             cabecera = c
+            // Rediseño (fase 4): con el teclado abierto la interfaz se encoge y la entrada del chat queda sobre él, en vez de taparse.
+            @Suppress("DEPRECATION")
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         } else {
             val barra = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -138,7 +141,8 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
         raiz.addView(cubierta, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         raiz.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
-                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val teclado = if (cabecera != null) WindowInsets.Type.ime() else 0
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or teclado)
                 v.setPadding(b.left, b.top, b.right, b.bottom)
             } else {
                 @Suppress("DEPRECATION")
@@ -159,6 +163,7 @@ class FinanzasPruebaActivity : Activity(), PantallaDeArchivos {
                 TextView(this).apply {
                     text = "Esta versión de Android System WebView no admite la mensajería segura que necesita FinSana. Actualiza «Android System WebView» desde Play Store."
                     setPadding(48, 48, 48, 48)
+                    if (cabecera != null) setTextColor(coloresDe(this@FinanzasPruebaActivity).texto) // el tema puede no coincidir con la apariencia elegida
                 },
             )
             registrarRetroceso()

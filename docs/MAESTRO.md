@@ -1,6 +1,6 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda 1 del rediseño (2026-12-03)**, rama `feat/rediseno-ronda1`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda 2 del rediseño (2026-12-04)**, rama `feat/rediseno-ronda2`.
 
 **Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e`. **El PR #1 está fusionado en `main`** (`8a8925c`, 2026-12-03): lo marcado abajo como `L`, `T` o `DE` está también en `main` (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
@@ -16,9 +16,9 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda
 | Tema | Estado | Fuente |
 |---|---|---|
 | Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | Rediseño: hechas las fases 0, 0b, 1, 2 y 5; siguen la 3 (cuestionario, tras precisar V8), la 4 (chat), la 6 y la 7 | `plan-rediseño-visual.md` §15 |
-| Paso inmediato | Probar la Ronda 1 en el teléfono; publicar `feat/rediseno-ronda1` y su PR | `plan-rediseño-visual.md` §15 |
-| `main` | `2f9738c`, fusión del PR #3 (fases 0 y 0b) | Git |
+| Qué sigue | Rediseño: hechas las fases 0, 0b y 1 a 6; la 7 se omite. Puntos de V8 confirmados | `plan-rediseño-visual.md` §16 |
+| Paso inmediato | Publicar `feat/rediseno-ronda2` y su PR; la prueba en el teléfono queda para la fase final | `plan-rediseño-visual.md` §16 |
+| `main` | `86932f7`, fusión del PR #4 (Ronda 1) | Git |
 | Alcances D y E | D: **cerrado con la parte básica**; D2 y D3 pospuestos. E: lo definido, hecho salvo `restaurar-v3`. En `main`. Probados en el teléfono, TalkBack incluido (reportado) | `progreso-d-e.md` §15 y §16 |
 | Esquema SQLite de las apps Android | En `main`, versión 5. En el teléfono, `prueba` migrada sin incidencias (reportado); la app personal del teléfono no se actualizó al instalar `prueba` | `progreso-d-e.md` §16; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as svc from '../api/servicios'
 import type { ApiError } from '../api/http'
+import { tieneCapacidad } from '../api/capacidades'
 import type { Perfil } from '../api/tipos'
 import { Cargando, CajaError, aApiError, useCarga } from '../components/ui'
 import { funcionesDesactivadas, planDeReactivacion, textoDeLoActivado, textoDelConjunto, type ModuloDesactivable, type PlanDeReactivacion } from '../util/modulos'
@@ -134,6 +135,13 @@ export function ListaFunciones({
           </li>
         ))}
       </ul>
+      {tieneCapacidad('disenoNuevo') && lista.some((f) => f.modulo === 'moduloAnalisis') && (
+        <p>
+          <Link className="boton secundario" to="/analisis" data-acceso="analisis-guardados">
+            Ver análisis guardados
+          </Link>
+        </p>
+      )}
       <p className="acciones">
         <Link className="boton secundario" to="/mas">
           Volver

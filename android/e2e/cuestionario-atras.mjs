@@ -7,13 +7,14 @@
 // (si «Atrás» saca la app de primer plano, no hay forma nativa de volver a la pantalla de datos sin cerrar el proceso). Uso: node e2e/cuestionario-atras.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
-  PAQ, S, adb, cerrarPagina, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
+  PAQ, S, adb, cerrarPagina, conectarPrueba, esperarNativo, estado, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const g = new Guion('Botón «Atrás» del sistema durante el cuestionario (WebView real de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
 const cuenta = (k) => ({ correo: `ana${n + 20 + k}@ejemplo.test`, clave: 'clave-ficticia-A', uid: uidDeSimulado('ana', n + 20 + k) })
 const p = () => S.p
 const BIENVENIDA = 'Vamos a ajustar FinSana a tu manera'
+const BIENVENIDA_REPETIDA = 'Partimos de tu configuración actual' // al repetirlo desde «Más» ya hay perfil (V8: la primera vez es obligatoria)
 
 const atrasDelSistema = () => adb('shell', 'input', 'keyevent', '4')
 const texto = () => p().e2e('texto')
@@ -117,35 +118,25 @@ try {
 
   await escenario('si se llegó desde Más, «Atrás» desde la bienvenida regresa a Más (no a segundo plano)', async () => {
     await arrancar(cuenta(4))
-    await clic('Configurar después')
-    await p().esperarTexto('Registrar movimiento', 20000)
+    await completarPrimerUso(p())
     await clic('Más')
     await p().esperarTexto('Personalizar mi app')
     await clicContiene('Personalizar mi app')
-    await p().esperarTexto(BIENVENIDA)
+    await p().esperarTexto(BIENVENIDA_REPETIDA)
     await clic('Empezar')
     await p().esperarTexto('Pregunta 1 de 6')
     atrasDelSistema()
-    await p().esperarTexto(BIENVENIDA)
+    await p().esperarTexto(BIENVENIDA_REPETIDA)
     atrasDelSistema()
     await dormir(1500)
     afirmar(enPrimerPlano(), 'la app debía seguir en primer plano')
     afirmar((await texto()).includes('Herramientas que usas de vez en cuando'), 'debía regresar a Más; se ve: ' + (await texto()).slice(0, 120))
   })
 
-  await escenario('cancelar a media pregunta deja el historial limpio: «Atrás» desde Inicio no vuelve a un paso del cuestionario', async () => {
+  await escenario('terminado el primer uso, el historial queda limpio: «Atrás» desde Inicio no vuelve a un paso del cuestionario', async () => {
     await arrancar(cuenta(5))
-    await clic('Empezar')
-    await p().esperarTexto('Pregunta 1 de 6')
-    await clic('Siguiente')
-    await p().esperarTexto('Pregunta 2 de 6')
-    await clic('Siguiente')
-    await p().esperarTexto('Pregunta 3 de 6')
-    await p().evaluar("window.__env.length = 0")
-    await clic('Cancelar')
-    await p().esperarTexto('Registrar movimiento', 20000)
-    const env = await p().evaluar('window.__env.slice()')
-    afirmar(!env.some((x) => x.startsWith('PUT')), 'cancelar no escribe ni pospone: ' + JSON.stringify(env))
+    await completarPrimerUso(p())
+    await dormir(800)
     atrasDelSistema()
     afirmar(await esperarEnPrimerPlano(false), 'desde Inicio «Atrás» debía mandar la app a segundo plano; si no, volvió a un paso del cuestionario')
     const e = await estado()

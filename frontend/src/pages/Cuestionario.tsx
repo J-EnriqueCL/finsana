@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import * as svc from '../api/servicios'
-import { posponerPersonalizacion } from '../api/capacidades'
+import { posponerPersonalizacion, tieneCapacidad } from '../api/capacidades'
 import type { ApiError } from '../api/http'
 import type { EnfoqueFinanciero, Perfil } from '../api/tipos'
 import { Cargando, CajaError, aApiError, useCarga } from '../components/ui'
-import { IconoCheck } from '../components/Iconos'
+import { IconoAnalisis, IconoAtras, IconoAviso, IconoCerrar, IconoCheck, IconoCierre, IconoEditar, IconoIngreso, IconoInicio, IconoPerfil, IconoSalida } from '../components/Iconos'
+import { BarraDeAccion } from '../diseno/componentes'
 import { ETAPAS_DEL_CUESTIONARIO, etapaDe } from '../diseno/presentacion'
 import {
   AYUDA_PREGUNTA,
@@ -59,11 +60,11 @@ import {
  * Solo se llega aquí con la capacidad (la ruta redirige a Inicio sin ella). El borrador vive únicamente en memoria: se pierde al cancelar, al recrear
  * la WebView y al cerrar la cuenta. Nada se escribe hasta confirmar la revisión.
  */
-export function Cuestionario() {
+export function Cuestionario({ alGuardar }: { alGuardar?: () => void }) {
   const consulta = useCarga(svc.perfil, [])
   if (consulta.cargando) return <Cargando />
   if (consulta.error || !consulta.datos) return <CajaError error={consulta.error} alReintentar={consulta.recargar} />
-  return <Recorrido vigente={consulta.datos.perfil} />
+  return <Recorrido vigente={consulta.datos.perfil} alGuardar={alGuardar} />
 }
 
 /**
@@ -71,7 +72,9 @@ export function Cuestionario() {
  * igual que los botones de la pantalla. El borrador, en cambio, vive en el estado de este componente mientras esté montado. Desde la bienvenida no hay
  * paso anterior: «Atrás» conserva el comportamiento de la app (en la raíz, segundo plano; desde Más, regresa a Más).
  */
-export function Recorrido({ vigente }: { vigente: Perfil | null }) {
+export function Recorrido({ vigente, alGuardar }: { vigente: Perfil | null; alGuardar?: () => void }) {
+  // Rediseño (solo `prueba`): pantalla completa y, la primera vez, sin forma de saltarlo (V8).
+  const nuevo = tieneCapacidad('disenoNuevo')
   const navegar = useNavigate()
   const ubicacion = useLocation()
   const { paso, desdeRevision } = pasoDesdeUrl(ubicacion.search)
@@ -165,6 +168,7 @@ export function Recorrido({ vigente }: { vigente: Perfil | null }) {
     setError(null)
     try {
       await svc.guardarPerfil(r.perfil)
+      alGuardar?.()
       salir()
     } catch (e) {
       setError(aApiError(e))
@@ -177,13 +181,14 @@ export function Recorrido({ vigente }: { vigente: Perfil | null }) {
   if (obsoleto || saliendo) return null
 
   return (
-    <section className="cuestionario" data-paso={paso} data-modo={modo}>
+    <section className={nuevo ? 'cuestionario nuevo' : 'cuestionario'} data-paso={paso} data-modo={modo}>
       <CajaError error={error} />
       {paso === 'BIENVENIDA' && (
-        <Bienvenida modo={modo} enCurso={enCurso} alEmpezar={() => irA('P1')} alPosponer={() => void posponer()} alCancelar={cancelar} />
+        <Bienvenida nuevo={nuevo} modo={modo} enCurso={enCurso} alEmpezar={() => irA('P1')} alPosponer={() => void posponer()} alCancelar={cancelar} />
       )}
       {paso !== 'BIENVENIDA' && paso !== 'REVISION' && (
         <Pregunta
+          nuevo={nuevo}
           paso={paso}
           borrador={borrador}
           desdeRevision={desdeRevision}
@@ -195,6 +200,7 @@ export function Recorrido({ vigente }: { vigente: Perfil | null }) {
       )}
       {paso === 'REVISION' && (
         <Revision
+          nuevo={nuevo}
           borrador={borrador}
           enCurso={enCurso}
           alCambiar={poner}
@@ -209,15 +215,39 @@ export function Recorrido({ vigente }: { vigente: Perfil | null }) {
   )
 }
 
+// ------------------------------------------------------------------------------------------------ marco del diseño nuevo
+
+/** Arriba solo hay «Atrás» y, al repetir el cuestionario, «✕» (cancelar). La primera vez no hay forma de saltarlo (V8). */
+function Arriba({ alAtras, textoAtras = 'Atrás', alCancelar, enCurso = false }: { alAtras?: () => void; textoAtras?: string; alCancelar?: () => void; enCurso?: boolean }) {
+  return (
+    <div className="cuestionario-arriba">
+      {alAtras && (
+        <button type="button" className="boton-icono" onClick={alAtras} disabled={enCurso}>
+          <IconoAtras />
+          <span className="solo-lectores">{textoAtras}</span>
+        </button>
+      )}
+      {alCancelar && (
+        <button type="button" className="boton-icono al-final" onClick={alCancelar} disabled={enCurso}>
+          <IconoCerrar />
+          <span className="solo-lectores">Cancelar</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
 // ------------------------------------------------------------------------------------------------ bienvenida
 
 export function Bienvenida({
+  nuevo = false,
   modo,
   enCurso,
   alEmpezar,
   alPosponer,
   alCancelar,
 }: {
+  nuevo?: boolean
   modo: Modo
   enCurso: boolean
   alEmpezar: () => void
@@ -225,6 +255,38 @@ export function Bienvenida({
   alCancelar: () => void
 }) {
   const repeticion = modo === 'REPETICION'
+  if (nuevo) {
+    return (
+      <div className="paso-cuestionario bienvenida-nueva">
+        <Arriba alCancelar={repeticion ? alCancelar : undefined} />
+        <h1>{repeticion ? 'Personalizar mi app' : 'Vamos a ajustar FinSana a tu manera'}</h1>
+        <p className="bienvenida-lema">
+          {repeticion ? 'Partimos de tu configuración actual. Puedes cambiar lo que quieras y, al final, revisarlo antes de guardar.' : '6 preguntas · 1 minuto'}
+        </p>
+        <ul className="garantias">
+          <li>
+            <IconoCierre />
+            <span>Tus datos se quedan en este teléfono.</span>
+          </li>
+          <li>
+            <IconoCheck />
+            <span>Lo que apagues no se borra, y puedes cambiarlo cuando quieras en Más.</span>
+          </li>
+          {repeticion && (
+            <li>
+              <IconoCheck />
+              <span>Si no respondes las preguntas sobre tu conocimiento y tus situaciones, tu configuración actual no cambia.</span>
+            </li>
+          )}
+        </ul>
+        <BarraDeAccion>
+          <button type="button" onClick={alEmpezar} disabled={enCurso}>
+            Empezar
+          </button>
+        </BarraDeAccion>
+      </div>
+    )
+  }
   return (
     <div className="tarjeta bienvenida">
       <h1>{repeticion ? 'Personalizar mi app' : 'Vamos a ajustar FinSana a tu manera'}</h1>
@@ -319,6 +381,7 @@ function Pendientes({ paso, borrador, alCambiar }: { paso: Paso; borrador: Borra
 }
 
 export function Pregunta({
+  nuevo = false,
   paso,
   borrador,
   desdeRevision,
@@ -327,6 +390,7 @@ export function Pregunta({
   alAtras,
   alCancelar,
 }: {
+  nuevo?: boolean
   paso: Exclude<Paso, 'BIENVENIDA' | 'REVISION'>
   borrador: Borrador
   desdeRevision: boolean
@@ -336,9 +400,10 @@ export function Pregunta({
   alCancelar: () => void
 }) {
   const p = progreso(paso)
+  const textoAdelante = desdeRevision ? 'Listo' : paso === 'P6' ? 'Revisar' : 'Siguiente'
   return (
-    <div className="tarjeta" data-pregunta={paso}>
-      <Etapas paso={paso} />
+    <div className={nuevo ? 'paso-cuestionario' : 'tarjeta'} data-pregunta={paso}>
+      {nuevo ? <Arriba alAtras={alAtras} textoAtras={desdeRevision ? 'Volver a la revisión' : 'Atrás'} alCancelar={borrador.modo === 'REPETICION' ? alCancelar : undefined} /> : <Etapas paso={paso} />}
       {p && (
         <div className="progreso" role="progressbar" aria-valuemin={1} aria-valuemax={p.total} aria-valuenow={p.actual} aria-label="Progreso del cuestionario">
           <span className="progreso-texto">
@@ -349,6 +414,7 @@ export function Pregunta({
           </span>
         </div>
       )}
+      {nuevo && <p className="etapa-palabra">{ETAPAS_DEL_CUESTIONARIO[etapaDe(paso)]?.nombre}</p>}
       <fieldset className="campo">
         <legend>
           <h1>{TITULO_PREGUNTA[paso]}</h1>
@@ -357,17 +423,25 @@ export function Pregunta({
         <Opciones paso={paso} borrador={borrador} alCambiar={alCambiar} />
       </fieldset>
       <Pendientes paso={paso} borrador={borrador} alCambiar={alCambiar} />
-      <div className="acciones">
-        <button type="button" className="secundario" onClick={alAtras}>
-          {desdeRevision ? 'Volver a la revisión' : 'Atrás'}
-        </button>
-        <button type="button" onClick={alAdelante}>
-          {desdeRevision ? 'Listo' : paso === 'P6' ? 'Revisar' : 'Siguiente'}
-        </button>
-        <button type="button" className="enlace" onClick={alCancelar}>
-          Cancelar
-        </button>
-      </div>
+      {nuevo ? (
+        <BarraDeAccion>
+          <button type="button" onClick={alAdelante}>
+            {textoAdelante}
+          </button>
+        </BarraDeAccion>
+      ) : (
+        <div className="acciones">
+          <button type="button" className="secundario" onClick={alAtras}>
+            {desdeRevision ? 'Volver a la revisión' : 'Atrás'}
+          </button>
+          <button type="button" onClick={alAdelante}>
+            {textoAdelante}
+          </button>
+          <button type="button" className="enlace" onClick={alCancelar}>
+            Cancelar
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -480,7 +554,18 @@ function Opciones({ paso, borrador, alCambiar }: { paso: Exclude<Paso, 'BIENVENI
 
 // ------------------------------------------------------------------------------------------------ revisión
 
+const ICONO_DE_CAMPO: Record<CampoPerfil, () => ReactNode> = {
+  enfoque: IconoPerfil,
+  moduloDeudas: IconoSalida,
+  moduloReserva: IconoCierre,
+  moduloInversiones: IconoIngreso,
+  moduloAnalisis: IconoAnalisis,
+  vista: IconoInicio,
+  explicacion: IconoAviso,
+}
+
 export function Revision({
+  nuevo = false,
   borrador,
   enCurso,
   alCambiar,
@@ -490,6 +575,7 @@ export function Revision({
   alConfirmar,
   alCancelar,
 }: {
+  nuevo?: boolean
   borrador: Borrador
   enCurso: boolean
   alCambiar: (b: Borrador) => void
@@ -512,27 +598,60 @@ export function Revision({
   }
 
   return (
-    <div className="tarjeta" data-pregunta="REVISION">
+    <div className={nuevo ? 'paso-cuestionario' : 'tarjeta'} data-pregunta="REVISION">
+      {nuevo && <Arriba alAtras={alAtras} alCancelar={borrador.modo === 'REPETICION' ? alCancelar : undefined} enCurso={enCurso} />}
       <h1>Revisión de tu configuración</h1>
       <p className="nota">Esto es lo que te proponemos. Nada se guarda hasta que confirmes.</p>
+      {nuevo && r.lineas.some((l) => l.origen === 'NEUTRO') && (
+        <p className="nota" data-sin-elegir>
+          Lo que no elegiste quedó con un valor neutro.
+        </p>
+      )}
 
-      <ul className="revision">
-        {r.lineas.map((l) => (
-          <li key={l.campo} data-campo={l.campo} data-origen={l.origen}>
-            <div>
-              <strong>{NOMBRE_CAMPO[l.campo]}:</strong> {textoDeValor(l.campo, l.valor)}{' '}
-              <small className="origen" data-origen={l.origen}>
-                {ETIQUETA_ORIGEN[l.origen]}
-              </small>
-              <br />
-              <small>{l.motivo}</small>
-            </div>
-            <button type="button" className="enlace" onClick={() => alEditar(l.campo)} disabled={enCurso}>
-              Cambiar
-            </button>
-          </li>
-        ))}
+      <ul className={nuevo ? 'revision compacta' : 'revision'}>
+        {r.lineas.map((l) => {
+          const Icono = ICONO_DE_CAMPO[l.campo]
+          return nuevo ? (
+            <li key={l.campo} data-campo={l.campo} data-origen={l.origen}>
+              <span className="revision-icono">
+                <Icono />
+              </span>
+              <div>
+                <span className="revision-nombre">{NOMBRE_CAMPO[l.campo]}</span>
+                <strong>{textoDeValor(l.campo, l.valor)}</strong>
+                {l.origen !== 'NEUTRO' && (
+                  <small className="origen" data-origen={l.origen}>
+                    {ETIQUETA_ORIGEN[l.origen]}
+                  </small>
+                )}
+                {l.origen === 'SUGERIDO' && <small className="motivo">{l.motivo}</small>}
+              </div>
+              <button type="button" className="boton-icono" aria-label={`Cambiar ${NOMBRE_CAMPO[l.campo]}`} onClick={() => alEditar(l.campo)} disabled={enCurso}>
+                <IconoEditar />
+              </button>
+            </li>
+          ) : (
+            <li key={l.campo} data-campo={l.campo} data-origen={l.origen}>
+              <div>
+                <strong>{NOMBRE_CAMPO[l.campo]}:</strong> {textoDeValor(l.campo, l.valor)}{' '}
+                <small className="origen" data-origen={l.origen}>
+                  {ETIQUETA_ORIGEN[l.origen]}
+                </small>
+                <br />
+                <small>{l.motivo}</small>
+              </div>
+              <button type="button" className="enlace" onClick={() => alEditar(l.campo)} disabled={enCurso}>
+                Cambiar
+              </button>
+            </li>
+          )
+        })}
         <li data-campo="moduloGastos">
+          {nuevo && (
+            <span className="revision-icono">
+              <IconoCheck />
+            </span>
+          )}
           <div>
             <strong>Gastos y movimientos:</strong> Activado <small className="origen">Siempre</small>
           </div>
@@ -585,17 +704,25 @@ export function Revision({
       )}
       <p className="nota">Ocultar una función no borra tus datos, y puedes reactivarla en Más → Mi perfil.</p>
 
-      <div className="acciones">
-        <button type="button" className="secundario" onClick={alAtras} disabled={enCurso}>
-          Atrás
-        </button>
-        <button type="button" onClick={alConfirmar} disabled={!r.puedeConfirmar || enCurso}>
-          {enCurso ? 'Guardando…' : r.sinCambios ? 'Salir sin cambios' : 'Confirmar'}
-        </button>
-        <button type="button" className="enlace" onClick={alCancelar} disabled={enCurso}>
-          Cancelar
-        </button>
-      </div>
+      {nuevo ? (
+        <BarraDeAccion>
+          <button type="button" onClick={alConfirmar} disabled={!r.puedeConfirmar || enCurso}>
+            {enCurso ? 'Guardando…' : r.sinCambios ? 'Salir sin cambios' : 'Confirmar'}
+          </button>
+        </BarraDeAccion>
+      ) : (
+        <div className="acciones">
+          <button type="button" className="secundario" onClick={alAtras} disabled={enCurso}>
+            Atrás
+          </button>
+          <button type="button" onClick={alConfirmar} disabled={!r.puedeConfirmar || enCurso}>
+            {enCurso ? 'Guardando…' : r.sinCambios ? 'Salir sin cambios' : 'Confirmar'}
+          </button>
+          <button type="button" className="enlace" onClick={alCancelar} disabled={enCurso}>
+            Cancelar
+          </button>
+        </div>
+      )}
     </div>
   )
 }

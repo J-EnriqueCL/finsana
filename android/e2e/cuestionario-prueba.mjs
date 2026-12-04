@@ -1,5 +1,5 @@
 // B3 en el EMULADOR, variante `prueba` (Supabase SIMULADO; sin red real ni credenciales reales): el recorrido del cuestionario de personalización en la
-// interfaz y la WebView REALES: oferta de primer uso, «Configurar después», seis preguntas, revisión con sugerencias y conflictos, confirmación con UN
+// interfaz y la WebView REALES: primer uso OBLIGATORIO (V8), seis preguntas, revisión con sugerencias y conflictos, confirmación con UN
 // solo PUT /perfil, repetición desde el perfil vigente, cancelación, recreación de la WebView (Page.crash) y cierre de cuenta con la confirmación en curso.
 // Cuentas NUEVAS en cada ejecución (correos con sufijo numérico; no se borra nada). Uso: node e2e/cuestionario-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
@@ -11,8 +11,8 @@ const g = new Guion('Cuestionario de personalización (interfaz y WebView reales
 const n = Date.now() % 1_000_000_000
 const cuenta = (prefijo, k, nombre) => ({ correo: `${prefijo}${n + k}@ejemplo.test`, clave: 'clave-ficticia-' + (prefijo === 'ana' ? 'A' : 'B'), uid: uidDeSimulado(prefijo, n + k) })
 const ANA = cuenta('ana', 0, 'A') // recorrido completo y repetición
-const BETO = cuenta('beto', 0, 'B') // «Configurar después»
-const CARLA = cuenta('ana', 1, 'C') // cancelar, recreación y conflictos
+const BETO = cuenta('beto', 0, 'B') // no se puede saltar
+const CARLA = cuenta('ana', 1, 'C') // recreación y conflictos
 const DIEGO = cuenta('beto', 1, 'D') // cierre de cuenta con la confirmación en curso
 const p = () => S.p
 
@@ -62,6 +62,7 @@ const vaciarEnviados = () => p().evaluar('window.__enviados.length = 0')
 const cuantos = async (txt) => (await enviados()).filter((x) => x === txt).length
 
 const texto = () => p().e2e('texto')
+const etapa = () => p().evaluar("document.querySelector('.etapa-palabra')?.textContent ?? null")
 const hash = () => p().evaluar('location.hash')
 const clic = (t) => p().e2e('click', t)
 const marcar = (etiqueta, estado = true) => p().e2e('marcar', etiqueta, estado)
@@ -114,14 +115,14 @@ try {
     await entrar(ANA, BIENVENIDA)
   })
 
-  await g.paso('Ana: la comprobación de primer uso lleva al cuestionario (perfil sin configurar y apertura sin posponer); Inicio no aparece', async () => {
+  await g.paso('Ana: la comprobación de primer uso lleva al cuestionario (cuenta sin perfil): pantalla completa y sin forma de saltarlo', async () => {
     afirmar((await hash()) === '#/personalizar', 'debía estar en #/personalizar: ' + (await hash()))
     const t = await texto()
-    afirmar(t.includes('6 preguntas cortas') && t.includes('Tus datos se quedan en este teléfono'), 'falta la explicación breve')
+    afirmar(t.includes('6 preguntas · 1 minuto') && t.includes('Tus datos se quedan en este teléfono'), 'falta la explicación breve')
     afirmar(!t.includes(INICIO), 'Inicio no debe mostrarse todavía')
-    afirmar((await p().evaluar("document.querySelectorAll('.bienvenida .garantias li svg').length")) === 2, 'las dos promesas deben llevar icono')
-    afirmar(t.includes('no se pierde nada'), 'debe decir que dejarlo para después no pierde nada')
-    afirmar((await p().evaluar("[...document.querySelectorAll('.bienvenida .acciones button')].map((b) => b.innerText.trim()).join('|')")) === 'Empezar|Configurar después', 'los botones de la bienvenida')
+    afirmar((await p().evaluar("document.querySelectorAll('.bienvenida-nueva .garantias li svg').length")) === 2, 'las dos promesas deben llevar icono')
+    afirmar(await p().evaluar("!document.querySelector('nav.menu') && !document.querySelector('header.barra')"), 'sin navegación ni cabecera web')
+    afirmar((await p().evaluar("[...document.querySelectorAll('.cuestionario button')].map((b) => b.innerText.trim()).join('|')")) === 'Empezar', 'los botones de la bienvenida')
     afirmar((await perfil()).configurado === false, 'el perfil debía seguir sin configurar')
     afirmar((await cuantos('PUT /api/v1/perfil')) === 0, 'todavía no debe haberse escrito nada')
   })
@@ -129,7 +130,7 @@ try {
   await g.paso('Ana recorre las seis preguntas: principiante, salir de deudas, «tengo deudas»; las sugerencias llegan preseleccionadas y marcadas «Sugerido»', async () => {
     await clic('Empezar')
     await p().esperarTexto('Pregunta 1 de 6')
-    afirmar(await p().evaluar("document.querySelectorAll('.etapas li').length === 3 && document.querySelector('.etapas li.actual').innerText.includes('Sobre ti') && document.querySelectorAll('.etapas li.vista').length === 0"), 'la etapa debía ser «Sobre ti» con 0 etapa(s) lista(s)')
+    afirmar((await etapa()) === 'Sobre ti', 'la etapa debía ser «Sobre ti»')
     afirmar(await p().evaluar("document.querySelector('.progreso').getAttribute('aria-valuenow') === '1'"), 'el avance de la pregunta 1')
     await marcar('Principiante')
     await avanzarA(1)
@@ -139,13 +140,13 @@ try {
     await marcar('Tengo deudas')
     await avanzarA(3)
     afirmar((await texto()).includes('¿Qué funciones quieres usar?'), 'P4')
-    afirmar(await p().evaluar("document.querySelectorAll('.etapas li').length === 3 && document.querySelector('.etapas li.actual').innerText.includes('Qué quieres ver') && document.querySelectorAll('.etapas li.vista').length === 1"), 'la etapa debía ser «Qué quieres ver» con 1 etapa(s) lista(s)')
+    afirmar((await etapa()) === 'Qué quieres ver', 'la etapa debía ser «Qué quieres ver»')
     afirmar(await p().evaluar("document.querySelector('[data-modulo=moduloDeudas] input').checked"), 'Deudas debía venir activada por la sugerencia')
     afirmar(await existe('[data-modulo=moduloDeudas] [data-origen=SUGERIDO]'), 'Deudas debía llevar la etiqueta «Sugerido»')
     afirmar(!(await p().evaluar("document.querySelector('[data-modulo=moduloReserva] input').checked")), 'Reserva no se sugirió')
     afirmar(await p().evaluar("document.querySelector('input[disabled][checked], input:disabled').checked"), 'Gastos y movimientos debe estar activo y bloqueado')
     await avanzarA(4)
-    afirmar(await p().evaluar("document.querySelectorAll('.etapas li').length === 3 && document.querySelector('.etapas li.actual').innerText.includes('Cómo quieres verlo') && document.querySelectorAll('.etapas li.vista').length === 2"), 'la etapa debía ser «Cómo quieres verlo» con 2 etapa(s) lista(s)')
+    afirmar((await etapa()) === 'Cómo quieres verlo', 'la etapa debía ser «Cómo quieres verlo»')
     afirmar((await marcado('vista'))?.startsWith('Sencilla'), 'la vista debía venir preseleccionada en Sencilla: ' + (await marcado('vista')))
     afirmar(await existe('[data-origen=SUGERIDO]'), 'la vista debía llevar «Sugerido»')
     await avanzarA(5)
@@ -290,50 +291,35 @@ try {
     await cerrarSesionNativo()
   })
 
-  await g.paso('Beto (otra cuenta, perfil sin configurar): «Configurar después» llama a la ruta de B2 y no escribe perfil; Inicio sin cuestionario', async () => {
+  await g.paso('Beto (otra cuenta, sin perfil): no hay «Cancelar» ni «Configurar después», y cambiar de ruta no lo salta', async () => {
     await entrar(BETO, BIENVENIDA)
     await vaciarEnviados()
-    await clic('Configurar después')
-    await p().esperarTexto(INICIO, 20000)
-    afirmar((await cuantos('PUT /api/v1/personalizacion/pospuesto')) === 1, 'debía llamar una vez a la ruta de posponer')
-    afirmar((await cuantos('PUT /api/v1/perfil')) === 0, 'no debe escribir el perfil')
-    afirmar((await perfil()).configurado === false, 'sin fila de perfil')
-    afirmar((await hash()) !== '#/personalizar', 'no vuelve a ofrecerse en el mismo documento')
+    await clic('Empezar')
+    await p().esperarTexto('Pregunta 1 de 6')
+    afirmar(!(await p().e2e('existe', 'Cancelar')) && !(await p().e2e('existe', 'Configurar después')), 'la primera vez no hay salida')
+    await p().evaluar("location.hash = '#/movimientos'")
+    await dormir(800)
+    afirmar((await hash()) === '#/personalizar', 'debía volver al cuestionario: ' + (await hash()))
+    afirmar((await cuantos('PUT /api/v1/perfil')) === 0 && (await cuantos('PUT /api/v1/personalizacion/pospuesto')) === 0, 'nada escrito')
   })
 
-  await g.paso('Beto: con la apertura pospuesta una WebView nueva no ofrece el cuestionario; «Personalizar mi app» sigue en Más', async () => {
-    await recrear(INICIO)
-    const c = await p().evaluar('JSON.stringify(window.finsanaCapacidades)')
-    afirmar(JSON.parse(c).personalizacionPospuesta === true, 'la capacidad debía decir pospuesta')
-    afirmar((await hash()) !== '#/personalizar', 'no debía ofrecerse')
-    await clic('Más')
-    await p().esperarTexto('Personalizar mi app')
-    await p().e2e('clickContiene', 'Personalizar mi app')
-    await p().esperarTexto(BIENVENIDA)
-    await clic('Configurar después') // idempotente: otra vez 204
-    await p().esperarTexto(INICIO, 20000)
-  })
-
-  await g.paso('Beto cierra sesión y vuelve a entrar: apertura nueva, sigue sin configurar → se ofrece otra vez; lo pospuesto no se hereda', async () => {
+  await g.paso('Beto: aunque la apertura quede pospuesta (ruta antigua), una WebView nueva lo exige igual; «Cerrar sesión» sigue disponible y al volver se exige otra vez', async () => {
+    await pedir('PUT', '/api/v1/personalizacion/pospuesto')
+    await recrear(BIENVENIDA)
+    afirmar((await hash()) === '#/personalizar', 'debía exigirse')
     await cerrarSesionNativo()
     await entrar(BETO, BIENVENIDA)
-    afirmar(JSON.parse(await p().evaluar('JSON.stringify(window.finsanaCapacidades)')).personalizacionPospuesta === false, 'apertura nueva: pospuesta en falso')
-    await clic('Configurar después')
-    await p().esperarTexto(INICIO, 20000)
+    afirmar((await perfil()).configurado === false, 'sin fila de perfil')
     await cerrarSesionNativo()
   })
 
-  await g.paso('Carla: cancelar en una pregunta descarta el borrador y no escribe; en el mismo documento no se reabre solo', async () => {
+  await g.paso('Carla: a medias no se guarda nada', async () => {
     await entrar(CARLA, BIENVENIDA)
+    await vaciarEnviados()
     await clic('Empezar')
     await p().esperarTexto('Pregunta 1 de 6')
     await marcar('Principiante')
-    await vaciarEnviados()
-    await clic('Cancelar')
-    await p().esperarTexto(INICIO, 20000)
-    await dormir(1500)
-    afirmar((await hash()) !== '#/personalizar', 'no debía reabrirse en el mismo documento')
-    afirmar((await cuantos('PUT /api/v1/perfil')) === 0 && (await cuantos('PUT /api/v1/personalizacion/pospuesto')) === 0, 'cancelar no escribe ni pospone')
+    afirmar((await cuantos('PUT /api/v1/perfil')) === 0, 'no escribe')
     afirmar((await perfil()).configurado === false, 'sin fila de perfil')
   })
 

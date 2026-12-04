@@ -37,6 +37,7 @@
         <activity
             android:name="com.finsana.app.sesion.FinanzasPruebaActivity"
             android:exported="false"
+            android:theme="@style/PantallaDeDatos"
             android:label="FinSana Prueba"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 

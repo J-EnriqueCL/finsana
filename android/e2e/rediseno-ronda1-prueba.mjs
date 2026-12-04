@@ -4,7 +4,7 @@
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
   S, abrirCuenta, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, dump, esperarNativo, hayCuentaAbierta, huellaCorta, iniciarSesionPorLaPantalla,
-  nodos, prepararTransporteSimulado, pulsarNativo, textos, tocarNodo, uidDeSimulado,
+  completarPrimerUso, nodos, prepararTransporteSimulado, pulsarNativo, textos, tocarNodo, uidDeSimulado,
 } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
@@ -66,8 +66,7 @@ try {
   })
 
   await g.paso('Inicio: accesos rápidos, mes en español con flechas y sin botón flotante', async () => {
-    await p().e2e('click', 'Configurar después')
-    await p().esperarTexto('Registrar movimiento', 20000)
+    await completarPrimerUso(p())
     const m = await p().evaluar("({ opcion: document.querySelector('.selector-mes select')?.selectedOptions[0].textContent, flotante: !!document.querySelector('.boton-fijo'), accesos: [...document.querySelectorAll('.acceso-rapido')].map((a) => a.innerText.trim()), ingles: /January|December|November/.test(document.body.innerText) })")
     afirmar(/ de \d{4}$/.test(m.opcion) && !m.ingles, 'mes: ' + m.opcion)
     afirmar(!m.flotante, 'no debe haber botón flotante')

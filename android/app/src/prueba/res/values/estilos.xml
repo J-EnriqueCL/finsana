@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El WebView toma `prefers-color-scheme` del tema de la actividad: con un tema siempre claro, la apariencia «Sistema» nunca se oscurecía. -->
+    <style name="PantallaDeDatos" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+</resources>

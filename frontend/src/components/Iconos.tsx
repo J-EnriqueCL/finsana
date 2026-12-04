@@ -82,6 +82,31 @@ export const IconoRespaldo = () => (
   </Icono>
 )
 
+export const IconoAtras = () => (
+  <Icono>
+    <path d="m15 6-6 6 6 6" />
+  </Icono>
+)
+
+export const IconoCerrar = () => (
+  <Icono>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icono>
+)
+
+export const IconoEditar = () => (
+  <Icono>
+    <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </Icono>
+)
+
+export const IconoEnviar = () => (
+  <Icono>
+    <path d="M4 12 20 4l-5 16-3.5-6.5L4 12Z" />
+  </Icono>
+)
+
 export const IconoSiguiente = () => (
   <Icono>
     <path d="m9 6 6 6-6 6" />

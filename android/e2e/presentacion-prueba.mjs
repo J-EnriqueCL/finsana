@@ -5,7 +5,7 @@
 // de recomendaciones SIMULADAS (el motor real no produce todos los casos; en particular, ninguna lista vacía): lo que se prueba es la interfaz real.
 // Cuentas NUEVAS en cada ejecución (correos con sufijo numérico; no se borra nada). Uso: node e2e/presentacion-prueba.mjs
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
+import { S, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, huellaCorta, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const g = new Guion('Presentación según el perfil: vista y estilo de orientación (interfaz y WebView reales de la variante prueba, Supabase simulado, emulador)')
 const n = Date.now() % 1_000_000_000
@@ -21,8 +21,7 @@ async function entrar(c) {
   afirmar(texto.includes(`ID técnico de la base: ${huellaCorta(c.uid)}`), 'el ID técnico debe ser el de esta cuenta')
   S.p = await conectarPrueba()
   await S.p.esperarTexto(BIENVENIDA, 20000)
-  await p().e2e('click', 'Configurar después')
-  await p().esperarTexto(INICIO, 20000)
+  await completarPrimerUso(p())
 }
 
 const pedir = (metodo, url, cuerpo = null) =>
@@ -178,7 +177,7 @@ let id
 let titulosReales = []
 
 try {
-  await g.paso('arranque limpio: Ana (cuenta nueva) pospone el cuestionario y entra a Inicio', async () => {
+  await g.paso('arranque limpio: Ana (cuenta nueva) completa el cuestionario obligatorio y entra a Inicio', async () => {
     await prepararTransporteSimulado()
     await entrar(ANA)
     await instalarSimulador()
@@ -192,20 +191,9 @@ try {
     afirmar(a.recomendaciones.length > 0, 'el análisis real debía traer recomendaciones')
   })
 
-  await g.paso('SIN perfil configurado (con la capacidad): el detalle y Inicio son los de siempre', async () => {
-    afirmar((await api('GET', '/perfil')).configurado === false, 'sin perfil')
-    await irA(`#/analisis/${id}`, 'Recomendaciones')
-    await dormir(400)
-    const hs = await h2s()
-    for (const s of SECCIONES) afirmar(hs.includes(s), `debía haber el encabezado «${s}»: ${T(hs)}`)
-    afirmar((await seccionesDOM()).n === 0, 'sin vista no hay pliegues nuevos')
-    const e = await estructura()
-    afirmar(!e.zonas && e.todas.length === titulosReales.length, 'la lista de siempre: ' + T(e))
-    await irA('#/', INICIO)
-    await abrirDetalleDelMes()
-    await p().esperarTexto('Por categoría', 20000)
-    afirmar(!(await p().evaluar("!!document.querySelector('[data-tabla=categorias]')")), 'sin vista la tabla es la de siempre (sin «Ver tabla»)')
-    afirmar((await p().evaluar("document.querySelectorAll('table.tabla tbody tr').length")) > 0, 'la tabla por categoría debe verse')
+  // V8: en `prueba` ya no existe una cuenta sin perfil (la presentación sin perfil la cubren Vitest y las variantes sin la obligación).
+  await g.paso('tras el primer uso obligatorio la cuenta ya tiene perfil guardado', async () => {
+    afirmar((await api('GET', '/perfil')).configurado === true, 'debía haber perfil')
   })
 
   await g.paso('vista «Detallada»: el detalle abre «Datos usados», «Indicadores» y «Reglas activadas»; Inicio abre la tabla por categoría', async () => {

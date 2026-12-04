@@ -144,20 +144,31 @@ export const S = { p: undefined }
 export const cerrarPagina = () => { try { S.p?.cerrar() } catch { /* ya cerrada */ } S.p = undefined }
 
 /**
- * B3: una cuenta sin perfil configurado recibe la oferta del cuestionario en lugar de Inicio. Estos guiones prueban otra cosa, así que, si aparece la
- * bienvenida, pulsan «Configurar después» (lo que haría quien lo elige) y esperan Inicio como siempre. No cambia ninguna aserción.
+/**
+ * V8 (rediseño): una cuenta sin perfil guardado debe completar el cuestionario. Lo completa con todo activado y vista detallada, que es lo más parecido a la
+ * app «sin perfil» que prueban los demás guiones. Escribe UN perfil.
  */
+export async function completarPrimerUso(pagina, ms = 20000) {
+  await pagina.e2e('click', 'Empezar')
+  for (let i = 1; i <= 6; i++) {
+    await pagina.esperarTexto(`Pregunta ${i} de 6`, ms)
+    if (i === 4) for (const m of ['Deudas', 'Reserva para emergencias', 'Inversiones', 'Análisis de mi situación']) await pagina.e2e('marcar', m, true)
+    if (i === 5) await pagina.e2e('marcar', 'Detallada', true)
+    await pagina.e2e('click', i === 6 ? 'Revisar' : 'Siguiente')
+  }
+  await pagina.esperarTexto('Revisión de tu configuración', ms)
+  await pagina.e2e('click', 'Confirmar')
+  await pagina.esperarTexto('Registrar movimiento', ms)
+}
+
+/** Espera Inicio; si la cuenta es nueva, antes completa el cuestionario obligatorio. */
 export async function esperarInicio(pagina, ms = 15000) {
   const limite = Date.now() + ms
   while (Date.now() < limite) {
     let t = ''
     try { t = await pagina.e2e('texto') } catch { /* la página puede estar cargando */ }
     if (t.includes('Registrar movimiento')) return
-    if (t.includes('Vamos a ajustar FinSana a tu manera')) {
-      await pagina.e2e('click', 'Configurar después')
-      await pagina.esperarTexto('Registrar movimiento', ms)
-      return
-    }
+    if (t.includes('Vamos a ajustar FinSana a tu manera')) return completarPrimerUso(pagina, ms)
     await dormir(150)
   }
   await pagina.esperarTexto('Registrar movimiento', 1000) // falla con el texto actual en el mensaje

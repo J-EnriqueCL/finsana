@@ -2453,3 +2453,184 @@ input[type='checkbox'] {
     justify-content: center;
   }
 }
+
+/* ================================================================== rediseño, fase 3: cuestionario a pantalla completa (solo `prueba`) */
+.marco.completa > header,
+.marco.completa > .pie {
+  display: none;
+}
+.marco.completa .contenido {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.cuestionario.nuevo,
+.cuestionario.nuevo .paso-cuestionario {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.cuestionario.nuevo .barra-accion {
+  margin-top: auto;
+  bottom: 0;
+  padding-bottom: calc(var(--e-3) + var(--seguro-abajo));
+}
+.cuestionario-arriba {
+  display: flex;
+  min-height: 48px;
+}
+.cuestionario-arriba .al-final {
+  margin-left: auto;
+}
+button.boton-icono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto);
+}
+.etapa-palabra {
+  margin: var(--e-3) 0 0;
+  color: var(--suave);
+  font-size: var(--t-xs);
+  font-weight: var(--peso-fuerte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cuestionario.nuevo input {
+  accent-color: var(--primario);
+}
+.cuestionario.nuevo fieldset.campo legend h1 {
+  font-size: var(--t-xl);
+}
+.cuestionario.nuevo fieldset.campo .casilla {
+  min-height: 64px;
+  border-width: 2px;
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  padding: var(--e-3) var(--e-4);
+}
+.cuestionario.nuevo fieldset.campo .casilla:has(input:checked) {
+  border-color: var(--primario);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.bienvenida-nueva .garantias {
+  margin-top: var(--e-3);
+}
+.revision.compacta li {
+  align-items: center;
+  gap: var(--e-3);
+}
+.revision.compacta li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--e-2);
+  flex: 1;
+}
+.revision.compacta .revision-nombre {
+  flex-basis: 100%;
+  color: var(--suave);
+  font-size: var(--t-sm);
+}
+.revision.compacta .motivo {
+  flex-basis: 100%;
+}
+.revision-icono {
+  display: inline-flex;
+  flex: none;
+  padding: var(--e-2);
+  border-radius: var(--radio);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+
+/* ================================================================== rediseño, fase 6: Mis cuentas y Mi perfil (solo `prueba`) */
+.titulo-con-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--e-2);
+}
+.titulo-con-info h1 {
+  flex: 1;
+  margin: 0;
+}
+.info-pantalla > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-1);
+  min-width: 48px;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 999px;
+  color: var(--primario);
+  font-size: var(--t-lg, 1.35rem);
+}
+.info-pantalla > summary::-webkit-details-marker {
+  display: none;
+}
+.info-pantalla[open] > summary {
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+}
+.titulo-con-info .info-pantalla[open] {
+  flex-basis: 100%;
+}
+.titulo-con-info .info-pantalla[open] > summary {
+  margin-left: auto;
+  display: flex;
+  width: 48px;
+}
+.perfil-nuevo input[type='checkbox'],
+.perfil-nuevo input[type='radio'] {
+  accent-color: var(--primario);
+}
+.perfil-nuevo .barra-accion {
+  z-index: 1;
+}
+.contadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--e-2);
+  margin: 0 0 var(--e-3);
+}
+.contadores > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: var(--e-3) var(--e-2);
+  border-radius: var(--radio);
+  background: var(--primario-suave);
+  color: var(--primario-suave-texto);
+  text-align: center;
+}
+.contadores dt {
+  font-size: var(--t-xs);
+}
+.contadores dd {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.uso-sugerencias.visual .progreso-barra {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--borde);
+  overflow: hidden;
+}
+.uso-sugerencias.visual .progreso-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--primario);
+}

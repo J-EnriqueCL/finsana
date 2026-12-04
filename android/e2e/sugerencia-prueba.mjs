@@ -2,7 +2,7 @@
 // interfaz y la WebView reales. Cuenta NUEVA en cada ejecución (no se borra nada). Deja la escala de letra en 1.0 al terminar.
 // Uso: node e2e/sugerencia-prueba.mjs [carpeta-de-capturas]   (variable de entorno ESCALA, por omisión 1.0)
 import { Guion, afirmar, dormir } from './cdp.mjs'
-import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta } from './ayudas-prueba.mjs'
+import { S, adb, cerrarPagina, cerrarSesionNativo, conectarPrueba, esperarNativo, iniciarSesionPorLaPantalla, prepararTransporteSimulado, uidDeSimulado, esperarCuentaAbierta , completarPrimerUso } from './ayudas-prueba.mjs'
 
 const SALIDA = process.argv[2] ?? null
 const ESCALA = process.env.ESCALA ?? '1.0'
@@ -72,13 +72,12 @@ async function nuevo(concepto, elegida) {
 }
 
 try {
-  await g.paso('arranque: cuenta nueva, pospone el cuestionario y abre «Nuevo movimiento»', async () => {
+  await g.paso('arranque: cuenta nueva, completa el cuestionario y abre «Nuevo movimiento»', async () => {
     adb('shell', 'settings', 'put', 'system', 'font_scale', ESCALA)
     await prepararTransporteSimulado()
     await entrar()
     await p().esperarTexto('Vamos a ajustar FinSana a tu manera', 20000)
-    await p().e2e('click', 'Configurar después')
-    await p().esperarTexto('Registrar movimiento', 20000)
+    await completarPrimerUso(p())
     await p().evaluar("location.hash = '#/movimientos'")
     await p().esperarTexto('Nuevo movimiento')
     await p().e2e('click', 'Nuevo movimiento')
@@ -158,7 +157,7 @@ try {
   await g.paso('«Mi perfil» muestra los números', async () => {
     await p().evaluar("location.hash = '#/mi-perfil'")
     const t = await p().esperarTexto('Sugerencias de categoría')
-    for (const linea of ['Movimientos nuevos con concepto: 3', 'Sugerencias mostradas: 2', 'Sugerencias aceptadas: 1', 'Aceptadas por cada movimiento con concepto: 33 %']) {
+    for (const linea of ['Movimientos nuevos con concepto 3', 'Sugerencias mostradas 2', 'Sugerencias aceptadas 1', 'Aceptadas por cada movimiento con concepto: 33 %']) {
       afirmar(t.includes(linea), 'falta: ' + linea)
     }
     if (SALIDA) {

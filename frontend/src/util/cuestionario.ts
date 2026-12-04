@@ -236,15 +236,21 @@ export function debeOfrecer(c: Readonly<Capacidades>, configurado: boolean, yaMo
 
 /**
  * La comprobación de primer uso. Sin la capacidad NO consulta nada (ni el perfil): la app se comporta como siempre. Con ella, una sola lectura
- * del perfil; si falla, no se ofrece (el cuestionario nunca bloquea la entrada).
+ * del perfil; si falla, ni se ofrece ni se exige (un fallo de lectura nunca impide entrar a la aplicación).
+ *
+ * Con `obligatorio` (rediseño, V8: solo `prueba`) una cuenta sin perfil guardado debe completar el cuestionario: haberlo pospuesto o cancelado antes no
+ * lo evita.
  */
 export async function comprobarPrimerUso(
   capacidades: Readonly<Capacidades>,
   leerConfigurado: () => Promise<boolean>,
-): Promise<'OFRECER' | 'NADA'> {
-  if (!capacidades.personalizacion || capacidades.personalizacionPospuesta || ofertaMostrada()) return 'NADA'
+  obligatorio = false,
+): Promise<'EXIGIR' | 'OFRECER' | 'NADA'> {
+  if (!capacidades.personalizacion || (!obligatorio && (capacidades.personalizacionPospuesta || ofertaMostrada()))) return 'NADA'
   try {
-    return debeOfrecer(capacidades, await leerConfigurado(), ofertaMostrada()) ? 'OFRECER' : 'NADA'
+    const configurado = await leerConfigurado()
+    if (obligatorio) return configurado ? 'NADA' : 'EXIGIR'
+    return debeOfrecer(capacidades, configurado, ofertaMostrada()) ? 'OFRECER' : 'NADA'
   } catch {
     return 'NADA'
   }

@@ -107,9 +107,9 @@ export function Chip({ activo, alTocar, children }: { activo?: boolean; alTocar:
 }
 
 /** Opción grande: la selección se marca con borde, fondo y una marca, no solo con color. */
-export function TarjetaDeEleccion({ titulo, linea, icono, elegida, alElegir }: { titulo: string; linea?: string; icono?: ReactNode; elegida: boolean; alElegir: () => void }) {
+export function TarjetaDeEleccion({ titulo, linea, icono, elegida, deshabilitada = false, alElegir }: { titulo: string; linea?: string; icono?: ReactNode; elegida: boolean; deshabilitada?: boolean; alElegir: () => void }) {
   return (
-    <button type="button" className="tarjeta-eleccion" aria-pressed={elegida} onClick={alElegir}>
+    <button type="button" className="tarjeta-eleccion" aria-pressed={elegida} disabled={deshabilitada} onClick={alElegir}>
       {icono}
       <span>
         <strong>{titulo}</strong>
@@ -133,6 +133,28 @@ export function ControlSegmentado<T extends string>({ etiqueta, opciones, valor,
         </button>
       ))}
     </div>
+  )
+}
+
+/** El título de una pantalla con su explicación larga a un toque, en «ⓘ». El texto no cambia: solo deja de ocupar la primera vista. */
+export function TituloConInfo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div className="titulo-con-info">
+      <h1>{titulo}</h1>
+      <Info>{children}</Info>
+    </div>
+  )
+}
+
+export function Info({ resumen = 'Sobre esta pantalla', children }: { resumen?: string; children: ReactNode }) {
+  return (
+    <details className="info-pantalla">
+      <summary>
+        <span aria-hidden="true">ⓘ</span>
+        <span className="solo-lectores">{resumen}</span>
+      </summary>
+      {children}
+    </details>
   )
 }
 
