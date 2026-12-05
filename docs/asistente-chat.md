@@ -915,19 +915,26 @@ npm test                                    # 0 fallos
 
 **B. Compilar la app `prueba`** (usa `android/local.properties`; el APK que dejan las pruebas usa una URL ficticia y **no sirve**).
 El `<ref>` del paso D tiene que ser el del mismo proyecto que `supabase.url` en ese archivo (`https://<ref>.supabase.co`); lo comprueba el
-titular sin copiar claves.
+titular sin copiar claves. Pegar el bloque entero, en la ventana del paso A: borra el APK anterior antes de compilar y, si la compilación
+falla, se detiene sin revisar nada y sin dejar un APK viejo que instalar. Debe terminar con «APK listo».
 
 ```powershell
-Set-Location "$repo\android"
-.\compilar.ps1 assemblePrueba
-if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo' }
-$apk = "$repo\android\app\build\outputs\apk\prueba\app-prueba.apk"
-$tmp = Join-Path $env:TEMP ('fs-apk-' + [guid]::NewGuid())
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::ExtractToDirectory($apk, $tmp)
-$ficticio = [bool](Get-ChildItem $tmp -Filter *.dex | Select-String -SimpleMatch 'ejemplo.invalid' -List)
-Remove-Item $tmp -Recurse -Force
-"APK con URL ficticia: $ficticio"           # debe decir False
+. {
+  $apk = "$repo\android\app\build\outputs\apk\prueba\app-prueba.apk"
+  if (Test-Path $apk) { Remove-Item $apk -Confirm:$false -ErrorAction Stop }
+  Set-Location "$repo\android" -ErrorAction Stop
+  .\compilar.ps1 assemblePrueba
+  if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo: no seguir' }
+  if (-not (Test-Path $apk)) { throw 'La compilacion no dejo el APK: no seguir' }
+  $tmp = Join-Path $env:TEMP ('fs-apk-' + [guid]::NewGuid())
+  Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+  [IO.Compression.ZipFile]::ExtractToDirectory($apk, $tmp)
+  $ficticio = [bool](Get-ChildItem $tmp -Filter *.dex | Select-String -SimpleMatch 'ejemplo.invalid' -List)
+  Remove-Item $tmp -Recurse -Force -Confirm:$false
+  "APK con URL ficticia: $ficticio"
+  if ($ficticio) { Remove-Item $apk -Confirm:$false; throw 'El APK usa la URL ficticia: no instalar' }
+  'APK listo'
+}
 ```
 
 **C. Instalar en el teléfono** (conserva los datos; sin desinstalar)
