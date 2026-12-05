@@ -856,7 +856,12 @@ FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
 - Si falta el costo, «Indicar el costo» va dentro de la respuesta, antes de la pregunta que lo pide.
 - **Provisional (nuevo, pendiente de aprobación):** la introducción del chat: «Pregunta si un gasto o un plan cabría en un mes, qué pasa
   si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.»
-- **Sin cambiar:** las plantillas de «fuera de lista» y de «no pude entender» todavía no mencionan la función.
+- **Propuesta sin aplicar (pendiente de aprobación):** que «fuera de lista» y «no pude entender» mencionen la función.
+  - Fuera de lista: «Solo puedo ayudarte con lo que está en la lista:» / «• Ver si un gasto o un plan cabría en un mes, con tus meses
+    cerrados.» / «• Simular el efecto de un gasto sobre tus activos líquidos.» / «• Resolver una fecha, por ejemplo qué mes es dentro de
+    2 meses.» Pasa de 3 a 4 líneas (los avisos se pensaron de 1 a 3; la prueba admite hasta 5).
+  - No pude entender: «No pude entender bien tu pregunta.» / «Puedes usar el modo guiado para ver si un gasto cabría, simular un gasto o
+    resolver una fecha.»
 
 ### 18.5 Comprobado por Claude (datos ficticios)
 
@@ -877,6 +882,9 @@ las estimaciones se parecen a la realidad de ninguna persona.
   «qué pasa o cómo queda su dinero» y explica «el mes que entra» = `"1"`. **El prompt cambió: la medición anterior con Gemini (65 de 65,
   §17) no vale para este texto.** Efecto buscado pero sin medir: «¿Puedo gastar X…?» debería pasar a viabilidad.
 - Sin migración, sin secretos nuevos y sin cambio de modelo.
+- **La app personal no usa este proxy.** En los APK `debug` y `release` de `com.finsana.app` compilados desde esta rama no hay permiso de
+  internet, ni el cliente del proxy, ni la ruta del chat; sí van las clases del núcleo (incluida la constante `viabilidad_gasto`), sin
+  nada en la app que las llame. El cliente solo está en `src/prueba`.
 - **Orden obligatorio:** primero la app, después el proxy. La app instalada antes de esta rama rechaza `viabilidad_gasto` («No pude
   entender bien tu pregunta») y esa consulta se descuenta. La app nueva con el proxy anterior sigue funcionando como antes.
 
