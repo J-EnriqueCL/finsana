@@ -1,5 +1,6 @@
-// «¿Cabe un gasto?» (herramienta viabilidad_gasto) en el EMULADOR, variante `prueba` (Supabase SIMULADO) y datos FICTICIOS, desde el modo guiado: sin saldos,
-// con historial insuficiente y con historial suficiente (petición del costo y los tres veredictos), sin consultar al servicio y sin escribir nada.
+// «¿Cabe un gasto?» (herramienta viabilidad_gasto) en el EMULADOR, variante `prueba` (Supabase y proxy SIMULADOS) y datos FICTICIOS: desde el modo guiado, sin
+// saldos, con historial insuficiente y con historial suficiente (petición del costo y los tres veredictos), sin consultar al servicio; y una pregunta escrita
+// con la propuesta del proxy simulado. En cada respuesta comprueba, SIN desplazar a mano, que el titular (y la advertencia, si hay proyección) se leen.
 // Cuenta NUEVA en cada ejecución (no se borra nada). Deja la escala de letra en 1.0. Uso: node e2e/viabilidad-prueba.mjs [carpeta-de-capturas]   (variable ESCALA)
 import { Guion, afirmar, dormir } from './cdp.mjs'
 import {
@@ -47,21 +48,40 @@ async function mesCerrado(d, alimentacion) {
 const respuestas = () => js("document.querySelectorAll('.chat-respuesta').length")
 const ultima = () => js("[...document.querySelectorAll('.chat-respuesta')].at(-1).innerText")
 const escribir = (selector, valor) => js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(valor)}); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-async function consultar() {
-  const antes = await respuestas()
-  await js("document.querySelector('.chat-consultar').click()")
-  for (let i = 0; i < 100 && (await respuestas()) <= antes; i++) await dormir(200)
+const ADVERTENCIA = 'Es una estimación con tu historial: no es un análisis ni una garantía.'
+/** Sin tocar el desplazamiento: ¿se leen enteros, entre la barra de arriba y la entrada, el titular y (si la hay) la advertencia de la última respuesta? */
+async function aLaVista() {
+  const v = await js(`(() => {
+    const r = [...document.querySelectorAll('.chat-respuesta')].at(-1)
+    const arriba = Math.max(0, document.querySelector('.barra')?.getBoundingClientRect().bottom ?? 0)
+    const abajo = document.querySelector('.chat-abajo').getBoundingClientRect().top
+    const caja = (e) => { if (!e) return null; const c = e.getBoundingClientRect(); return { entero: c.top >= arriba - 1 && c.bottom <= abajo + 1, top: c.top, bottom: c.bottom } }
+    return { arriba, abajo, titular: caja(r.querySelector('.chat-principal')), advertencia: caja([...r.querySelectorAll(':scope > p')].find((p) => p.textContent === ${JSON.stringify(ADVERTENCIA)})), boton: caja(r.querySelector('[data-indicar-costo]')) }
+  })()`)
+  console.log('      a la vista: ' + JSON.stringify(v))
+  afirmar(v.titular.entero, 'el titular debía leerse sin desplazarse: ' + JSON.stringify(v))
+  afirmar(v.advertencia === null || v.advertencia.entero, 'la advertencia debía leerse sin desplazarse: ' + JSON.stringify(v))
+  return v
+}
+async function esperarRespuesta(antes) {
+  for (let i = 0; i < 150 && (await respuestas()) <= antes; i++) await dormir(200)
   afirmar((await respuestas()) === antes + 1, 'no llegó la respuesta')
   await dormir(700)
   await sinDesborde('respuesta')
+  await aLaVista()
   return ultima()
 }
+async function consultar() {
+  const antes = await respuestas()
+  await js("document.querySelector('.chat-consultar').click()")
+  return esperarRespuesta(antes)
+}
+const escribirPregunta = (texto) => js(`(() => { const t = document.querySelector('#chat-texto'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(texto)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
 async function abrirDesdeElPie() {
   await js("document.querySelector('[data-abrir-guiado]').click()")
   await p().esperarTexto('¿Qué quieres hacer?')
   await dormir(500)
 }
-const mostrarUltima = () => js("[...document.querySelectorAll('.chat-respuesta')].at(-1).scrollIntoView({ block: 'start' })")
 const tiene = (t, ...partes) => { for (const s of partes) afirmar(t.includes(s), `falta «${s}» en: ${t}`) }
 const sinVeredicto = (t) => { afirmar(!/gasto (no )?cabría(:| solo| sin)/.test(t) && !t.toLowerCase().includes('puedes viajar'), 'no debía haber veredicto: ' + t) }
 
@@ -110,7 +130,6 @@ try {
     tiene(t, 'necesito al menos 3 meses seguidos cerrados y tienes 1', `Falta cerrar: ${mesRelativo(-3).nombre} y ${mesRelativo(-2).nombre}`, 'eso no indica si el gasto cabría')
     sinVeredicto(t)
     afirmar(!(await js("!!document.querySelector('[data-indicar-costo]')")), 'no debía pedir el costo')
-    await mostrarUltima()
     await captura('viab-insuficiente')
   })
 
@@ -126,11 +145,10 @@ try {
     tiene(t, `Disponible estimado hasta ${SIGUIENTE.nombre}, sin tocar tu reserva: $40,500.00 en un escenario prudente y $41,000.00 en uno típico.`,
       '¿Cuánto calculas que costará?', `Confianza baja: 3 meses cerrados seguidos, de ${mesRelativo(-3).nombre} a ${mesRelativo(-1).nombre}`, 'Saldos del ', 'no es un análisis ni una garantía')
     sinVeredicto(t)
+    tiene(t, ADVERTENCIA)
     // Sin mover nada: tras la respuesta, «Indicar el costo» queda a la vista, sobre la entrada.
-    const v = await js("(() => { const b = document.querySelector('[data-indicar-costo]').getBoundingClientRect(); const e = document.querySelector('.chat-abajo').getBoundingClientRect(); return { arriba: b.top, abajo: b.bottom, entrada: e.top } })()")
-    afirmar(v.arriba >= 0 && v.abajo <= v.entrada + 1, '«Indicar el costo» debía verse: ' + JSON.stringify(v))
-    await captura('viab-tras-responder')
-    await mostrarUltima()
+    const v = await aLaVista()
+    afirmar(v.boton !== null && v.boton.entero, '«Indicar el costo» debía verse: ' + JSON.stringify(v))
     await captura('viab-pide-costo')
   })
 
@@ -147,22 +165,21 @@ try {
     afirmar(!t.toLowerCase().includes('puedes viajar'), 'texto prohibido')
     await js("[...document.querySelectorAll('.chat-plegado')].at(-1).open = true")
     await sinDesborde('supuestos abiertos')
-    tiene(await ultima(), 'Tu reserva de emergencia no se toca.')
-    await mostrarUltima()
+    tiene(await ultima(), 'Tu reserva de emergencia no se toca.', ADVERTENCIA)
     await captura('viab-cabe')
   })
 
   for (const [importe, nombre, frases] of [
     ['40800', 'viab-ajustes-tipico', ['cabría solo con ajustes', 'en el prudente faltarían $300.00']],
     ['42000', 'viab-ajustes-recorte', ['cabría solo con ajustes', 'En el escenario típico faltarían $1,000.00', 'estimado hasta ese mes: $2,000.00']],
-    ['50000', 'viab-no-cabe', ['este gasto no cabría sin tocar tu reserva de emergencia', 'faltarían $7,000.00']],
+    ['42000.01', 'viab-no-cabe-por-un-centavo', ['este gasto no cabría', 'faltarían $0.01']],
+    ['50000', 'viab-no-cabe', ['este gasto no cabría sin tocar tu reserva de emergencia', 'Aun recortando la mitad del gasto no esencial estimado ($2,000.00), faltarían $8,000.00.']],
   ]) {
     await g.paso(`«Otro importe» sigue en «¿Cabe un gasto?»: ${importe} → ${nombre.slice(5)}`, async () => {
       await p().e2e('click', 'Otro importe')
       await p().esperarTexto('Costo (opcional)')
       await escribir('#guiado-importe', importe)
-      tiene(await consultar(), ...frases)
-      await mostrarUltima()
+      tiene(await consultar(), ADVERTENCIA, ...frases)
       await captura(nombre)
     })
   }
@@ -173,6 +190,19 @@ try {
     afirmar(!env.some((x) => x.includes('/asistente/mensajes')), 'no debía consultar al servicio: ' + JSON.stringify(env.filter((x) => x.includes('asistente'))))
     const despues = JSON.stringify([await api('GET', '/activos', null, 200), await api('GET', '/deudas', null, 200), await api('GET', '/movimientos', null, 200)])
     afirmar(despues === antes, 'los datos no debían cambiar')
+  })
+
+  await g.paso('pregunta ESCRITA «¿es posible viajar a Miami el mes que entra?»: con la propuesta del proxy simulado llega a la proyección y pide el costo', async () => {
+    const consultas = await respuestas()
+    await escribirPregunta('¿es posible viajar a Miami el mes que entra?')
+    await js("document.querySelector('.chat-enviar').click()")
+    const t = await esperarRespuesta(consultas)
+    tiene(t, `Disponible estimado hasta ${SIGUIENTE.nombre}`, ADVERTENCIA, '¿Cuánto calculas que costará?')
+    sinVeredicto(t)
+    const v = await aLaVista()
+    afirmar(v.boton !== null && v.boton.entero, '«Indicar el costo» debía verse: ' + JSON.stringify(v))
+    await captura('viab-escrita')
+    afirmar((await js('window.__env.slice()')).some((x) => x.includes('/asistente/mensajes')), 'la pregunta escrita va por el servicio')
   })
 
   await g.paso('«Cuenta» → «Cerrar sesión» vuelve al acceso', async () => {
