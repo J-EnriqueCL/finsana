@@ -856,12 +856,9 @@ FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
 - Si falta el costo, «Indicar el costo» va dentro de la respuesta, antes de la pregunta que lo pide.
 - **Provisional (nuevo, pendiente de aprobación):** la introducción del chat: «Pregunta si un gasto o un plan cabría en un mes, qué pasa
   si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.»
-- **Propuesta sin aplicar (pendiente de aprobación):** que «fuera de lista» y «no pude entender» mencionen la función.
-  - Fuera de lista: «Solo puedo ayudarte con lo que está en la lista:» / «• Ver si un gasto o un plan cabría en un mes, con tus meses
-    cerrados.» / «• Simular el efecto de un gasto sobre tus activos líquidos.» / «• Resolver una fecha, por ejemplo qué mes es dentro de
-    2 meses.» Pasa de 3 a 4 líneas (los avisos se pensaron de 1 a 3; la prueba admite hasta 5).
-  - No pude entender: «No pude entender bien tu pregunta.» / «Puedes usar el modo guiado para ver si un gasto cabría, simular un gasto o
-    resolver una fecha.»
+- Aprobados y aplicados (2026-12-04): «fuera de lista» pasa a cuatro líneas, con «• Ver si un gasto o un plan cabría en un mes, con tus
+  meses cerrados.» como primer punto; «no pude entender» sugiere el modo guiado «para ver si un gasto cabría, simular un gasto o resolver
+  una fecha». Un aviso admite ahora hasta cuatro líneas.
 
 ### 18.5 Comprobado por Claude (datos ficticios)
 
@@ -870,6 +867,10 @@ comercialDepuracion 432, debug 105; proxy 204: 178 aprobadas y 26 omitidas; emul
 `rediseno-ronda2-prueba.mjs` 12 de 12 y `rediseno-fase0-prueba.mjs` 3 de 3. `viabilidad-prueba.mjs` comprueba sin desplazar a mano que el
 titular, la advertencia y, cuando aplica, «Indicar el costo» se leen enteros, y envía la pregunta escrita contra un **proxy simulado**
 (`TransporteFalso`, solo variantes de prueba, respuesta fija).
+Tras aplicar los textos de «fuera de lista» y «no pude entender» se repitieron el dominio del asistente (146 de 146), la JVM `prueba`
+(397) y `viabilidad-prueba.mjs` (12 de 12 con ambas letras). La primera pasada de ese guion, recién arrancado el emulador, falló en el
+primer paso con las dos letras y no se guardó el detalle; al arrancarlo de nuevo pasó completo (causa no confirmada). Los dos textos
+nuevos no se vieron en el emulador.
 **No comprobado:** teléfono real, TalkBack, el modelo real con el prompt nuevo, la función desplegada, historiales de 6 o más meses en el
 emulador (solo en pruebas JVM), la suite completa de `backend` con PostgreSQL, las pruebas del proxy que se omiten sin la pila local, y si
 las estimaciones se parecen a la realidad de ninguna persona.
@@ -888,37 +889,122 @@ las estimaciones se parecen a la realidad de ninguna persona.
 - **Orden obligatorio:** primero la app, después el proxy. La app instalada antes de esta rama rechaza `viabilidad_gasto` («No pude
   entender bien tu pregunta») y esa consulta se descuenta. La app nueva con el proxy anterior sigue funcionando como antes.
 
-#### Pasos de despliegue (ninguno ejecutado; cada uno requiere permiso del titular)
+#### Orden exacto
 
-Opciones vistas solo en el `--help` del CLI 3.4.0 local; **los comandos no se han ejecutado**. Sin `supabase login` ni `link`; sin `--yes`
-ni `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`).
+1. Comprobaciones en la PC (paso A).
+2. **App:** compilar con la configuración real, comprobar el APK e instalarlo en el teléfono (pasos B y C).
+3. **Proxy:** preparar la terminal, respaldar lo desplegado y desplegar (pasos D, E y F).
+4. Probar desde el teléfono (paso G). Si falla, volver atrás (paso H).
+5. Cerrar (paso I).
 
-1. **App `prueba` para el teléfono.** Compilar con la configuración real de `android/local.properties` (el APK que dejan las pruebas usa una
-   URL ficticia y **no sirve**): en `android/`, `.\compilar.ps1 assemblePrueba`. Instalar con
-   `adb -s <serie> install -r app\build\outputs\apk\prueba\app-prueba.apk`. Si falla por firma, detenerse y no desinstalar.
-2. **Terminal del titular** (el token no se escribe en archivos ni en el chat; necesita `edge_functions_write` y `edge_functions_read`):
+#### Pasos de despliegue (ninguno ejecutado contra Supabase ni contra el teléfono; cada uno requiere permiso del titular)
 
-   ```powershell
-   Set-Location 'C:\Users\jesus\finsana-tramo3\servicio-asistente'
-   $cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
-   $env:SUPABASE_HOME = 'C:\Users\jesus\finsana-tramo3\servicio-asistente\.herramientas\home-supabase'
-   $env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
-   & $cli functions list --remote=<ref>
-   ```
-3. **Respaldo de lo desplegado** (no consta que coincida con ningún commit):
+Las opciones del CLI se vieron solo en el `--help` del CLI 3.4.0 local; **los comandos alojados no se han ejecutado**. Sin `supabase login`
+ni `link`; sin `--yes` ni `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`). Si el CLI pide confirmación, se responde a mano.
+Todo en PowerShell, en una sola ventana. **Ante el primer resultado inesperado, detenerse.**
 
-   ```powershell
-   $respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
-   New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
-   Copy-Item .\supabase\config.toml "$respaldo\supabase\"
-   & $cli functions download asistente --remote=<ref> --use-api --workdir $respaldo
-   ```
-4. **Desplegar:** `& $cli functions deploy asistente --remote=<ref> --use-api`
-5. **Comprobar desde el teléfono** (gasta 4 de las 20 consultas del día): «¿es posible viajar a Miami el mes que entra?» (proyección, o
-   aviso de que faltan meses cerrados); «¿Qué pasa si gasto 500 dentro de 2 meses?» (simulación); «¿Qué mes es dentro de 3 meses?»
-   (fecha); «¿Cómo está el clima?» (fuera de lista). Detenerse al primer resultado inesperado.
-6. **Volver atrás:** `& $cli functions deploy asistente --remote=<ref> --use-api --workdir $respaldo` (si el respaldo falló, desplegar
-   `servicio-asistente` del commit `6eb019e` desde un árbol aparte).
-7. **Al terminar:** `Remove-Item Env:SUPABASE_ACCESS_TOKEN` y cerrar la terminal.
+**A. Comprobaciones previas**
 
-El proyecto del plan gratuito puede estar pausado por inactividad (§9): si es así, se reactiva desde el panel antes del paso 2.
+```powershell
+$repo = 'C:\Users\jesus\finsana-tramo3'
+git -C $repo branch --show-current          # feat/chat-viabilidad
+git -C $repo status --short                 # sin salida
+Set-Location "$repo\servicio-asistente"
+npm test                                    # 0 fallos
+```
+
+**B. Compilar la app `prueba`** (usa `android/local.properties`; el APK que dejan las pruebas usa una URL ficticia y **no sirve**).
+El `<ref>` del paso D tiene que ser el del mismo proyecto que `supabase.url` en ese archivo (`https://<ref>.supabase.co`); lo comprueba el
+titular sin copiar claves.
+
+```powershell
+Set-Location "$repo\android"
+.\compilar.ps1 assemblePrueba
+if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo' }
+$apk = "$repo\android\app\build\outputs\apk\prueba\app-prueba.apk"
+$tmp = Join-Path $env:TEMP ('fs-apk-' + [guid]::NewGuid())
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory($apk, $tmp)
+$ficticio = [bool](Get-ChildItem $tmp -Filter *.dex | Select-String -SimpleMatch 'ejemplo.invalid' -List)
+Remove-Item $tmp -Recurse -Force
+"APK con URL ficticia: $ficticio"           # debe decir False
+```
+
+**C. Instalar en el teléfono** (conserva los datos; sin desinstalar)
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices                              # anotar la serie del telefono
+$serie = '<serie>'
+& $adb -s $serie install -r --user 0 $apk   # debe decir Success
+```
+
+Si falla por firma o por cualquier otro motivo: detenerse y **no desinstalar**. Después, abrir la app `prueba`: la sesión y los datos
+siguen, el chat vacío menciona «si un gasto o un plan cabría» y «Modo guiado» ofrece «¿Cabe un gasto?».
+
+**D. Terminal para el proxy.** Sustituir `<ref>` **solo en la línea `$ref`** (los 20 caracteres que aparecen en la dirección del panel,
+`https://supabase.com/dashboard/project/<ref>`). El token lo escribe el titular cuando se le pide: no va en archivos ni en el chat, y
+necesita `edge_functions_write` y `edge_functions_read`. El proyecto del plan gratuito puede estar pausado por inactividad (§9): si es
+así, se reactiva antes desde el panel.
+
+```powershell
+$ref = '<ref>'
+if ($ref -notmatch '^[a-z]{20}$') { throw 'Falta poner el ref del proyecto en $ref' }
+$proxy = "$repo\servicio-asistente"
+$cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
+$env:SUPABASE_HOME = "$proxy\.herramientas\home-supabase"
+New-Item -ItemType Directory -Force $env:SUPABASE_HOME | Out-Null
+$env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
+& $cli --version                            # 3.4.0
+& $cli functions list "--remote=$ref"       # debe aparecer asistente
+```
+
+**E. Respaldar lo desplegado** (no consta que coincida con ningún commit)
+
+```powershell
+$respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
+if (Test-Path $respaldo) { throw 'La carpeta de respaldo ya existe: elegir otra' }
+New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
+Copy-Item "$proxy\supabase\config.toml" "$respaldo\supabase\"
+& $cli functions download asistente "--remote=$ref" --use-api --workdir $respaldo
+Get-ChildItem "$respaldo\supabase\functions" -Recurse -File | Select-Object -ExpandProperty FullName
+```
+
+La lista debe incluir `asistente\index.ts` y los archivos de `_compartido` (entre ellos `propuesta.ts`). La disposición que deja la
+descarga **no está comprobada**: si falta algo o está en otra ruta, no desplegar hasta revisarlo.
+
+**F. Desplegar**
+
+```powershell
+& $cli functions deploy asistente "--remote=$ref" --use-api --workdir $proxy
+```
+
+**G. Probar desde el teléfono** (gasta 4 de las 20 consultas del día)
+
+| Pregunta | Se espera |
+|---|---|
+| «¿es posible viajar a Miami el mes que entra?» | «Disponible estimado hasta…» con «Indicar el costo», o el aviso de que faltan saldos o meses cerrados |
+| «¿Qué pasa si gasto 500 dentro de 2 meses?» | «Si gastas $500.00 en…», o el aviso de que faltan saldos |
+| «¿Qué mes es dentro de 3 meses?» | «Hoy es…» y el mes que corresponde |
+| «¿Cómo está el clima?» | «Solo puedo ayudarte con lo que está en la lista:» con tres puntos; el primero, ver si un gasto cabría |
+
+**H. Volver atrás** (mismo `$ref` y misma terminal), con el respaldo:
+
+```powershell
+& $cli functions deploy asistente "--remote=$ref" --use-api --workdir $respaldo
+```
+
+Solo si el respaldo no sirve, desplegar el proxy de `main` anterior a esta rama (puede no ser idéntico a lo que estaba desplegado):
+
+```powershell
+git -C $repo worktree add --detach C:\Users\jesus\finsana-proxy-anterior 6eb019e
+& $cli functions deploy asistente "--remote=$ref" --use-api --workdir C:\Users\jesus\finsana-proxy-anterior\servicio-asistente
+```
+
+Después, repetir la pregunta de la simulación. La app nueva funciona con el proxy anterior; el modo guiado no depende del proxy.
+
+**I. Cerrar**
+
+```powershell
+Remove-Item Env:SUPABASE_ACCESS_TOKEN
+```

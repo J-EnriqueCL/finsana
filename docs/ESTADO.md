@@ -1487,6 +1487,7 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Detalle, parámetros aprobados, pasos de despliegue y lo no comprobado:** `docs/asistente-chat.md` §18.
 - **Segunda ronda:** recorte de como máximo el 50 %, dos cambios de texto, veredicto visible sin subir y el proxy propone `viabilidad_gasto` (**solo código: no desplegado**).
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 930, dominio del asistente 146/146, JVM 105/397/435/432, proxy 178 aprobadas y 26 omitidas, y los guiones del chat en `prueba` con letra 1.0 y 1.5 (la pregunta escrita, contra un proxy simulado), aprobados.
+- **Textos de «fuera de lista» y «no pude entender» aprobados y aplicados;** pasos de despliegue en §18.6, **sin ejecutar**.
 - **No comprobado:** teléfono real, modelo real con el prompt nuevo, función desplegada y suite completa de `backend` con PostgreSQL.
 
 ### Rediseño visual, Ronda 2: fases 3, 4 y 6 (2026-12-04; rama `feat/rediseno-ronda2`)
