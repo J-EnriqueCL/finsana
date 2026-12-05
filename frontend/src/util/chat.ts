@@ -30,7 +30,7 @@ export const MAXIMO_DE_MENSAJES = 50
 export const TEXTOS = {
   titulo: 'Asistente',
   intro:
-    'Pregunta qué pasa si gastas un importe en un mes, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.',
+    'Pregunta si un gasto o un plan cabría en un mes, qué pasa si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.',
   privacidad: 'Tus importes no salen de tu teléfono: el servicio solo recibe tu pregunta con marcadores en lugar de cifras.',
   vacio: 'Escribe tu pregunta.',
   largo: `El mensaje supera ${LIMITE_MENSAJE} caracteres.`,

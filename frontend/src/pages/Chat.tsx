@@ -18,8 +18,8 @@ import './chat.css'
 
 /**
  * Chat financiero (Etapa 4, SOLO variante `prueba`, capacidad `asistente`): la persona escribe una pregunta, el teléfono oculta sus importes, consulta al
- * servicio y responde con plantillas fijas (el modelo nunca ve una cifra de la persona). Responde solo sobre simular un gasto y resolver fechas. La
- * conversación va al centro y la entrada abajo (en el modo guiado se puede además ver si un gasto cabría en un mes, sin conexión); el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
+ * servicio y responde con plantillas fijas (el modelo nunca ve una cifra de la persona). Responde solo sobre si un gasto cabría en un mes, simular un gasto
+ * y resolver fechas. La conversación va al centro y la entrada abajo; el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
  * del teléfono. Las sugerencias solo abren ese formulario ya rellenado. Los textos son PROVISIONALES. Nada se guarda en el navegador: la conversación vive en
  * la memoria de esta pantalla y nada se escribe en la consola.
  */
@@ -35,16 +35,31 @@ export const SIGUIENTES: ReadonlyArray<readonly [string, Partial<EntradaGuiada>]
   ['Otro mes', { meses: '', mes: '', anio: '' }],
 ]
 
-/** Una respuesta del asistente: la primera línea destacada, el resto, los supuestos plegados y el descargo, que siempre va a la vista. El texto no cambia. */
-function Respuesta({ r }: { r: ResultadoChat }) {
+/**
+ * Una respuesta del asistente: la primera línea destacada, el resto, los supuestos plegados y el descargo, que siempre va a la vista. El texto no cambia.
+ * Si falta el costo, el botón para indicarlo va dentro de la respuesta, justo antes de la pregunta que lo pide: con la respuesta mostrada desde arriba
+ * queda cerca del titular y no al final.
+ */
+function Respuesta({ r, alIndicarCosto }: { r: ResultadoChat; alIndicarCosto?: () => void }) {
   const tono = tonoDeAviso(r.aviso)
+  const pregunta = r.respuesta.lineas.findIndex((l) => l.startsWith('¿'))
+  const antesDelBoton = pregunta < 0 ? r.respuesta.lineas.length : pregunta
+  const parrafo = (l: string, i: number) => (
+    <p key={i} className={i === 0 ? 'chat-principal' : undefined}>
+      {l}
+    </p>
+  )
   return (
     <div className={`chat-respuesta chat-${tono}`} data-aviso={r.aviso ?? undefined} data-modo={r.modo}>
-      {r.respuesta.lineas.map((l, i) => (
-        <p key={i} className={i === 0 ? 'chat-principal' : undefined}>
-          {l}
+      {r.respuesta.lineas.slice(0, antesDelBoton).map(parrafo)}
+      {alIndicarCosto !== undefined && (
+        <p className="chat-costo">
+          <button type="button" className="boton" data-indicar-costo onClick={alIndicarCosto}>
+            {TEXTOS_GUIADO.indicarCosto}
+          </button>
         </p>
-      ))}
+      )}
+      {r.respuesta.lineas.slice(antesDelBoton).map((l, i) => parrafo(l, antesDelBoton + i))}
       {r.respuesta.supuestos.length > 0 && (
         <details className="chat-plegado">
           <summary>Supuestos ({r.respuesta.supuestos.length})</summary>
@@ -260,7 +275,9 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
         {mensajes.map((m) => (
           <li key={m.id} className={`chat-mensaje chat-${m.autor.toLowerCase()}`}>
             {m.autor === 'PERSONA' && <p className="chat-persona-texto">{m.texto}</p>}
-            {m.autor === 'ASISTENTE' && <Respuesta r={m.resultado} />}
+            {m.autor === 'ASISTENTE' && (
+              <Respuesta r={m.resultado} alIndicarCosto={m === ultimo && costoPendiente !== undefined ? () => alAbrirGuiado(entradaParaElCosto(costoPendiente)) : undefined} />
+            )}
             {m.autor === 'AVISO' && <p className="chat-aviso-texto" role="status">{m.texto}</p>}
           </li>
         ))}
@@ -282,13 +299,6 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
         <p className="chat-remite">
           <button type="button" className="boton secundario" data-ir-modo-guiado onClick={() => alAbrirGuiado()}>
             Usar el {ETIQUETA_MODO_GUIADO.toLowerCase()}
-          </button>
-        </p>
-      )}
-      {costoPendiente !== undefined && (
-        <p className="chat-remite">
-          <button type="button" className="boton" data-indicar-costo onClick={() => alAbrirGuiado(entradaParaElCosto(costoPendiente))}>
-            {TEXTOS_GUIADO.indicarCosto}
           </button>
         </p>
       )}
@@ -367,9 +377,17 @@ export function Chat() {
     }
   }, [])
 
-  // Lo último de la conversación queda a la vista, sobre la entrada.
+  // Mientras se consulta se ve la pregunta, al final. Al llegar la respuesta se muestra desde su primera línea (el veredicto), bajo la barra superior: con
+  // letra grande una respuesta larga obligaba a subir. Si es corta, el navegador no puede pasar del final y se ve igual que antes.
   useEffect(() => {
-    if (mensajes.length > 0 || pendiente !== null) window.scrollTo(0, document.documentElement.scrollHeight)
+    if (mensajes.length === 0 && pendiente === null) return
+    const ultima = pendiente === null ? document.querySelector('.chat-lista > li:last-child') : null
+    if (ultima === null) {
+      window.scrollTo(0, document.documentElement.scrollHeight)
+      return
+    }
+    const barra = document.querySelector<HTMLElement>('.barra')?.offsetHeight ?? 0
+    window.scrollTo(0, ultima.getBoundingClientRect().top + window.scrollY - barra - 8)
   }, [mensajes, pendiente])
 
   // El menú del modo guiado se pide la primera vez que se abre (es local: no usa la red).

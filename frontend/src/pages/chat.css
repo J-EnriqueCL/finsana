@@ -183,6 +183,9 @@
 .chat-remite {
   margin: 0 0 0.6rem;
 }
+.chat-respuesta p.chat-costo {
+  margin: var(--e-1) 0 var(--e-2);
+}
 
 /* Entrada fija abajo, sobre la navegación. */
 .chat-abajo {

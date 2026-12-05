@@ -125,6 +125,7 @@ describe('conversación al centro y modo guiado en una hoja', () => {
 
   it('dice qué sabe hacer, que los importes no salen y que es educativo', () => {
     const h = html()
+    expect(h).toContain('si un gasto o un plan cabría en un mes')
     expect(h).toContain('qué mes será dentro de unos meses')
     expect(h).toContain(TEXTOS.privacidad)
     expect(h).toContain('no es asesoría financiera personalizada')
@@ -196,6 +197,15 @@ describe('¿cabe un gasto?: pedir el costo', () => {
     const sin = html({ mensajes: conCosto({}) })
     expect(sin).not.toContain('data-indicar-costo')
     expect(sin).toContain('Otro importe')
+  })
+
+  it('el botón va dentro de la respuesta, antes de la pregunta que pide el costo', () => {
+    const lineas = ['Disponible estimado.', 'Es una estimación.', '¿Cuánto calculas que costará?', 'Confianza baja.']
+    const h = html({ mensajes: conCosto({ pideCosto: { anio: 2027, mes: 1 }, respuesta: { lineas, supuestos: [], descargo: 'descargo' } }) })
+    const lugar = (t: string) => h.indexOf(t)
+    expect(lugar('Es una estimación.')).toBeLessThan(lugar('data-indicar-costo'))
+    expect(lugar('data-indicar-costo')).toBeLessThan(lugar('¿Cuánto calculas'))
+    expect(lugar('¿Cuánto calculas')).toBeLessThan(lugar('Confianza baja.'))
   })
 
   it('solo vale para la última respuesta y no mientras se consulta', () => {
