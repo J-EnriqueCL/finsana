@@ -9,10 +9,10 @@ import java.time.YearMonth
 import java.util.Locale
 
 /**
- * Una respuesta del asistente lista para mostrar. Los textos de la viabilidad de un gasto están aprobados; los demás siguen
- * **provisionales** (`docs/asistente-chat.md`).
+ * Una respuesta del asistente lista para mostrar. Están aprobados los textos de la viabilidad de un gasto, el de «fuera de lista» y el de
+ * «no pude entender»; los demás siguen **provisionales** (`docs/asistente-chat.md`).
  *
- * @property lineas el cuerpo: 3 a 5 líneas en una respuesta con resultado; 1 a 3 en un aviso o rechazo.
+ * @property lineas el cuerpo: 3 a 5 líneas en una respuesta con resultado; 1 a 4 en un aviso o rechazo.
  * @property supuestos lista aparte, solo en las simulaciones y proyecciones.
  * @property descargo siempre presente.
  * @property pideCosto el mes (ya resuelto) para el que falta indicar el costo; `null` si la respuesta no lo pide.
@@ -68,6 +68,7 @@ class PlantillasDeRespuesta {
 
     fun fueraDeLista(): TextoDeRespuesta = conDescargo(
         "Solo puedo ayudarte con lo que está en la lista:",
+        "• Ver si un gasto o un plan cabría en un mes, con tus meses cerrados.",
         "• Simular el efecto de un gasto sobre tus activos líquidos.",
         "• Resolver una fecha, por ejemplo qué mes es dentro de 2 meses.",
     )
@@ -103,7 +104,7 @@ class PlantillasDeRespuesta {
 
     fun respuestaInvalidaDelModelo(): TextoDeRespuesta = conDescargo(
         "No pude entender bien tu pregunta.",
-        "Puedes usar el modo guiado para simular un gasto o resolver una fecha.",
+        "Puedes usar el modo guiado para ver si un gasto cabría, simular un gasto o resolver una fecha.",
     )
 
     private fun fecha(f: FechaResuelta): TextoDeRespuesta {

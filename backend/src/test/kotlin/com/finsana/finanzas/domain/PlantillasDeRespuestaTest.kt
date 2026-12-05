@@ -212,6 +212,7 @@ class PlantillasDeRespuestaTest {
         assertEquals(
             listOf(
                 "Solo puedo ayudarte con lo que está en la lista:",
+                "• Ver si un gasto o un plan cabría en un mes, con tus meses cerrados.",
                 "• Simular el efecto de un gasto sobre tus activos líquidos.",
                 "• Resolver una fecha, por ejemplo qué mes es dentro de 2 meses.",
             ),
@@ -239,7 +240,13 @@ class PlantillasDeRespuestaTest {
             "El asistente en línea tuvo 5 fallos hoy y se pausó hasta mañana.",
             plantillas.cuotaAgotada(MotivoCuotaAgotada.FALLOS).lineas[0],
         )
-        assertEquals("No pude entender bien tu pregunta.", plantillas.respuestaInvalidaDelModelo().lineas[0])
+        assertEquals(
+            listOf(
+                "No pude entender bien tu pregunta.",
+                "Puedes usar el modo guiado para ver si un gasto cabría, simular un gasto o resolver una fecha.",
+            ),
+            plantillas.respuestaInvalidaDelModelo().lineas,
+        )
     }
 
     // ---- reglas generales ----------------------------------------------------------------------------------------------
@@ -268,11 +275,15 @@ class PlantillasDeRespuestaTest {
     }
 
     @Test
-    fun `una respuesta con resultado tiene de tres a cinco lineas y las demas de una a tres`() {
+    fun `una respuesta con resultado tiene de tres a cinco lineas y un aviso de una a cuatro`() {
         for (m in listOf(0, 1, 2, 3, 24)) for (i in listOf("2000", "3000", "12000")) {
             assertTrue(simular(i, m).lineas.size in 3..5, "$i $m")
         }
         todasLasRespuestas().forEach { assertTrue(it.lineas.size in 1..5, it.lineas.toString()) }
+        val avisos = listOf(plantillas.fueraDeLista(), plantillas.respuestaInvalidaDelModelo()) +
+            MotivoRechazoMensaje.entries.map(plantillas::mensajeRechazado) + MotivoCuotaAgotada.entries.map(plantillas::cuotaAgotada)
+        avisos.forEach { assertTrue(it.lineas.size in 1..4, it.lineas.toString()) }
+        assertEquals(4, plantillas.fueraDeLista().lineas.size)
     }
 
     @Test
