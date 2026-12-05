@@ -106,7 +106,8 @@ class ViabilidadDeGastoTest {
         // Gasto típico: 4500 estables + 2500 variable = 7000; prudente: 4500 + 2750. Excedente tras cuotas: 2100 y 1850.
         assertEquals(bd("7000.00"), r.disponibleTipico) // 2800 libres + 2100 + 2100
         assertEquals(bd("6500.00"), r.disponiblePrudente) // 2800 + 1850 + 1850
-        assertEquals(bd("1000.00"), r.recortable) // ocio de lo que falta de diciembre y de enero
+        assertEquals(bd("1000.00"), r.noEsencialEstimado) // ocio de lo que falta de diciembre y de enero
+        assertEquals(bd("500.00"), r.recortable) // como máximo la mitad
         assertNull(r.veredicto)
         assertEquals(bd("4500.00"), r.mesPreguntado.gastoEstable)
         assertEquals(bd("7000.00"), r.mesPreguntado.gastosTipico)
@@ -128,7 +129,8 @@ class ViabilidadDeGastoTest {
         val registrado = mes(diciembre, ingresos = "50000", vivienda = "40000", alimentacion = "0", ocio = "9000", pagos = "5000")
         val r = proyectar(h = historial(enCurso = registrado))
         assertEquals(bd("4900.00"), r.disponibleTipico) // 2800 + 2100 de enero
-        assertEquals(bd("500.00"), r.recortable) // solo enero
+        assertEquals(bd("500.00"), r.noEsencialEstimado) // solo enero
+        assertEquals(bd("250.00"), r.recortable)
     }
 
     @Test
@@ -136,7 +138,15 @@ class ViabilidadDeGastoTest {
         val r = proyectar(meses = 0)
         assertEquals(bd("4900.00"), r.disponibleTipico)
         assertEquals(bd("4650.00"), r.disponiblePrudente)
-        assertEquals(bd("500.00"), r.recortable)
+        assertEquals(bd("500.00"), r.noEsencialEstimado)
+        assertEquals(bd("250.00"), r.recortable)
+    }
+
+    @Test
+    fun `el recorte es como maximo la mitad y se redondea hacia abajo al centavo`() {
+        val r = proyectar(meses = 0, h = historial(iguales(3) { mes(it, ocio = "500.01") }))
+        assertEquals(bd("500.01"), r.noEsencialEstimado)
+        assertEquals(bd("250.00"), r.recortable)
     }
 
     @Test
@@ -151,7 +161,8 @@ class ViabilidadDeGastoTest {
         val r = proyectar("2800.01", h = historial(sinFlujo))
         assertEquals(bd("2800.00"), r.disponibleTipico)
         assertEquals(VeredictoDeViabilidad.CABE_CON_AJUSTES, r.veredicto) // solo recortando; nunca tocando los 7200
-        assertEquals(VeredictoDeViabilidad.NO_CABE, proyectar("3800.01", h = historial(sinFlujo)).veredicto)
+        assertEquals(VeredictoDeViabilidad.CABE_CON_AJUSTES, proyectar("3300", h = historial(sinFlujo)).veredicto)
+        assertEquals(VeredictoDeViabilidad.NO_CABE, proyectar("3300.01", h = historial(sinFlujo)).veredicto)
     }
 
     @Test
@@ -172,8 +183,9 @@ class ViabilidadDeGastoTest {
             "6500.01" to VeredictoDeViabilidad.CABE_CON_AJUSTES,
             "7000" to VeredictoDeViabilidad.CABE_CON_AJUSTES,
             "7000.01" to VeredictoDeViabilidad.CABE_CON_AJUSTES,
-            "8000" to VeredictoDeViabilidad.CABE_CON_AJUSTES,
-            "8000.01" to VeredictoDeViabilidad.NO_CABE,
+            "7500" to VeredictoDeViabilidad.CABE_CON_AJUSTES,
+            "7500.01" to VeredictoDeViabilidad.NO_CABE,
+            "8000" to VeredictoDeViabilidad.NO_CABE, // con todo el gasto no esencial cabría; con la mitad, no
         )
         for ((importe, esperado) in casos) assertEquals(esperado, proyectar(importe).veredicto, importe)
     }
@@ -362,18 +374,32 @@ class ViabilidadDeGastoTest {
     @Test
     fun `los tres veredictos usan la formula acordada y nunca puedes viajar`() {
         assertTrue(texto("5000").lineas[0].startsWith("Con tus datos, este gasto cabría: \$5,000.00 en enero de 2027"))
-        assertEquals("En el escenario prudente quedarían \$1,500.00 después del gasto.", texto("5000").lineas[2])
-        assertEquals("Cabe en el escenario típico, pero en el prudente faltarían \$300.00.", texto("6800").lineas[2])
-        assertTrue("habría que recortar al menos eso" in texto("7500").lineas[2])
+        assertEquals("En el escenario prudente quedarían \$1,500.00 después del gasto.", texto("5000").lineas[3])
+        assertEquals("Cabe en el escenario típico, pero en el prudente faltarían \$300.00.", texto("6800").lineas[3])
+        assertEquals(
+            "En el escenario típico faltarían \$500.00: habría que recortar al menos eso del gasto no esencial " +
+                "(estimado hasta ese mes: \$1,000.00).",
+            texto("7500").lineas[3],
+        )
         assertTrue(texto("9000").lineas[0].startsWith("Con tus datos, este gasto no cabría sin tocar tu reserva"))
-        assertEquals("Aun recortando todo el gasto no esencial estimado (\$1,000.00), faltarían \$1,000.00.", texto("9000").lineas[2])
+        assertEquals("Aun recortando la mitad del gasto no esencial estimado (\$1,000.00), faltarían \$1,500.00.", texto("9000").lineas[3])
         for (importe in listOf(null, "5000", "6800", "7500", "9000")) {
             val t = texto(importe)
+            // La advertencia va siempre como segunda línea del cuerpo, nunca en los supuestos plegados.
+            assertEquals("Es una estimación con tu historial: no es un análisis ni una garantía.", t.lineas[1], "$importe")
             assertFalse("puedes viajar" in t.comoTexto().lowercase())
             assertEquals(PlantillasDeRespuesta.DESCARGO, t.descargo)
             assertEquals(SupuestoViabilidad.entries.map { it.mensaje }, t.supuestos)
         }
         assertNull(texto("5000").pideCosto)
+    }
+
+    @Test
+    fun `sin dinero fuera de la reserva se dice, y sin gasto no esencial no se habla de recortar`() {
+        val deficit = historial(iguales(3) { mes(it, ingresos = "3000") })
+        assertTrue("Con tus datos, hoy no hay dinero disponible fuera de tu reserva para este gasto." in texto(h = deficit).lineas)
+        val sinOcio = historial(iguales(3) { mes(it, ocio = "0") })
+        assertTrue(texto("999999", sinOcio).lineas[3].startsWith("No hay gasto no esencial estimado que recortar"))
     }
 
     @Test

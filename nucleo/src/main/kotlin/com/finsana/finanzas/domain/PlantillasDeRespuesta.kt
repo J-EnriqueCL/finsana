@@ -9,8 +9,8 @@ import java.time.YearMonth
 import java.util.Locale
 
 /**
- * Una respuesta del asistente lista para mostrar. Los textos son **provisionales**: están pendientes de aprobación del usuario
- * (`docs/asistente-chat.md`).
+ * Una respuesta del asistente lista para mostrar. Los textos de la viabilidad de un gasto están aprobados; los demás siguen
+ * **provisionales** (`docs/asistente-chat.md`).
  *
  * @property lineas el cuerpo: 3 a 5 líneas en una respuesta con resultado; 1 a 3 en un aviso o rechazo.
  * @property supuestos lista aparte, solo en las simulaciones y proyecciones.
@@ -152,7 +152,7 @@ class PlantillasDeRespuesta {
         return TextoDeRespuesta(lineas, s.supuestos.map { it.mensaje }, DESCARGO)
     }
 
-    // ---- viabilidad de un gasto (textos PROVISIONALES) --------------------------------------------------------------------
+    // ---- viabilidad de un gasto (textos aprobados el 2026-12-04) --------------------------------------------------------------------
 
     private fun viabilidad(r: ResultadoViabilidad): TextoDeRespuesta {
         val mes = FormatoMexicano.mes(r.fecha.mes)
@@ -185,7 +185,7 @@ class PlantillasDeRespuesta {
         if (importe == null) {
             lineas += disponible
             if (r.disponibleTipico.signum() <= 0) {
-                lineas += "Con tus datos no quedaría dinero disponible fuera de la reserva."
+                lineas += "Con tus datos, hoy no hay dinero disponible fuera de tu reserva para este gasto."
             }
             lineas += "¿Cuánto calculas que costará? Indica el costo para ver si cabría."
         } else {
@@ -204,17 +204,18 @@ class PlantillasDeRespuesta {
                             "${FormatoMexicano.pesos(importe - r.disponiblePrudente)}."
                     } else {
                         "En el escenario típico faltarían ${FormatoMexicano.pesos(importe - r.disponibleTipico)}: habría que recortar " +
-                            "al menos eso del gasto no esencial (estimado hasta ese mes: ${FormatoMexicano.pesos(r.recortable)})."
+                            "al menos eso del gasto no esencial (estimado hasta ese mes: ${FormatoMexicano.pesos(r.noEsencialEstimado)})."
                     }
                 }
                 VeredictoDeViabilidad.NO_CABE -> {
                     lineas += "Con tus datos, este gasto no cabría sin tocar tu reserva de emergencia: $gasto."
                     lineas += disponible
                     val falta = FormatoMexicano.pesos(importe - r.disponibleTipico - r.recortable)
-                    lineas += if (r.recortable.signum() == 0) {
+                    lineas += if (r.noEsencialEstimado.signum() == 0) {
                         "No hay gasto no esencial estimado que recortar: en el escenario típico faltarían $falta."
                     } else {
-                        "Aun recortando todo el gasto no esencial estimado (${FormatoMexicano.pesos(r.recortable)}), faltarían $falta."
+                        "Aun recortando la mitad del gasto no esencial estimado (${FormatoMexicano.pesos(r.noEsencialEstimado)}), " +
+                            "faltarían $falta."
                     }
                 }
             }
@@ -226,7 +227,8 @@ class PlantillasDeRespuesta {
         val motivos = r.motivosDeConfianza.joinToString("") { "; " + motivo(it, r) }
         lineas += "Confianza ${r.confianza.name.lowercase(Locale.ROOT)}: ${r.mesesUsados} meses cerrados seguidos, de " +
             "${FormatoMexicano.mes(r.desde)} a ${FormatoMexicano.mes(r.hasta)}$motivos. Saldos del ${FormatoMexicano.fecha(r.saldoDesde)}."
-        lineas += "Es una estimación con tu historial: no es un análisis ni una garantía."
+        // Segunda línea, junto al titular: la advertencia se lee sin desplazarse y nunca va en una parte plegada.
+        lineas.add(1, "Es una estimación con tu historial: no es un análisis ni una garantía.")
         return TextoDeRespuesta(lineas, r.supuestos.map { it.mensaje }, DESCARGO, pideCosto = if (importe == null) r.fecha.mes else null)
     }
 

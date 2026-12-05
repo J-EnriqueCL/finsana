@@ -14,8 +14,8 @@ import java.time.ZoneId
  */
 
 /**
- * Parámetros PROVISIONALES de la proyección y el veredicto, pendientes de aprobación. No son parte del modelo financiero
- * ([ParametrosModelo] no cambia) ni una escala validada.
+ * Parámetros de la proyección y el veredicto, aprobados por el titular (2026-12-04). Son académicos: no son parte del modelo
+ * financiero ([ParametrosModelo] no cambia) ni una escala validada.
  */
 object ParametrosViabilidad {
     /** Con menos meses cerrados consecutivos no hay veredicto. */
@@ -38,6 +38,9 @@ object ParametrosViabilidad {
 
     /** Por encima de aquí es alta y la confianza baja un nivel. */
     val VARIACION_ALTA = BigDecimal("0.25")
+
+    /** «Con ajustes» da por recortable como máximo esta parte del gasto no esencial estimado. */
+    val FRACCION_MAXIMA_DE_RECORTE = BigDecimal("0.50")
 
     /** Con saldos sin actualizar desde hace más días, la confianza baja un nivel. */
     const val DIAS_SALDO_ANTIGUO = 45L
@@ -142,7 +145,7 @@ data class EstimacionDeMes(
     val noEsencialTipico: BigDecimal,
 )
 
-/** Lo que la proyección da por cierto. Se muestra siempre junto al resultado. Textos PROVISIONALES. */
+/** Lo que la proyección da por cierto. Se muestra siempre junto al resultado. */
 enum class SupuestoViabilidad(val mensaje: String) {
     RESERVA_INTOCABLE("Tu reserva de emergencia no se toca."),
     SALDOS_INCLUYEN_LO_REGISTRADO("Tus saldos declarados ya incluyen lo que registraste este mes."),
@@ -171,13 +174,16 @@ sealed interface ResultadoViabilidad {
      * @property importe `null` si aún no se indicó el costo: entonces no hay [veredicto].
      * @property disponiblePrudente dinero líquido fuera de la reserva más lo estimado hasta el final del mes preguntado; **puede ser
      *   negativo**.
-     * @property recortable gasto no esencial estimado hasta ese mes (lo máximo que un ajuste podría liberar).
+     * @property noEsencialEstimado gasto no esencial estimado hasta ese mes.
+     * @property recortable lo máximo que un ajuste podría liberar: [ParametrosViabilidad.FRACCION_MAXIMA_DE_RECORTE] de
+     *   [noEsencialEstimado], hacia abajo al centavo.
      */
     data class Proyectada(
         override val fecha: FechaResuelta,
         val importe: BigDecimal?,
         val disponiblePrudente: BigDecimal,
         val disponibleTipico: BigDecimal,
+        val noEsencialEstimado: BigDecimal,
         val recortable: BigDecimal,
         val veredicto: VeredictoDeViabilidad?,
         val confianza: ConfianzaDeProyeccion,
@@ -218,14 +224,15 @@ class EvaluadorDeViabilidad {
             falta(actual.gastosPrudente, yaRegistrado.gastos) - cuotasPendientes
         var tipico = libre + falta(actual.ingresosTipico, yaRegistrado.ingresos) -
             falta(actual.gastosTipico, yaRegistrado.gastos) - cuotasPendientes
-        var recortable = falta(actual.noEsencialTipico, yaRegistrado.gastosNoEsenciales)
+        var noEsencial = falta(actual.noEsencialTipico, yaRegistrado.gastosNoEsenciales)
 
         for (n in 1..fecha.mesesDesdeHoy) {
             val e = estimar(meses, mesActual.plusMonths(n.toLong()))
             prudente += e.ingresosPrudente - e.gastosPrudente - cuotas
             tipico += e.ingresosTipico - e.gastosTipico - cuotas
-            recortable += e.noEsencialTipico
+            noEsencial += e.noEsencialTipico
         }
+        val recortable = (centavos(noEsencial) * ParametrosViabilidad.FRACCION_MAXIMA_DE_RECORTE).setScale(2, RoundingMode.DOWN)
 
         val veredicto = importe?.let {
             when {
@@ -240,7 +247,8 @@ class EvaluadorDeViabilidad {
             importe = importe,
             disponiblePrudente = centavos(prudente),
             disponibleTipico = centavos(tipico),
-            recortable = centavos(recortable),
+            noEsencialEstimado = centavos(noEsencial),
+            recortable = recortable,
             veredicto = veredicto,
             confianza = confianza,
             motivosDeConfianza = motivos,
