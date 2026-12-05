@@ -901,7 +901,7 @@ las estimaciones se parecen a la realidad de ninguna persona.
 
 Las opciones del CLI se vieron solo en el `--help` del CLI 3.4.0 local; **los comandos alojados no se han ejecutado**. Sin `supabase login`
 ni `link`; sin `--yes` ni `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`). Si el CLI pide confirmación, se responde a mano.
-Todo en PowerShell, en una sola ventana. **Ante el primer resultado inesperado, detenerse.**
+Todo en PowerShell. **Ante el primer resultado inesperado, detenerse.**
 
 **A. Comprobaciones previas**
 
@@ -942,44 +942,64 @@ $serie = '<serie>'
 Si falla por firma o por cualquier otro motivo: detenerse y **no desinstalar**. Después, abrir la app `prueba`: la sesión y los datos
 siguen, el chat vacío menciona «si un gasto o un plan cabría» y «Modo guiado» ofrece «¿Cabe un gasto?».
 
+**De D a I: pegar UN bloque cada vez, en la misma ventana.** Cada bloque va dentro de `. { … }`: PowerShell lo lee entero antes de
+ejecutarlo, así un error detiene el resto del bloque, la petición del token no se traga la línea siguiente y las variables quedan para el
+bloque siguiente. Pegar dos bloques juntos pierde esa protección. Estos pasos no usan `<serie>`. El paso C va antes que F.
+
 **D. Terminal para el proxy.** Sustituir `<ref>` **solo en la línea `$ref`** (los 20 caracteres que aparecen en la dirección del panel,
-`https://supabase.com/dashboard/project/<ref>`). El token lo escribe el titular cuando se le pide: no va en archivos ni en el chat, y
-necesita `edge_functions_write` y `edge_functions_read`. El proyecto del plan gratuito puede estar pausado por inactividad (§9): si es
-así, se reactiva antes desde el panel.
+`https://supabase.com/dashboard/project/<ref>`; el mismo proyecto que `supabase.url`). El token lo escribe el titular cuando se le pide:
+no va en archivos ni en el chat, y necesita `edge_functions_write` y `edge_functions_read`. El proyecto del plan gratuito puede estar
+pausado por inactividad (§9): si es así, se reactiva antes desde el panel. Debe mostrar la versión 3.4.0 y la función `asistente`.
 
 ```powershell
-$ref = '<ref>'
-if ($ref -notmatch '^[a-z]{20}$') { throw 'Falta poner el ref del proyecto en $ref' }
-$proxy = "$repo\servicio-asistente"
-$cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
-$env:SUPABASE_HOME = "$proxy\.herramientas\home-supabase"
-New-Item -ItemType Directory -Force $env:SUPABASE_HOME | Out-Null
-$env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
-& $cli --version                            # 3.4.0
-& $cli functions list "--remote=$ref"       # debe aparecer asistente
+. {
+  $ref = '<ref>'
+  if ($ref -cnotmatch '^[a-z]{20}$') { throw 'Falta poner el ref del proyecto en $ref' }
+  $repo = 'C:\Users\jesus\finsana-tramo3'
+  $proxy = "$repo\servicio-asistente"
+  $cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
+  $respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
+  $respaldoListo = $false
+  $env:SUPABASE_HOME = "$proxy\.herramientas\home-supabase"
+  New-Item -ItemType Directory -Force $env:SUPABASE_HOME | Out-Null
+  $env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
+  & $cli --version
+  & $cli functions list "--remote=$ref"
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo listar las funciones' }
+}
 ```
 
-**E. Respaldar lo desplegado** (no consta que coincida con ningún commit)
+**E. Respaldar lo desplegado** (no consta que coincida con ningún commit). Debe terminar con «Respaldo listo». La disposición que deja la
+descarga **no está comprobada**: si el bloque se detiene, no desplegar hasta revisarlo.
 
 ```powershell
-$respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
-if (Test-Path $respaldo) { throw 'La carpeta de respaldo ya existe: elegir otra' }
-New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
-Copy-Item "$proxy\supabase\config.toml" "$respaldo\supabase\"
-& $cli functions download asistente "--remote=$ref" --use-api --workdir $respaldo
-Get-ChildItem "$respaldo\supabase\functions" -Recurse -File | Select-Object -ExpandProperty FullName
+. {
+  if (Test-Path $respaldo) { throw 'La carpeta de respaldo ya existe: no se sobrescribe' }
+  New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
+  Copy-Item "$proxy\supabase\config.toml" "$respaldo\supabase\"
+  & $cli functions download asistente "--remote=$ref" --use-api --workdir $respaldo
+  if ($LASTEXITCODE -ne 0) { throw 'La descarga fallo: no desplegar' }
+  Get-ChildItem "$respaldo\supabase\functions" -Recurse -File | Select-Object -ExpandProperty FullName
+  $indice = "$respaldo\supabase\functions\asistente\index.ts"
+  $propuesta = "$respaldo\supabase\functions\_compartido\propuesta.ts"
+  if (-not (Test-Path $indice) -or -not (Test-Path $propuesta)) { throw 'El respaldo no tiene la estructura esperada: no desplegar' }
+  if (Select-String -Path $propuesta -SimpleMatch 'viabilidad_gasto' -Quiet) { throw 'Lo desplegado ya incluye viabilidad_gasto: revisar antes de seguir' }
+  $respaldoListo = $true
+  'Respaldo listo'
+}
 ```
 
-La lista debe incluir `asistente\index.ts` y los archivos de `_compartido` (entre ellos `propuesta.ts`). La disposición que deja la
-descarga **no está comprobada**: si falta algo o está en otra ruta, no desplegar hasta revisarlo.
-
-**F. Desplegar**
+**F. Desplegar** (solo con la app nueva ya instalada, paso C)
 
 ```powershell
-& $cli functions deploy asistente "--remote=$ref" --use-api --workdir $proxy
+. {
+  if (-not $respaldoListo) { throw 'No hay respaldo comprobado: no se despliega' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir $proxy
+  if ($LASTEXITCODE -ne 0) { throw 'El despliegue fallo' }
+}
 ```
 
-**G. Probar desde el teléfono** (gasta 4 de las 20 consultas del día)
+**G. Probar desde el teléfono** (gasta 4 de las 20 consultas del día). Ante el primer resultado inesperado, detenerse.
 
 | Pregunta | Se espera |
 |---|---|
@@ -988,22 +1008,29 @@ descarga **no está comprobada**: si falta algo o está en otra ruta, no despleg
 | «¿Qué mes es dentro de 3 meses?» | «Hoy es…» y el mes que corresponde |
 | «¿Cómo está el clima?» | «Solo puedo ayudarte con lo que está en la lista:» con tres puntos; el primero, ver si un gasto cabría |
 
-**H. Volver atrás** (mismo `$ref` y misma terminal), con el respaldo:
+**H. Volver atrás**, solo si algo falla, con el respaldo:
 
 ```powershell
-& $cli functions deploy asistente "--remote=$ref" --use-api --workdir $respaldo
+. {
+  if (-not $respaldoListo) { throw 'No hay respaldo comprobado' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir $respaldo
+  if ($LASTEXITCODE -ne 0) { throw 'La vuelta atras fallo' }
+}
 ```
 
 Solo si el respaldo no sirve, desplegar el proxy de `main` anterior a esta rama (puede no ser idéntico a lo que estaba desplegado):
 
 ```powershell
-git -C $repo worktree add --detach C:\Users\jesus\finsana-proxy-anterior 6eb019e
-& $cli functions deploy asistente "--remote=$ref" --use-api --workdir C:\Users\jesus\finsana-proxy-anterior\servicio-asistente
+. {
+  git -C $repo worktree add --detach C:\Users\jesus\finsana-proxy-anterior 6eb019e
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la copia anterior' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir C:\Users\jesus\finsana-proxy-anterior\servicio-asistente
+}
 ```
 
 Después, repetir la pregunta de la simulación. La app nueva funciona con el proxy anterior; el modo guiado no depende del proxy.
 
-**I. Cerrar**
+**I. Cerrar** (siempre, también si algo falló)
 
 ```powershell
 Remove-Item Env:SUPABASE_ACCESS_TOKEN
