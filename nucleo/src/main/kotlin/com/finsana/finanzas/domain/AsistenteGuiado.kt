@@ -14,6 +14,7 @@ enum class MotivoCuotaAgotada { CONSULTAS, FALLOS }
 enum class OpcionDeMenu(val titulo: String) {
     SIMULAR_GASTO("Simular un gasto"),
     RESOLVER_FECHA("Resolver una fecha"),
+    VIABILIDAD_GASTO("¿Cabe un gasto?"),
 }
 
 /**
@@ -36,6 +37,9 @@ class AsistenteGuiado(
 
     fun resolverFecha(expresion: ExpresionDeFecha): TextoDeRespuesta =
         responder(SolicitudDeHerramienta.ResolverFecha(expresion))
+
+    fun viabilidadDeGasto(importe: BigDecimal?, expresion: ExpresionDeFecha): TextoDeRespuesta =
+        responder(SolicitudDeHerramienta.ViabilidadDeGasto(importe, expresion))
 
     fun fueraDeLista(): TextoDeRespuesta = plantillas.fueraDeLista()
 

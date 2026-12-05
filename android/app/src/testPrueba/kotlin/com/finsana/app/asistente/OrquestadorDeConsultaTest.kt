@@ -46,7 +46,7 @@ class OrquestadorDeConsultaTest {
     )
 
     private fun asistenteCon(fuente: FuenteDePosicionActual) = AsistenteGuiado(
-        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), fuente),
+        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), { error("sin historial") }, fuente),
         PlantillasDeRespuesta(),
     )
 

@@ -349,7 +349,7 @@ class TareasDelAsistenteTest {
         val posicion = PosicionPatrimonial(
             BigDecimal("100000"), BigDecimal("40000"), BigDecimal("20000"), BigDecimal("30000"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
         )
-        val asistente = AsistenteGuiado(HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto()) { posicion }, PlantillasDeRespuesta())
+        val asistente = AsistenteGuiado(HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), { error("sin historial") }) { posicion }, PlantillasDeRespuesta())
         val formatos = listOf("5000", "5,000", "\$5000", "\$5,000", "5k")
         val plantillas = listOf(
             "¿Puedo gastar %s dentro de 2 meses?",

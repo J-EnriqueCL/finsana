@@ -65,6 +65,17 @@ class InterpreteDeLlamadaPropuesta {
                 ResultadoInterpretacion.Valida(SolicitudDeHerramienta.SimularGasto(importe, fecha))
             }
 
+            VIABILIDAD_GASTO -> {
+                val fecha = fecha(propuesta.parametros, permitidosExtra = setOf(P_IMPORTE))
+                    ?: return invalida(MotivoLlamadaInvalida.PARAMETROS_INVALIDOS)
+                // El costo es opcional; si viene, solo como marcador de ESTA pregunta.
+                val marcador = propuesta.parametros[P_IMPORTE]
+                    ?: return ResultadoInterpretacion.Valida(SolicitudDeHerramienta.ViabilidadDeGasto(null, fecha))
+                if (!MARCADOR.matches(marcador)) return invalida(MotivoLlamadaInvalida.IMPORTE_NO_ES_MARCADOR)
+                val importe = extraccion?.importeDe(marcador) ?: return invalida(MotivoLlamadaInvalida.MARCADOR_INEXISTENTE)
+                ResultadoInterpretacion.Valida(SolicitudDeHerramienta.ViabilidadDeGasto(importe, fecha))
+            }
+
             else -> invalida(MotivoLlamadaInvalida.HERRAMIENTA_DESCONOCIDA)
         }
     }
@@ -95,6 +106,9 @@ class InterpreteDeLlamadaPropuesta {
         const val RESOLVER_FECHA = "resolver_fecha"
         const val SIMULAR_GASTO = "simular_gasto"
         const val FUERA_DE_LISTA = "fuera_de_lista"
+
+        /** El proxy todavía NO la propone (paso aparte): hoy solo llega por el modo guiado. */
+        const val VIABILIDAD_GASTO = "viabilidad_gasto"
         const val P_IMPORTE = "importe"
         const val P_MESES = "meses"
         const val P_ANIO = "anio"

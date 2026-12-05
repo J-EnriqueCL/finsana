@@ -31,8 +31,11 @@ class HerramientasDeLecturaTest {
     private val reloj = Clock.fixed(Instant.parse("2026-11-29T20:00:00Z"), ZoneOffset.UTC)
     private val resolutor = ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan"))
 
+    /** Estas pruebas no usan el historial: leerlo es un fallo. La viabilidad se prueba en `ViabilidadDeGastoTest`. */
+    private val sinHistorial = FuenteDeHistorial { error("no debía leerse el historial") }
+
     private fun herramientas(pos: PosicionPatrimonial? = posicion()) =
-        HerramientasDeLectura(resolutor, SimuladorDeGasto()) { pos }
+        HerramientasDeLectura(resolutor, SimuladorDeGasto(), sinHistorial) { pos }
 
     @Test
     fun `resuelve una fecha`() {
@@ -57,7 +60,7 @@ class HerramientasDeLecturaTest {
     @Test
     fun `importe cero se rechaza antes de leer saldos`() {
         var consultas = 0
-        val h = HerramientasDeLectura(resolutor, SimuladorDeGasto()) { consultas++; posicion() }
+        val h = HerramientasDeLectura(resolutor, SimuladorDeGasto(), sinHistorial) { consultas++; posicion() }
         val r = h.ejecutar(SolicitudDeHerramienta.SimularGasto(bd("0"), EnMeses(1)))
         assertEquals(MotivoHerramientaRechazada.IMPORTE_INVALIDO, assertIs<RespuestaDeHerramienta.Rechazada>(r).motivo)
         assertEquals(0, consultas)
@@ -77,7 +80,7 @@ class HerramientasDeLecturaTest {
     @Test
     fun `las herramientas no leen saldos si la fecha no se resuelve`() {
         var consultas = 0
-        val h = HerramientasDeLectura(resolutor, SimuladorDeGasto()) { consultas++; posicion() }
+        val h = HerramientasDeLectura(resolutor, SimuladorDeGasto(), sinHistorial) { consultas++; posicion() }
         h.ejecutar(SolicitudDeHerramienta.SimularGasto(bd("100"), EnMeses(99)))
         assertEquals(0, consultas)
     }
@@ -92,12 +95,18 @@ class HerramientasDeLecturaTest {
         List::class.java,
         // tipos propios de la feature
         SolicitudDeHerramienta::class.java, SolicitudDeHerramienta.ResolverFecha::class.java,
-        SolicitudDeHerramienta.SimularGasto::class.java,
+        SolicitudDeHerramienta.SimularGasto::class.java, SolicitudDeHerramienta.ViabilidadDeGasto::class.java,
         ExpresionDeFecha::class.java, ExpresionDeFecha.EnMeses::class.java, ExpresionDeFecha.MesCalendario::class.java,
         RespuestaDeHerramienta::class.java, RespuestaDeHerramienta.FechaDeterminada::class.java,
         RespuestaDeHerramienta.GastoSimulado::class.java, RespuestaDeHerramienta.Rechazada::class.java,
         FechaResuelta::class.java, ResultadoSimulacion::class.java, SupuestoSimulacion::class.java,
         MotivoHerramientaRechazada::class.java, MotivoFechaNoResuelta::class.java,
+        // viabilidad: solo agregados proyectados; ni movimientos, ni posición, ni historial
+        RespuestaDeHerramienta.ViabilidadEvaluada::class.java, ResultadoViabilidad::class.java,
+        ResultadoViabilidad.SinSaldos::class.java, ResultadoViabilidad.HistorialInsuficiente::class.java,
+        ResultadoViabilidad.SinIngresos::class.java, ResultadoViabilidad.Proyectada::class.java, EstimacionDeMes::class.java,
+        VeredictoDeViabilidad::class.java, ConfianzaDeProyeccion::class.java, MotivoDeConfianza::class.java,
+        SupuestoViabilidad::class.java,
     )
 
     private fun clasesDe(tipo: Type, salida: MutableSet<Class<*>>) {
@@ -166,17 +175,22 @@ class HerramientasDeLecturaTest {
             .filter { it.name != "kotlin.jvm.internal.DefaultConstructorMarker" }
             .toSet()
         assertEquals(
-            setOf(ResolutorDeFechas::class.java, SimuladorDeGasto::class.java, FuenteDePosicionActual::class.java),
+            setOf(
+                ResolutorDeFechas::class.java, SimuladorDeGasto::class.java, FuenteDeHistorial::class.java,
+                FuenteDePosicionActual::class.java,
+            ),
             dependencias,
         )
         // La fuente de posición solo lee.
         assertEquals(listOf("posicionActual"), FuenteDePosicionActual::class.java.declaredMethods.map { it.name })
+        // La del historial, también.
+        assertEquals(listOf("leer"), FuenteDeHistorial::class.java.declaredMethods.map { it.name })
     }
 
     @Test
     fun `ninguna solicitud posible apunta a un repositorio o servicio`() {
         val nombres = SolicitudDeHerramienta::class.java.permittedSubclasses!!.map { it.simpleName }.toSet()
-        assertEquals(setOf("ResolverFecha", "SimularGasto"), nombres)
+        assertEquals(setOf("ResolverFecha", "SimularGasto", "ViabilidadDeGasto"), nombres)
         assertNull(SolicitudDeHerramienta::class.java.declaredFields.firstOrNull { !Modifier.isStatic(it.modifiers) })
     }
 }

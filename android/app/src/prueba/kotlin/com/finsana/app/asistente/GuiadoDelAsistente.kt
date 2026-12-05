@@ -12,13 +12,14 @@ import com.finsana.finanzas.domain.OpcionDeMenu
 import java.math.BigDecimal
 
 /**
- * ETAPA 4 (bloque 4.5a), SOLO variante `prueba`: el MODO GUIADO del chat. El menú y las dos herramientas (simular un gasto y resolver una fecha) sin texto libre
+ * ETAPA 4 (bloque 4.5a), SOLO variante `prueba`: el MODO GUIADO del chat. El menú y las tres herramientas (simular un gasto, resolver una fecha y ver si cabe un gasto) sin texto libre
  * y SIN RED: no usa el proxy, las tareas ni el hilo de red, así que funciona aunque se agote la cuota o falle la conexión. Corre en el hilo de datos (las
  * herramientas leen la base) y es de solo lectura: no escribe nada en ningún sitio. Ver `docs/asistente-chat-etapa4.md` §3.A.
  *
  * Rutas (bajo `/api/v1`):
  *  - `GET /asistente/menu`: las opciones del menú. No admite parámetros.
  *  - `POST /asistente/guiado`: `{"opcion":"SIMULAR_GASTO","importe":"5000.00","fecha":{...}}` o `{"opcion":"RESOLVER_FECHA","fecha":{...}}`, con
+ *    `{"opcion":"VIABILIDAD_GASTO","fecha":{...}}`, con `importe` opcional (sin él se informa el disponible y se pide el costo), con
  *    `fecha` = `{"meses":N}` o `{"anio":A,"mes":M}`.
  *
  * Una entrada que no tiene la forma exacta es `400` y NO llega a las herramientas. Lo que tiene la forma correcta pero el asistente no puede resolver (un mes
@@ -30,6 +31,8 @@ sealed interface SolicitudGuiada {
     data class Simular(val importe: BigDecimal, val fecha: ExpresionDeFecha) : SolicitudGuiada
 
     data class Resolver(val fecha: ExpresionDeFecha) : SolicitudGuiada
+
+    data class Viabilidad(val importe: BigDecimal?, val fecha: ExpresionDeFecha) : SolicitudGuiada
 }
 
 /** Un importe: cadena decimal plana, hasta 12 enteros y 2 decimales, sin signo (la regla del proyecto: los importes viajan como cadena). */
@@ -83,7 +86,7 @@ fun leerSolicitudGuiada(cuerpo: Map<String, Any?>?): SolicitudGuiada {
     if (cuerpo == null) throw CuerpoInvalido("El cuerpo de la solicitud no es un JSON válido")
     sinClavesDeMas(cuerpo, setOf("opcion", "importe", "fecha"), "")
     val nombre = cuerpo["opcion"] as? String
-    val opcion = OpcionDeMenu.entries.firstOrNull { it.name == nombre } ?: invalido("opcion", "debe ser SIMULAR_GASTO o RESOLVER_FECHA")
+    val opcion = OpcionDeMenu.entries.firstOrNull { it.name == nombre } ?: invalido("opcion", "debe ser SIMULAR_GASTO, RESOLVER_FECHA o VIABILIDAD_GASTO")
     return when (opcion) {
         OpcionDeMenu.SIMULAR_GASTO -> {
             val importe = leerImporte(cuerpo)
@@ -92,6 +95,11 @@ fun leerSolicitudGuiada(cuerpo: Map<String, Any?>?): SolicitudGuiada {
         OpcionDeMenu.RESOLVER_FECHA -> {
             if ("importe" in cuerpo) invalido("importe", "no se admite al resolver una fecha")
             SolicitudGuiada.Resolver(leerFecha(cuerpo["fecha"]))
+        }
+        OpcionDeMenu.VIABILIDAD_GASTO -> {
+            // El costo es opcional: sin la clave. Si viene, con la misma forma que al simular.
+            val importe = if ("importe" in cuerpo) leerImporte(cuerpo) else null
+            SolicitudGuiada.Viabilidad(importe, leerFecha(cuerpo["fecha"]))
         }
     }
 }
@@ -111,6 +119,7 @@ private fun guiado(asistente: AsistenteGuiado, p: Peticion): Respuesta {
     val texto = when (val s = leerSolicitudGuiada(p.solicitud.cuerpo)) {
         is SolicitudGuiada.Simular -> asistente.simularGasto(s.importe, s.fecha)
         is SolicitudGuiada.Resolver -> asistente.resolverFecha(s.fecha)
+        is SolicitudGuiada.Viabilidad -> asistente.viabilidadDeGasto(s.importe, s.fecha)
     }
     return Respuesta.ok(cuerpoDeLista(ResultadoDeConsulta(ModoDeRespuesta.LOCAL, null, texto, null, null)))
 }

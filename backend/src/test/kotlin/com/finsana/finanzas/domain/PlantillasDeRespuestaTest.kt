@@ -22,7 +22,7 @@ class PlantillasDeRespuestaTest {
     private val reloj = Clock.fixed(Instant.parse("2026-11-29T20:00:00Z"), ZoneOffset.UTC)
     private val resolutor = ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan"))
 
-    private fun herramientas(pos: PosicionPatrimonial? = posicion()) = HerramientasDeLectura(resolutor, SimuladorDeGasto()) { pos }
+    private fun herramientas(pos: PosicionPatrimonial? = posicion()) = HerramientasDeLectura(resolutor, SimuladorDeGasto(), { error("sin historial") }) { pos }
 
     private fun simular(importe: String, meses: Int, pos: PosicionPatrimonial? = posicion()) =
         plantillas.redactar(herramientas(pos).ejecutar(SolicitudDeHerramienta.SimularGasto(bd(importe), EnMeses(meses))))

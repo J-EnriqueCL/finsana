@@ -9,6 +9,7 @@ import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.finanzas.domain.AsistenteGuiado
 import com.finsana.finanzas.domain.ExtractorDeImportes
+import com.finsana.finanzas.domain.FuenteDeHistorial
 import com.finsana.finanzas.domain.HerramientasDeLectura
 import com.finsana.finanzas.domain.InterpreteDeLlamadaPropuesta
 import com.finsana.finanzas.domain.PlantillasDeRespuesta
@@ -62,13 +63,14 @@ class ComplementosAsistente(
             token: () -> String?,
             renovarSesion: () -> Boolean,
             posicion: PosicionPatrimonialRepositorio,
+            historial: FuenteDeHistorial,
             reloj: Clock,
             generacion: () -> Long,
             avisos: AvisosDelAsistente = AvisosProvisionales,
             redes: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "finsana-asistente-red").also { h -> h.isDaemon = true } },
         ): ComplementosAsistente {
             val asistente = AsistenteGuiado(
-                HerramientasDeLectura(ResolutorDeFechas(reloj, ZONA_DE_NEGOCIO), SimuladorDeGasto(), FuentePosicionDeCuenta(posicion)),
+                HerramientasDeLectura(ResolutorDeFechas(reloj, ZONA_DE_NEGOCIO), SimuladorDeGasto(), historial, FuentePosicionDeCuenta(posicion)),
                 PlantillasDeRespuesta(),
             )
             val cliente = ClienteDelProxyHttp(transporte, urlBase, claveApi, token, renovarSesion)
@@ -111,11 +113,11 @@ private fun textoDelCuerpo(cuerpo: Map<String, Any?>?): String {
 }
 
 /** La respuesta lista para la pantalla. Sin la pregunta, la propuesta ni importes del proxy. */
-internal fun cuerpoDeLista(r: ResultadoDeConsulta): Map<String, Any?> = mapOf(
+internal fun cuerpoDeLista(r: ResultadoDeConsulta): Map<String, Any?> = mapOf<String, Any?>(
     "estado" to "LISTA",
     "modo" to r.modo.name,
     "aviso" to r.aviso?.name,
     "respuesta" to mapOf("lineas" to r.respuesta.lineas, "supuestos" to r.respuesta.supuestos, "descargo" to r.respuesta.descargo),
     "consultasRestantes" to r.consultasRestantes,
     "fallosRestantes" to r.fallosRestantes,
-)
+) + (r.respuesta.pideCosto?.let { mapOf("pideCosto" to mapOf("anio" to it.year, "mes" to it.monthValue)) } ?: emptyMap())

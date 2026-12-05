@@ -13,10 +13,11 @@ import java.util.Locale
  * (`docs/asistente-chat.md`).
  *
  * @property lineas el cuerpo: 3 a 5 líneas en una respuesta con resultado; 1 a 3 en un aviso o rechazo.
- * @property supuestos lista aparte, solo en las simulaciones.
+ * @property supuestos lista aparte, solo en las simulaciones y proyecciones.
  * @property descargo siempre presente.
+ * @property pideCosto el mes (ya resuelto) para el que falta indicar el costo; `null` si la respuesta no lo pide.
  */
-data class TextoDeRespuesta(val lineas: List<String>, val supuestos: List<String>, val descargo: String) {
+data class TextoDeRespuesta(val lineas: List<String>, val supuestos: List<String>, val descargo: String, val pideCosto: YearMonth? = null) {
     fun comoTexto(): String = buildString {
         lineas.forEach { appendLine(it) }
         if (supuestos.isNotEmpty()) {
@@ -61,6 +62,7 @@ class PlantillasDeRespuesta {
     fun redactar(respuesta: RespuestaDeHerramienta): TextoDeRespuesta = when (respuesta) {
         is RespuestaDeHerramienta.FechaDeterminada -> fecha(respuesta.fecha)
         is RespuestaDeHerramienta.GastoSimulado -> simulacion(respuesta.simulacion)
+        is RespuestaDeHerramienta.ViabilidadEvaluada -> viabilidad(respuesta.resultado)
         is RespuestaDeHerramienta.Rechazada -> rechazo(respuesta)
     }
 
@@ -149,6 +151,94 @@ class PlantillasDeRespuesta {
         }
         return TextoDeRespuesta(lineas, s.supuestos.map { it.mensaje }, DESCARGO)
     }
+
+    // ---- viabilidad de un gasto (textos PROVISIONALES) --------------------------------------------------------------------
+
+    private fun viabilidad(r: ResultadoViabilidad): TextoDeRespuesta {
+        val mes = FormatoMexicano.mes(r.fecha.mes)
+        return when (r) {
+            is ResultadoViabilidad.SinSaldos -> conDescargo(
+                "Para proyectar $mes necesito tus saldos, y aún no hay ninguno declarado.",
+                "Captura tus activos líquidos y vuelve a intentarlo.",
+            )
+            is ResultadoViabilidad.HistorialInsuficiente -> conDescargo(
+                "Todavía no puedo proyectar $mes: necesito al menos ${ParametrosViabilidad.MESES_MINIMOS} meses seguidos cerrados " +
+                    "y tienes ${r.mesesCerrados}.",
+                "Falta cerrar: ${enumerar(r.mesesPorCerrar.map(FormatoMexicano::mes))}. Cierra un mes solo cuando su captura esté completa.",
+                "Mientras tanto, «Simular un gasto» muestra cómo quedaría tu dinero líquido con los saldos de hoy; " +
+                    "eso no indica si el gasto cabría.",
+            )
+            is ResultadoViabilidad.SinIngresos -> conDescargo(
+                "Todavía no puedo proyectar $mes: en tus ${r.mesesCerrados} meses cerrados no hay ingresos registrados.",
+                "Sin ese dato no doy un resultado. Revisa que la captura de esos meses esté completa.",
+            )
+            is ResultadoViabilidad.Proyectada -> proyeccion(r, mes)
+        }
+    }
+
+    private fun proyeccion(r: ResultadoViabilidad.Proyectada, mes: String): TextoDeRespuesta {
+        val prudente = FormatoMexicano.pesos(r.disponiblePrudente)
+        val tipico = FormatoMexicano.pesos(r.disponibleTipico)
+        val disponible = "Disponible estimado hasta $mes, sin tocar tu reserva: $prudente en un escenario prudente y $tipico en uno típico."
+        val lineas = mutableListOf<String>()
+        val importe = r.importe
+        if (importe == null) {
+            lineas += disponible
+            if (r.disponibleTipico.signum() <= 0) {
+                lineas += "Con tus datos no quedaría dinero disponible fuera de la reserva."
+            }
+            lineas += "¿Cuánto calculas que costará? Indica el costo para ver si cabría."
+        } else {
+            val gasto = "${FormatoMexicano.pesos(importe)} en $mes"
+            when (checkNotNull(r.veredicto)) {
+                VeredictoDeViabilidad.CABE -> {
+                    lineas += "Con tus datos, este gasto cabría: $gasto, sin tocar tu reserva de emergencia."
+                    lineas += disponible
+                    lineas += "En el escenario prudente quedarían ${FormatoMexicano.pesos(r.disponiblePrudente - importe)} después del gasto."
+                }
+                VeredictoDeViabilidad.CABE_CON_AJUSTES -> {
+                    lineas += "Con tus datos, este gasto cabría solo con ajustes: $gasto."
+                    lineas += disponible
+                    lineas += if (importe <= r.disponibleTipico) {
+                        "Cabe en el escenario típico, pero en el prudente faltarían " +
+                            "${FormatoMexicano.pesos(importe - r.disponiblePrudente)}."
+                    } else {
+                        "En el escenario típico faltarían ${FormatoMexicano.pesos(importe - r.disponibleTipico)}: habría que recortar " +
+                            "al menos eso del gasto no esencial (estimado hasta ese mes: ${FormatoMexicano.pesos(r.recortable)})."
+                    }
+                }
+                VeredictoDeViabilidad.NO_CABE -> {
+                    lineas += "Con tus datos, este gasto no cabría sin tocar tu reserva de emergencia: $gasto."
+                    lineas += disponible
+                    val falta = FormatoMexicano.pesos(importe - r.disponibleTipico - r.recortable)
+                    lineas += if (r.recortable.signum() == 0) {
+                        "No hay gasto no esencial estimado que recortar: en el escenario típico faltarían $falta."
+                    } else {
+                        "Aun recortando todo el gasto no esencial estimado (${FormatoMexicano.pesos(r.recortable)}), faltarían $falta."
+                    }
+                }
+            }
+        }
+        val m = r.mesPreguntado
+        lineas += "Para $mes, en un escenario típico estimo ingresos de ${FormatoMexicano.pesos(m.ingresosTipico)}, gastos de " +
+            "${FormatoMexicano.pesos(m.gastosTipico)} (${FormatoMexicano.pesos(m.gastoEstable)} en categorías que se repiten casi igual) " +
+            "y cuotas de deuda de ${FormatoMexicano.pesos(r.cuotasPrevistas)}."
+        val motivos = r.motivosDeConfianza.joinToString("") { "; " + motivo(it, r) }
+        lineas += "Confianza ${r.confianza.name.lowercase(Locale.ROOT)}: ${r.mesesUsados} meses cerrados seguidos, de " +
+            "${FormatoMexicano.mes(r.desde)} a ${FormatoMexicano.mes(r.hasta)}$motivos. Saldos del ${FormatoMexicano.fecha(r.saldoDesde)}."
+        lineas += "Es una estimación con tu historial: no es un análisis ni una garantía."
+        return TextoDeRespuesta(lineas, r.supuestos.map { it.mensaje }, DESCARGO, pideCosto = if (importe == null) r.fecha.mes else null)
+    }
+
+    private fun motivo(m: MotivoDeConfianza, r: ResultadoViabilidad.Proyectada): String = when (m) {
+        MotivoDeConfianza.VARIACION_ALTA -> "tus ingresos y gastos cambian mucho de un mes a otro"
+        MotivoDeConfianza.SALDO_ANTIGUO -> "hay saldos sin actualizar desde hace más de ${ParametrosViabilidad.DIAS_SALDO_ANTIGUO} días"
+        MotivoDeConfianza.HORIZONTE_LARGO -> "ese mes queda a ${r.fecha.mesesDesdeHoy} meses de hoy"
+    }
+
+    /** «a», «a y b», «a, b y c». */
+    private fun enumerar(partes: List<String>): String =
+        if (partes.size < 2) partes.joinToString() else partes.dropLast(1).joinToString(", ") + " y " + partes.last()
 
     private fun rechazo(r: RespuestaDeHerramienta.Rechazada): TextoDeRespuesta = when (r.motivo) {
         MotivoHerramientaRechazada.IMPORTE_INVALIDO -> conDescargo("El importe debe ser mayor que cero.")
