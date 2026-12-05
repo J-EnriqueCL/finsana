@@ -1488,7 +1488,10 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Segunda ronda:** recorte de como máximo el 50 %, dos cambios de texto, veredicto visible sin subir y el proxy propone `viabilidad_gasto` (**solo código: no desplegado**).
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 930, dominio del asistente 146/146, JVM 105/397/435/432, proxy 178 aprobadas y 26 omitidas, y los guiones del chat en `prueba` con letra 1.0 y 1.5 (la pregunta escrita, contra un proxy simulado), aprobados.
 - **Textos de «fuera de lista» y «no pude entender» aprobados y aplicados;** pasos de despliegue en §18.6, **sin ejecutar**.
-- **No comprobado:** teléfono real, modelo real con el prompt nuevo, función desplegada y suite completa de `backend` con PostgreSQL.
+- **No comprobado:** teléfono real, modelo real con el prompt nuevo y función desplegada.
+- **Pruebas pendientes, ejecutadas por Claude después (código de `6a73160`):** Vitest 930/930; `backend` completo con Testcontainers, 873 pruebas, 0 fallos y 1 omitida (exportador de vectores, se activa con una variable de entorno); JVM comercial 435 y comercialDepuracion 432, sin fallos; en el emulador, 15 guiones de `prueba` (21 ejecuciones con repeticiones por letra y modo) y 19 de la app personal (incluido `release.mjs`), aprobados. `patrimonio.mjs` falló un paso la primera vez («No hay un campo con la etiqueta: Nombre», en Deudas) y pasó 7/7 en tres repeticiones: se trata como **fallo intermitente del guion, no de la app** (criterio del proyecto; la causa exacta no se confirmó).
+- **Los 9 guiones restantes (con `pm clear` autorizado solo en el emulador):** aprobados `tema-prueba` 5/5, `borrado-cuenta` 6/6, `compatibilidad-respaldo` 4/4, `compra-comercial` 11/11, `libre-sin-red` 4/4, `revocacion-comercial` 5/5, `sesion-persistente` 6/6 y `tema-comercial` 4/4. **`comercial-depuracion` falla tal como está en el repositorio (10 de 11 antes de detenerse):** espera `esquema` 4 en el respaldo y la app escribe 5 desde `cf33892`. Una copia temporal que solo cambia esa expectativa pasó 13/13; **el guion no se corrigió**.
+- **Pendiente:** `restaurar-v3` (falta un respaldo v3 real).
 
 ### Rediseño visual, Ronda 2: fases 3, 4 y 6 (2026-12-04; rama `feat/rediseno-ronda2`)
 
