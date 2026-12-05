@@ -1,8 +1,8 @@
 # FinSana: documento maestro
 
-Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda 2 del rediseño (2026-12-04)**, rama `feat/rediseno-ronda2`.
+Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la viabilidad de un gasto y la vuelta atrás del proxy (2026-12-05)**, rama `feat/chat-viabilidad`, código y documentos sobre `719677b`.
 
-**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e`. **El PR #1 está fusionado en `main`** (`8a8925c`, 2026-12-03): lo marcado abajo como `L`, `T` o `DE` está también en `main` (Git).
+**Ramas:** `L` = `chore/frontend-validado-laptop`; `T` = `chore/tramo3-asistente`; `DE` = `feat/alcance-d-e`; `V` = `feat/chat-viabilidad` (sin publicar al escribir esto). **El PR #1 está fusionado en `main`** (`8a8925c`, 2026-12-03): lo marcado abajo como `L`, `T` o `DE` está también en `main` (Git).
 «No consta» significa que no está en los documentos ni en Git. Publicación según las referencias remotas conocidas localmente.
 
 ## 1. Qué es FinSana
@@ -15,10 +15,11 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda
 
 | Tema | Estado | Fuente |
 |---|---|---|
-| Fase | Asistente de chat, etapa 4: bloques 4.1 a 4.7 publicados; etapa **sin cerrar** (falta 4.9) | `bitacora-alcances.md` §1; `asistente-chat-etapa4.md` §14 |
-| Qué sigue | Rediseño: hechas las fases 0, 0b y 1 a 6; la 7 se omite. Puntos de V8 confirmados | `plan-rediseño-visual.md` §16 |
-| Paso inmediato | Publicar `feat/rediseno-ronda2` y su PR; la prueba en el teléfono queda para la fase final | `plan-rediseño-visual.md` §16 |
-| `main` | `86932f7`, fusión del PR #4 (Ronda 1) | Git |
+| Fase | Asistente de chat: etapa 4 **sin cerrar** (falta 4.9). Viabilidad de un gasto: hecha en la app y el núcleo; por pregunta escrita, **pendiente** | `asistente-chat-etapa4.md` §14; `asistente-chat.md` §18 |
+| Qué sigue | Cerrar `V` con su PR; después, medir el prompt nuevo con Gemini real antes de volver a desplegarlo | `asistente-chat.md` §18.6; decisión en sesión (2026-12-05) |
+| Paso inmediato | Publicar `V` y abrir su PR (lo hace el titular). Fusionar **no despliega** la función | `texto-pr-viabilidad.md` |
+| `main` | `6eb019e`, fusión del PR #5 (Ronda 2 del rediseño) | Git |
+| Función alojada `asistente` | **Versión 5**, ACTIVE, con el código de `6eb019e`. La versión 4 (con `viabilidad_gasto`) se revirtió; causa de su fallo **sin confirmar** | `asistente-chat.md` §18.6; `ESTADO.md`, «Chat: viabilidad de un gasto» |
 | Alcances D y E | D: **cerrado con la parte básica**; D2 y D3 pospuestos. E: lo definido, hecho salvo `restaurar-v3`. En `main`. Probados en el teléfono, TalkBack incluido (reportado) | `progreso-d-e.md` §15 y §16 |
 | Esquema SQLite de las apps Android | En `main`, versión 5. En el teléfono, `prueba` migrada sin incidencias (reportado); la app personal del teléfono no se actualizó al instalar `prueba` | `progreso-d-e.md` §16; Git (`cf33892`) |
 | Base de datos de uso | Consta esquema v6. El repositorio llega a V7; no consta que V7 esté aplicada | `ESTADO.md` §5; `CLAUDE.md` |
@@ -77,6 +78,8 @@ Resumen y mapa. No sustituye a los documentos que cita. **Al día hasta la Ronda
 | Teléfono real: pasos P0 a P5 y chat | Hecho; token caducado sin probar en el teléfono | `8afd355` (2026-12-02) | `T` | `ESTADO.md`, entradas del 2026-12-02; Git |
 | Aviso ante el límite de uso (429) | Hecho; sin caso real ni teléfono | `7ad57f3` (2026-12-02) | `T` | `asistente-chat-etapa4.md` §14 |
 | 4.9, limpieza y cierre | **En pausa** | — | — | `asistente-chat-etapa4.md` §14 |
+| Viabilidad de un gasto (núcleo, modo guiado y pantalla) | Hecha; pruebas en PC y emulador; app `prueba` instalada en el teléfono | `b4bf350` (último cambio de producto, 2026-12-04) | `V` | `asistente-chat.md` §18 |
+| `viabilidad_gasto` en la función alojada | Desplegada (versión 4) y **revertida** (versión 5). **Pendiente** de medir con Gemini real | — | `V` | `asistente-chat.md` §18.6 |
 | Preparación del PR: ignorados y textos | Hechos y publicados | `1b3134f`, `7b8ef8c`, `af70f0c` (2026-12-02) | `T` | Git |
 | Preparación del PR: permisos de Claude Code | Hecho y publicado | `e989fb8` (2026-12-02) | `T` | Git |
 | PR #1 a `main` | **Fusionado** | `8a8925c` (2026-12-03) | `main` | Git |
@@ -154,6 +157,8 @@ Cuando el documento citado no fecha la decisión, la fecha es la del commit que 
 | 2026-12-03 | «Respaldo» vuelve a `prueba`, habilitado en el control nativo y con selectores reales | Ocultarlo dejaba sin copia de seguridad | `plan-rediseño-visual.md` §12.1; decisión en sesión |
 | 2026-12-03 | V8: cuestionario obligatorio la primera vez que se entra a una cuenta (sin implementar) | «Ajustar FinSana a tu manera» | `plan-rediseño-visual.md` §14; decisión en sesión |
 | 2026-12-03 | La nube no sustituye al respaldo local: son capas distintas | Los datos financieros viven en el teléfono | `plan-rediseño-visual.md` §13 |
+| 2026-12-04 | Viabilidad: «con ajustes» recorta como máximo el 50 % del gasto no esencial estimado; parámetros académicos | Aprobación del titular | `asistente-chat.md` §18.2 |
+| 2026-12-05 | El prompt con `viabilidad_gasto` no se despliega sin medirlo antes con Gemini real | La versión 4 falló en una pregunta y se revirtió | Decisión en sesión; `asistente-chat.md` §18.6 |
 
 ## 6. Pendientes
 
@@ -181,6 +186,10 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 | Clave de Gemini de pago con tope antes de usar datos reales | No bloquea | `ESTADO.md`, 2026-12-02 |
 | Supabase de producción, cuenta de Play y pruebas reales | No bloquea | `preparacion-publicacion.md` §4 |
 | Clave de firma propia | No bloquea | `ESTADO.md` §19, bloque 5; `android/FIRMA.md` |
+| Publicar `V`, abrir y fusionar su PR | No bloquea | `texto-pr-viabilidad.md` |
+| Medir el prompt nuevo con Gemini real (con su clave, sin desplegar) y autorizar un nuevo despliegue | Bloquea la viabilidad por pregunta escrita | `asistente-chat.md` §18.6 |
+| Revisar los registros de la versión 4 (aplazado, no urgente) | No bloquea | `ESTADO.md`, «Chat: viabilidad de un gasto» |
+| Aprobar la introducción nueva del chat (provisional) | No bloquea | `asistente-chat.md` §18.4 |
 
 ### De Claude (cada una requiere aprobación)
 
@@ -197,7 +206,7 @@ La columna «PR» es criterio de Claude; los documentos solo piden decidir el PR
 | Límite | Fuente |
 |---|---|
 | Token caducado sin probar en el teléfono; 429 sin caso real | `asistente-chat-etapa4.md` §13 y §14 |
-| No se comprobó que la función desplegada coincida con el código | `asistente-chat-etapa4.md` §14 |
+| No se comprobó que la función desplegada coincida con el código. **Después (2026-12-04):** la versión 3 coincidía con `6eb019e` salvo finales de línea | `asistente-chat-etapa4.md` §14; `asistente-chat.md` §18.6 |
 | Variantes comerciales sin ejecutar tras el aviso del 429 | `asistente-chat-etapa4.md` §14 |
 | Nada validado contra Google Play ni Supabase de producción | `bitacora-alcances.md` §4 y §7 |
 | MVP no apto para registro público | `seguridad.md` §13 |

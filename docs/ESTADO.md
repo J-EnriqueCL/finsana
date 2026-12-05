@@ -1501,6 +1501,7 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **La causa del fallo del asistente en línea todavía no está confirmada:** que la versión 5 responda hace sospechosa a la versión 4, pero no descarta un fallo pasajero. Faltan los registros del fallo. La viabilidad por pregunta escrita **no está desplegada**.
 - **Paso I:** `SUPABASE_ACCESS_TOKEN` se borró de la sesión tras cada ejecución de Claude. El token se compartió en la conversación; el titular reportó haberlo revocado.
 - **Estado al cerrar (2026-12-05):** la función `asistente` está activa en la **versión 5**, con el código anterior (`6eb019e`). La **viabilidad por pregunta escrita queda pendiente** hasta medir el prompt nuevo con Gemini real (el modo guiado «¿Cabe un gasto?» no usa el proxy). La **causa del fallo de la versión 4 sigue sin confirmar**; la revisión de sus registros queda aplazada por decisión del titular (no urgente).
+- **Antes del PR, ejecutado por Claude (2026-12-05):** proxy 204 (178 aprobadas, 26 omitidas), `typecheck` y Vitest 930/930, dominio del asistente 146/146 y JVM `prueba` 397, `debug` 105, `comercial` 435 y `comercialDepuracion` 432, sin fallos. No se repitieron la suite completa de `backend` ni el emulador. Texto del PR: `docs/texto-pr-viabilidad.md`.
 
 ### Rediseño visual, Ronda 2: fases 3, 4 y 6 (2026-12-04; rama `feat/rediseno-ronda2`)
 

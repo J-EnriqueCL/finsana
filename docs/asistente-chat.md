@@ -874,8 +874,37 @@ nuevos no se vieron en el emulador.
 **No comprobado:** teléfono real, TalkBack, el modelo real con el prompt nuevo, la función desplegada, historiales de 6 o más meses en el
 emulador (solo en pruebas JVM), la suite completa de `backend` con PostgreSQL, las pruebas del proxy que se omiten sin la pila local, y si
 las estimaciones se parecen a la realidad de ninguna persona.
+**Después (2026-12-04 y 05):** se ejecutaron la suite completa de `backend` (873, 1 omitida) y los guiones restantes del emulador (detalle
+en `ESTADO.md`, «Chat: viabilidad de un gasto»); sobre el teléfono y la función desplegada, ver §18.6. Antes de redactar el PR (2026-12-05)
+se repitieron proxy (178 aprobadas y 26 omitidas), `typecheck`, Vitest 930, dominio del asistente 146/146 y JVM 397/105/435/432.
 
-### 18.6 El proxy propone `viabilidad_gasto` (en código; **NO desplegado**)
+### 18.6 El proxy propone `viabilidad_gasto` (en código; desplegado una vez como versión 4 y **revertido**)
+
+> **No desplegar este prompt sin medirlo antes con Gemini real.** Fusionar la rama no lo despliega: la función alojada solo cambia con el
+> paso F. Estado al 2026-12-05: `asistente` en la **versión 5**, con el código de `6eb019e` (sin `viabilidad_gasto`).
+
+#### Lo ocurrido con las versiones 4 y 5 (2026-12-04 y 05)
+
+| Cuándo | Qué pasó | Quién lo comprobó |
+|---|---|---|
+| 2026-12-04 | App `prueba` de esta rama instalada en el teléfono (paso C), sin borrar datos | Claude |
+| 2026-12-04 | Primer D y E del titular: «Respaldo listo», pero la copia no estaba en disco; no se sabe por qué | Reportado; la ausencia de la carpeta, Claude |
+| 2026-12-04 | D y E repetidos: CLI 3.4.0, versión 3 (2026-12-02 03:47:17 UTC). Copia en disco; sus 16 `.ts` iguales a `6eb019e` salvo finales de línea; sin `deno.lock` | Claude, con autorización |
+| 2026-12-05 07:17:39 UTC | F: **versión 4** con el código de `f4e84d3`. El CLI rechazó el primer intento sin `--yes` sin cambiar nada | Claude, con autorización (incluido `--yes`) |
+| 2026-12-05, después de F | G: en una pregunta, el chat mostró «El asistente en línea no está disponible por ahora…». Sin reportar cuál, la hora, el código ni el registro; las demás, sin reportar | Reportado |
+| 2026-12-05 07:41:50 UTC | H: se desplegó la copia de E; **versión 5**, ACTIVE | Claude, con autorización (incluido `--yes`) |
+| 2026-12-05 01:03 MST (08:03 UTC) | La pregunta que había fallado, repetida una vez: respondió que enero de 2027 está a 1 mes de calendario | Reportado |
+
+- **La causa del fallo de la versión 4 no está confirmada.** Que la versión 5 respondiera la hace sospechosa, pero no descarta un fallo
+  pasajero. La revisión de sus registros (07:17 a 07:41 UTC) quedó aplazada.
+- **Hipótesis sin comprobar, a partir del código:** `viabilidad_gasto` admite no traer `importe`, pero si el modelo lo envía vacío o sin
+  forma de marcador, el proxy rechaza toda la respuesta (`502 FALLO_DEL_PROVEEDOR`) y la app muestra ese aviso. No se vio qué respondió Gemini.
+- **Antes de volver a desplegar:** medir el prompt nuevo con Gemini real sin desplegar (incluidas preguntas de viabilidad sin importe),
+  corregir lo que salga, y pedir permiso de nuevo.
+- La vuelta atrás desde la copia (H) quedó **probada** en el sentido de que desplegó sin error y el asistente respondió una pregunta
+  (reportado). El CLI no informó que subiera `deno.lock` en F ni en H.
+
+#### Qué cambia en el código
 
 - `propuesta.ts`: cuarta herramienta; `meses` obligatorio e `importe` opcional, solo como marcador. Las fechas de calendario se calculan
   como en las demás (`fecha-calendario.ts`).
@@ -897,10 +926,12 @@ las estimaciones se parecen a la realidad de ninguna persona.
 4. Probar desde el teléfono (paso G). Si falla, volver atrás (paso H).
 5. Cerrar (paso I).
 
-#### Pasos de despliegue (ninguno ejecutado contra Supabase ni contra el teléfono; cada uno requiere permiso del titular)
+#### Pasos de despliegue (ejecutados una vez, ver la tabla de arriba; cada nueva ejecución requiere permiso del titular)
 
-Las opciones del CLI se vieron solo en el `--help` del CLI 3.4.0 local; **los comandos alojados no se han ejecutado**. Sin `supabase login`
-ni `link`; sin `--yes` ni `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`). Si el CLI pide confirmación, se responde a mano.
+Sin `supabase login` ni `link`; sin `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`). Si el CLI pide confirmación, se responde
+a mano; ejecutado por un agente no puede preguntar y exige `--yes`, que requiere autorización expresa. **La carpeta de respaldo de la
+ejecución anterior ya existe** (copia de la versión 3): el paso E se detiene a propósito; no sobrescribirla sin revisarla. El paso F
+**no se ejecuta sin la medición con Gemini real**.
 Todo en PowerShell. **Ante el primer resultado inesperado, detenerse.**
 
 **A. Comprobaciones previas**
@@ -976,8 +1007,9 @@ pausado por inactividad (§9): si es así, se reactiva antes desde el panel. Deb
 }
 ```
 
-**E. Respaldar lo desplegado** (no consta que coincida con ningún commit). Debe terminar con «Respaldo listo». La disposición que deja la
-descarga **no está comprobada**: si el bloque se detiene, no desplegar hasta revisarlo.
+**E. Respaldar lo desplegado.** Debe terminar con «Respaldo listo». La disposición que deja la descarga se comprobó el 2026-12-04
+(`supabase\functions\asistente` y `_compartido`). Además de ese mensaje, comprobar que los archivos están en disco. Si el bloque se detiene,
+no desplegar hasta revisarlo.
 
 ```powershell
 . {
