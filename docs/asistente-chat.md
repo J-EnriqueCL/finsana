@@ -824,7 +824,8 @@ FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
   mes hasta él. «Lo que falta» = estimado − ya registrado, nunca menor que cero. Los pagos de deuda históricos no se usan.
 - **Sí:** el costo cabe en el disponible prudente. **Con ajustes:** no, pero cabe en el típico más **la mitad** del gasto no esencial
   estimado hasta ese mes (redondeada hacia abajo al centavo). **No:** ni así.
-- En los textos, la cifra entre paréntesis es el gasto no esencial estimado **completo**; lo que faltaría ya descuenta su mitad.
+- En «Aun recortando la mitad…» la cifra entre paréntesis es esa mitad (el recorte real); en «habría que recortar al menos eso…» es el
+  gasto no esencial estimado completo.
 
 ### 18.2 Parámetros (`ParametrosViabilidad`; aprobados el 2026-12-04; académicos, no una escala validada)
 

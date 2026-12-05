@@ -173,7 +173,7 @@ try {
     ['40800', 'viab-ajustes-tipico', ['cabría solo con ajustes', 'en el prudente faltarían $300.00']],
     ['42000', 'viab-ajustes-recorte', ['cabría solo con ajustes', 'En el escenario típico faltarían $1,000.00', 'estimado hasta ese mes: $2,000.00']],
     ['42000.01', 'viab-no-cabe-por-un-centavo', ['este gasto no cabría', 'faltarían $0.01']],
-    ['50000', 'viab-no-cabe', ['este gasto no cabría sin tocar tu reserva de emergencia', 'Aun recortando la mitad del gasto no esencial estimado ($2,000.00), faltarían $8,000.00.']],
+    ['50000', 'viab-no-cabe', ['este gasto no cabría sin tocar tu reserva de emergencia', 'Aun recortando la mitad del gasto no esencial estimado ($1,000.00), faltarían $8,000.00.']],
   ]) {
     await g.paso(`«Otro importe» sigue en «¿Cabe un gasto?»: ${importe} → ${nombre.slice(5)}`, async () => {
       await p().e2e('click', 'Otro importe')

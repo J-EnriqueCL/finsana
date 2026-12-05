@@ -211,10 +211,10 @@ class PlantillasDeRespuesta {
                     lineas += "Con tus datos, este gasto no cabría sin tocar tu reserva de emergencia: $gasto."
                     lineas += disponible
                     val falta = FormatoMexicano.pesos(importe - r.disponibleTipico - r.recortable)
-                    lineas += if (r.noEsencialEstimado.signum() == 0) {
+                    lineas += if (r.recortable.signum() == 0) {
                         "No hay gasto no esencial estimado que recortar: en el escenario típico faltarían $falta."
                     } else {
-                        "Aun recortando la mitad del gasto no esencial estimado (${FormatoMexicano.pesos(r.noEsencialEstimado)}), " +
+                        "Aun recortando la mitad del gasto no esencial estimado (${FormatoMexicano.pesos(r.recortable)}), " +
                             "faltarían $falta."
                     }
                 }

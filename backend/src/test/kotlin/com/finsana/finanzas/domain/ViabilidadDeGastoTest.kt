@@ -382,7 +382,7 @@ class ViabilidadDeGastoTest {
             texto("7500").lineas[3],
         )
         assertTrue(texto("9000").lineas[0].startsWith("Con tus datos, este gasto no cabría sin tocar tu reserva"))
-        assertEquals("Aun recortando la mitad del gasto no esencial estimado (\$1,000.00), faltarían \$1,500.00.", texto("9000").lineas[3])
+        assertEquals("Aun recortando la mitad del gasto no esencial estimado (\$500.00), faltarían \$1,500.00.", texto("9000").lineas[3])
         for (importe in listOf(null, "5000", "6800", "7500", "9000")) {
             val t = texto(importe)
             // La advertencia va siempre como segunda línea del cuerpo, nunca en los supuestos plegados.
