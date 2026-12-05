@@ -5,6 +5,8 @@
 // («marzo de 2027») fallaban en 0 de 5 con todas las variantes; ahora las calcula el codigo (fecha-calendario.ts). Al modelo solo se le pide que, si la
 // pregunta trae una fecha de calendario, escoja la herramienta y ponga `meses` en "0" (el programa lo sustituye).
 //
+// 2026-12-04: se agrega "viabilidad_gasto" y se acota "simular_gasto". Con este cambio el prompt completo esta SIN MEDIR con el modelo real.
+//
 // VARIANTES: `v1` es la de por omision (la elegida por el usuario: sin la regla del marcador). `v0` = v1 + la regla del marcador, solo para comparar.
 // Las demas se pueden pedir solo con `ASISTENTE_EXPERIMENTOS=1` (ver manejador.ts). OJO: el parrafo de fecha de `v1` CAMBIO respecto a la `v1` medida
 // (ya no menciona anio ni mes): esta version aun NO esta medida con el modelo real.
@@ -23,13 +25,14 @@ const REGLA_MARCADOR =
 
 const HERRAMIENTAS_TEXTO = [
   'Herramientas:',
-  '- "simular_gasto": el usuario quiere saber que pasa si gasta un importe. Parametros: "importe" (un marcador) y "meses".',
+  '- "viabilidad_gasto": el usuario pregunta si es posible, si puede, si le alcanza o si cabe un gasto o un plan (por ejemplo un viaje) en un mes. Parametros: "meses" y, SOLO si la pregunta trae un marcador, "importe". Sin marcador no incluyas "importe".',
+  '- "simular_gasto": el usuario quiere saber que pasa o como queda su dinero si gasta un importe. Parametros: "importe" (un marcador) y "meses".',
   '- "resolver_fecha": el usuario pregunta que mes es, por ejemplo dentro de N meses. Parametros: solo "meses".',
   '- "fuera_de_lista": cualquier otra cosa. Sin parametros.',
 ]
 
 const FECHA = [
-  'La fecha es SIEMPRE "meses": cuantos meses faltan desde hoy, solo digitos ("dentro de 5 meses" es "5"; "este mes" es "0").',
+  'La fecha es SIEMPRE "meses": cuantos meses faltan desde hoy, solo digitos ("dentro de 5 meses" es "5"; "este mes" es "0"; "el mes que entra" o "el proximo mes" es "1").',
   'Si la pregunta da una fecha de calendario (un mes y/o un anio, como "marzo de 2027") en vez de una cantidad de meses, pon "meses":"0": el programa calcula la fecha real. Nunca pongas un anio en "meses".',
 ]
 

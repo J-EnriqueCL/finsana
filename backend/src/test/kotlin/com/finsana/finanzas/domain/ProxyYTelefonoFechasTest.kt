@@ -66,6 +66,7 @@ class ProxyYTelefonoFechasTest {
     private fun fechaDe(s: SolicitudDeHerramienta): ExpresionDeFecha = when (s) {
         is SolicitudDeHerramienta.SimularGasto -> s.expresion
         is SolicitudDeHerramienta.ResolverFecha -> s.expresion
+        is SolicitudDeHerramienta.ViabilidadDeGasto -> s.expresion
         else -> error("solicitud inesperada: $s")
     }
 
@@ -137,7 +138,26 @@ class ProxyYTelefonoFechasTest {
     }
 
     @Test
+    fun `la pregunta escrita de un viaje llega como viabilidad_gasto sin costo, para el mes siguiente`() {
+        val caso = "viabilidad sin costo (el mes que entra)"
+        // El teléfono no ve ningún importe en la pregunta y la envía tal cual.
+        val e = assertIs<ResultadoExtraccion.Enmascarada>(ExtractorDeImportes().enmascarar(salida(caso)["pregunta"].asText()))
+        assertEquals(salida(caso)["pregunta"].asText(), e.textoSeguro)
+        val s = assertIs<SolicitudDeHerramienta.ViabilidadDeGasto>(solicitud(caso))
+        assertEquals(null, s.importe)
+        assertEquals(YearMonth.of(2026, 12), resuelta(caso).mes)
+    }
+
+    @Test
+    fun `viabilidad con costo y mes de calendario usa el importe real del telefono`() {
+        val caso = "viabilidad con costo y fecha de calendario (julio de 2027)"
+        val s = assertIs<SolicitudDeHerramienta.ViabilidadDeGasto>(solicitud(caso))
+        assertEquals(BigDecimal(5000), s.importe)
+        assertEquals(MesCalendario(2027, 7), s.expresion)
+    }
+
+    @Test
     fun `todos los casos del archivo se ejercitan`() {
-        assertTrue(salidas.size == 10, "se esperaban 10 casos y hay ${salidas.size}")
+        assertTrue(salidas.size == 12, "se esperaban 12 casos y hay ${salidas.size}")
     }
 }

@@ -30,7 +30,7 @@ test('las cuotas diarias coinciden con CuotasDelAsistente', () => {
 test('los nombres de las herramientas coinciden con el interprete del telefono', () => {
   const k = kotlin('InterpreteDeLlamadaPropuesta.kt')
   assert.deepEqual(
-    [constante(k, 'RESOLVER_FECHA'), constante(k, 'SIMULAR_GASTO'), constante(k, 'FUERA_DE_LISTA')].sort(),
+    [constante(k, 'RESOLVER_FECHA'), constante(k, 'SIMULAR_GASTO'), constante(k, 'VIABILIDAD_GASTO'), constante(k, 'FUERA_DE_LISTA')].sort(),
     [...HERRAMIENTAS].sort(),
   )
 })

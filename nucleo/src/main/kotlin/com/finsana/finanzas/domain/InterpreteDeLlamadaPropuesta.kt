@@ -107,7 +107,7 @@ class InterpreteDeLlamadaPropuesta {
         const val SIMULAR_GASTO = "simular_gasto"
         const val FUERA_DE_LISTA = "fuera_de_lista"
 
-        /** El proxy todavía NO la propone (paso aparte): hoy solo llega por el modo guiado. */
+        /** Fecha obligatoria e importe opcional. Llega por el modo guiado y por la propuesta del proxy. */
         const val VIABILIDAD_GASTO = "viabilidad_gasto"
         const val P_IMPORTE = "importe"
         const val P_MESES = "meses"

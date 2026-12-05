@@ -1,7 +1,7 @@
 // La propuesta del modelo: {herramienta, parametros}. Es una entrada NO confiable. El proxy la normaliza a la forma exacta que espera el telefono
 // (InterpreteDeLlamadaPropuesta.kt) y descarta todo lo demas. El telefono vuelve a validarla: esta es una defensa adicional, no la unica.
 
-export const HERRAMIENTAS = ['resolver_fecha', 'simular_gasto', 'fuera_de_lista'] as const
+export const HERRAMIENTAS = ['resolver_fecha', 'simular_gasto', 'viabilidad_gasto', 'fuera_de_lista'] as const
 export const PARAMETROS = ['importe', 'meses'] as const
 
 /** Longitud maxima de un nombre o un valor (igual que MAX_TEXTO del interprete del nucleo). */
@@ -21,6 +21,7 @@ const FORMATO: Record<string, RegExp> = {
 const CLAVES_POR_HERRAMIENTA: Record<string, readonly string[]> = {
   resolver_fecha: ['meses'],
   simular_gasto: ['importe', 'meses'],
+  viabilidad_gasto: ['importe', 'meses'], // el importe es opcional: sin costo, el telefono informa lo disponible y lo pide
   fuera_de_lista: [],
 }
 

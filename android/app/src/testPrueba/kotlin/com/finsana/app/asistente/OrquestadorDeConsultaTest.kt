@@ -4,7 +4,10 @@ import com.finsana.finanzas.domain.AsistenteGuiado
 import com.finsana.finanzas.domain.ExpresionDeFecha.EnMeses
 import com.finsana.finanzas.domain.ExpresionDeFecha.MesCalendario
 import com.finsana.finanzas.domain.ExtractorDeImportes
+import com.finsana.finanzas.domain.FuenteDeHistorial
 import com.finsana.finanzas.domain.FuenteDePosicionActual
+import com.finsana.finanzas.domain.HistorialParaProyeccion
+import com.finsana.finanzas.domain.MesDeHistorial
 import com.finsana.finanzas.domain.HerramientasDeLectura
 import com.finsana.finanzas.domain.InterpreteDeLlamadaPropuesta
 import com.finsana.finanzas.domain.MotivoCuotaAgotada
@@ -24,6 +27,8 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -45,8 +50,8 @@ class OrquestadorDeConsultaTest {
         cuotasPrevistas = BigDecimal.ZERO,
     )
 
-    private fun asistenteCon(fuente: FuenteDePosicionActual) = AsistenteGuiado(
-        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), { error("sin historial") }, fuente),
+    private fun asistenteCon(historial: FuenteDeHistorial = FuenteDeHistorial { error("sin historial") }, fuente: FuenteDePosicionActual) = AsistenteGuiado(
+        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), historial, fuente),
         PlantillasDeRespuesta(),
     )
 
@@ -114,6 +119,35 @@ class OrquestadorDeConsultaTest {
         val r = orquestador(cliente).consultar("¿Puedo gastar 5000 en octubre de 2026?")
         assertEquals(asistente.simularGasto(BigDecimal(5000), MesCalendario(2026, 10)), r.respuesta)
         assertNull(r.aviso)
+    }
+
+    /** Tres meses cerrados ficticios, para que la pregunta escrita llegue hasta una proyección. */
+    private val historialDeTresMeses = FuenteDeHistorial { actual ->
+        fun mes(m: YearMonth, ingresos: String) = MesDeHistorial(m, BigDecimal(ingresos), emptyMap(), BigDecimal.ZERO)
+        HistorialParaProyeccion(
+            posicion, LocalDate.of(2026, 11, 20), (3 downTo 1).map { mes(actual.minusMonths(it.toLong()), "10000") }, emptyList(), mes(actual, "0"),
+        )
+    }
+
+    @Test
+    fun `una pregunta escrita sobre un viaje llega a la proyeccion y pide el costo`() {
+        val a = asistenteCon(historialDeTresMeses) { posicion }
+        val cliente = ClienteFalso { propuesta("viabilidad_gasto", "meses" to "1") }
+        val r = orquestador(cliente, a).consultar("¿es posible viajar a Miami el mes que entra?")
+        assertEquals(listOf("¿es posible viajar a Miami el mes que entra?"), cliente.enviados)
+        assertEquals(a.viabilidadDeGasto(null, EnMeses(1)), r.respuesta)
+        assertEquals(YearMonth.of(2026, 12), r.respuesta.pideCosto)
+        assertNull(r.aviso)
+    }
+
+    @Test
+    fun `viabilidad con costo escrito usa el importe REAL y manda solo el marcador`() {
+        val a = asistenteCon(historialDeTresMeses) { posicion }
+        val cliente = ClienteFalso { propuesta("viabilidad_gasto", "importe" to "{IMPORTE_1}", "meses" to "1") }
+        val r = orquestador(cliente, a).consultar("¿Es posible un viaje de 5,000 el mes que entra?")
+        assertEquals(listOf("¿Es posible un viaje de {IMPORTE_1} el mes que entra?"), cliente.enviados)
+        assertEquals(a.viabilidadDeGasto(BigDecimal(5000), EnMeses(1)), r.respuesta)
+        assertNull(r.respuesta.pideCosto)
     }
 
     @Test

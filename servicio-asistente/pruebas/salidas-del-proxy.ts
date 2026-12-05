@@ -17,6 +17,8 @@ const CASOS: Array<{ caso: string; pregunta: string; modelo: unknown }> = [
   { caso: 'resolver fecha (diciembre de 2026)', pregunta: '¿Qué mes es diciembre de 2026?', modelo: { herramienta: 'resolver_fecha', parametros: { meses: '0' } } },
   { caso: 'mes sin anio (ambigua)', pregunta: '¿Puedo gastar {IMPORTE_1} en marzo?', modelo: { herramienta: 'simular_gasto', parametros: { importe: '{IMPORTE_1}', meses: '0' } } },
   { caso: 'dentro de 4 meses (sin fecha de calendario)', pregunta: '¿Puedo gastar {IMPORTE_1} dentro de 4 meses?', modelo: { herramienta: 'simular_gasto', parametros: { importe: '{IMPORTE_1}', meses: '4' } } },
+  { caso: 'viabilidad sin costo (el mes que entra)', pregunta: '¿es posible viajar a Miami el mes que entra?', modelo: { herramienta: 'viabilidad_gasto', parametros: { meses: '1' } } },
+  { caso: 'viabilidad con costo y fecha de calendario (julio de 2027)', pregunta: '¿Es posible un viaje de {IMPORTE_1} en julio de 2027?', modelo: { herramienta: 'viabilidad_gasto', parametros: { importe: '{IMPORTE_1}', meses: '0' } } },
 ]
 
 export async function generarSalidas(): Promise<Array<{ caso: string; pregunta: string; propuesta: unknown }>> {

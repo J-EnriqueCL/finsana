@@ -112,5 +112,27 @@
         "meses": "4"
       }
     }
+  },
+  {
+    "caso": "viabilidad sin costo (el mes que entra)",
+    "pregunta": "¿es posible viajar a Miami el mes que entra?",
+    "propuesta": {
+      "herramienta": "viabilidad_gasto",
+      "parametros": {
+        "meses": "1"
+      }
+    }
+  },
+  {
+    "caso": "viabilidad con costo y fecha de calendario (julio de 2027)",
+    "pregunta": "¿Es posible un viaje de {IMPORTE_1} en julio de 2027?",
+    "propuesta": {
+      "herramienta": "viabilidad_gasto",
+      "parametros": {
+        "importe": "{IMPORTE_1}",
+        "anio": "2027",
+        "mes": "7"
+      }
+    }
   }
 ]
