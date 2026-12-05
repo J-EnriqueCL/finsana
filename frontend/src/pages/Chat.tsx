@@ -10,7 +10,8 @@ import { useVolver } from '../util/useVolver'
 import { LIMITE_MENSAJE, TEXTOS, conRespuesta, consultarChat, consultasRestantes, textoDeValidacion, tonoDeAviso, validarTexto } from '../util/chat'
 import type { MensajeChat } from '../util/chat'
 import {
-  ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, MESES_DEL_ANIO, TEXTOS_GUIADO, consultarGuiado, descripcionDeSolicitud, ofreceModoGuiado, validarEntradaGuiada,
+  ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, MESES_DEL_ANIO, TEXTOS_GUIADO, conSugerencia, consultarGuiado, descripcionDeSolicitud, entradaParaElCosto, ofreceModoGuiado,
+  validarEntradaGuiada,
 } from '../util/chatGuiado'
 import type { EntradaGuiada, ErroresGuiado } from '../util/chatGuiado'
 import './chat.css'
@@ -18,13 +19,14 @@ import './chat.css'
 /**
  * Chat financiero (Etapa 4, SOLO variante `prueba`, capacidad `asistente`): la persona escribe una pregunta, el teléfono oculta sus importes, consulta al
  * servicio y responde con plantillas fijas (el modelo nunca ve una cifra de la persona). Responde solo sobre simular un gasto y resolver fechas. La
- * conversación va al centro y la entrada abajo; el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
+ * conversación va al centro y la entrada abajo (en el modo guiado se puede además ver si un gasto cabría en un mes, sin conexión); el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
  * del teléfono. Las sugerencias solo abren ese formulario ya rellenado. Los textos son PROVISIONALES. Nada se guarda en el navegador: la conversación vive en
  * la memoria de esta pantalla y nada se escribe en la consola.
  */
 
 /** Lo que una sugerencia deja ya rellenado en el modo guiado. Nada se envía hasta que la persona pulsa «Consultar». */
 export const SUGERENCIAS: ReadonlyArray<readonly [string, Partial<EntradaGuiada>]> = [
+  ['¿Cabe un gasto el mes que entra?', { opcion: 'VIABILIDAD_GASTO', importe: '', modoFecha: 'MESES', meses: '1' }],
   ['Simular un gasto', { opcion: 'SIMULAR_GASTO', importe: '', modoFecha: 'MESES', meses: '1' }],
   ['¿Qué mes será en 3 meses?', { opcion: 'RESOLVER_FECHA', modoFecha: 'MESES', meses: '3' }],
 ]
@@ -94,10 +96,10 @@ export function GuiadoVista({ opciones, errorDeMenu, entrada, errores, enviando,
           ))}
         </fieldset>
       )}
-      {entrada.opcion === 'SIMULAR_GASTO' && (
+      {entrada.opcion !== 'RESOLVER_FECHA' && (
         <div className="chat-campos">
           <label htmlFor="guiado-importe" className="chat-etiqueta">
-            Importe
+            {entrada.opcion === 'VIABILIDAD_GASTO' ? TEXTOS_GUIADO.costoOpcional : 'Importe'}
           </label>
           <input
             id="guiado-importe"
@@ -110,6 +112,7 @@ export function GuiadoVista({ opciones, errorDeMenu, entrada, errores, enviando,
             aria-describedby={errores.importe !== undefined ? 'guiado-importe-error' : undefined}
             disabled={enviando}
           />
+          {entrada.opcion === 'VIABILIDAD_GASTO' && <p className="nota">{TEXTOS_GUIADO.costoAyuda}</p>}
           {errores.importe !== undefined && (
             <p id="guiado-importe-error" className="chat-error" role="alert">
               {errores.importe}
@@ -215,6 +218,7 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
   const remiteAlModoGuiado = !enviando && ultimo !== null && ultimo.autor === 'ASISTENTE' && ofreceModoGuiado(ultimo.resultado.aviso)
   const vacio = mensajes.length === 0 && !enviando
   const siguientes = !enviando && !remiteAlModoGuiado && ultimo !== null && ultimo.autor === 'ASISTENTE'
+  const costoPendiente = !enviando && ultimo !== null && ultimo.autor === 'ASISTENTE' ? ultimo.resultado.pideCosto : undefined
   const chips = (lista: typeof SUGERENCIAS) => (
     <div className="chat-sugerencias">
       {lista.map(([rotulo, parte]) => (
@@ -281,7 +285,14 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
           </button>
         </p>
       )}
-      {siguientes && chips(SIGUIENTES)}
+      {costoPendiente !== undefined && (
+        <p className="chat-remite">
+          <button type="button" className="boton" data-indicar-costo onClick={() => alAbrirGuiado(entradaParaElCosto(costoPendiente))}>
+            {TEXTOS_GUIADO.indicarCosto}
+          </button>
+        </p>
+      )}
+      {siguientes && costoPendiente === undefined && chips(SIGUIENTES)}
 
       <div className="chat-abajo">
         {errorDeTexto !== null && (
@@ -433,7 +444,7 @@ export function Chat() {
       alEnviar={() => void enviar()}
       alVolver={volver}
       alAbrirGuiado={(parte) => {
-        if (parte) setEntrada((e) => ({ ...e, ...parte }))
+        if (parte) setEntrada((e) => conSugerencia(e, parte))
         setErrores({})
         setGuiadoAbierto(true)
       }}

@@ -131,7 +131,8 @@ describe('conversación al centro y modo guiado en una hoja', () => {
   })
 
   it('las sugerencias solo rellenan el modo guiado: no consultan, y lo rellenado es válido o solo pide el importe', () => {
-    const [gasto, fecha] = SUGERENCIAS.map(([, parte]) => validarEntradaGuiada({ ...ENTRADA_INICIAL, ...parte }))
+    const [viable, gasto, fecha] = SUGERENCIAS.map(([, parte]) => validarEntradaGuiada({ ...ENTRADA_INICIAL, ...parte }))
+    expect(viable).toEqual({ ok: true, solicitud: { opcion: 'VIABILIDAD_GASTO', fecha: { meses: 1 } } })
     expect(gasto).toEqual({ ok: false, errores: { importe: TEXTOS_GUIADO.importeVacio } })
     expect(fecha).toEqual({ ok: true, solicitud: { opcion: 'RESOLVER_FECHA', fecha: { meses: 3 } } })
     expect(SIGUIENTES.map(([r]) => r)).toEqual(['Otro importe', 'Otro mes'])
@@ -178,6 +179,37 @@ describe('las respuestas que dicen «usa el modo guiado» ofrecen un botón que 
   it('el botón solo aparece tras la última respuesta', () => {
     const antes = [...respuestaCon('SIN_RED'), { id: 3, autor: 'PERSONA' as const, texto: 'otra' }]
     expect(html({ mensajes: antes })).not.toContain('data-ir-modo-guiado')
+  })
+})
+
+describe('¿cabe un gasto?: pedir el costo', () => {
+  const conCosto = (extra: Partial<ResultadoChat>): ChatVistaProps['mensajes'] => [
+    { id: 1, autor: 'PERSONA', texto: 'x' },
+    { id: 2, autor: 'ASISTENTE', resultado: resultado({ modo: 'LOCAL', consultasRestantes: null, ...extra }) },
+  ]
+
+  it('si la respuesta pide el costo, ofrece indicarlo en lugar de los atajos de seguir', () => {
+    const h = html({ mensajes: conCosto({ pideCosto: { anio: 2027, mes: 1 } }) })
+    expect(h).toContain('data-indicar-costo')
+    expect(h).toContain(TEXTOS_GUIADO.indicarCosto)
+    expect(h).not.toContain('Otro importe')
+    const sin = html({ mensajes: conCosto({}) })
+    expect(sin).not.toContain('data-indicar-costo')
+    expect(sin).toContain('Otro importe')
+  })
+
+  it('solo vale para la última respuesta y no mientras se consulta', () => {
+    const antes = [...conCosto({ pideCosto: { anio: 2027, mes: 1 } }), { id: 3, autor: 'PERSONA' as const, texto: 'otra' }]
+    expect(html({ mensajes: antes })).not.toContain('data-indicar-costo')
+    expect(html({ mensajes: conCosto({ pideCosto: { anio: 2027, mes: 1 } }), pendiente: 'x' })).not.toContain('data-indicar-costo')
+  })
+
+  it('el formulario ofrece el costo como opcional, con su ayuda', () => {
+    const h = htmlGuiado({ entrada: { ...ENTRADA_INICIAL, opcion: 'VIABILIDAD_GASTO' } })
+    expect(h).toContain('id="guiado-importe"')
+    expect(h).toContain(TEXTOS_GUIADO.costoOpcional)
+    expect(h).toContain(TEXTOS_GUIADO.costoAyuda)
+    expect(htmlGuiado()).not.toContain(TEXTOS_GUIADO.costoAyuda)
   })
 })
 

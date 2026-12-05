@@ -36,6 +36,9 @@ export const TEXTOS_GUIADO = {
   mesInvalido: 'Elige un mes.',
   error: 'No se pudo completar la consulta. Revisa los datos e intenta de nuevo.',
   errorDeMenu: 'No se pudo cargar el menú del modo guiado.',
+  costoOpcional: 'Costo (opcional)',
+  costoAyuda: 'Si aún no lo sabes, déjalo vacío: verás cuánto hay disponible y podrás indicarlo después.',
+  indicarCosto: 'Indicar el costo',
 } as const
 
 // ---- validación -------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -88,7 +91,8 @@ export function validarEntradaGuiada(e: EntradaGuiada): ValidacionGuiada {
   const errores: ErroresGuiado = {}
 
   let importe = ''
-  if (e.opcion === 'SIMULAR_GASTO') {
+  // Al ver si cabe un gasto, el costo puede quedar vacío; si se escribe, se valida igual.
+  if (e.opcion === 'SIMULAR_GASTO' || (e.opcion === 'VIABILIDAD_GASTO' && e.importe.trim() !== '')) {
     const v = validarImporte(e.importe)
     if (v.ok) importe = v.importe
     else errores.importe = textoDeImporte(v.motivo)
@@ -108,7 +112,9 @@ export function validarEntradaGuiada(e: EntradaGuiada): ValidacionGuiada {
   }
 
   if (errores.importe !== undefined || errores.fecha !== undefined || fecha === null) return { ok: false, errores }
-  return { ok: true, solicitud: e.opcion === 'SIMULAR_GASTO' ? { opcion: 'SIMULAR_GASTO', importe, fecha } : { opcion: 'RESOLVER_FECHA', fecha } }
+  if (e.opcion === 'SIMULAR_GASTO') return { ok: true, solicitud: { opcion: 'SIMULAR_GASTO', importe, fecha } }
+  if (e.opcion === 'RESOLVER_FECHA') return { ok: true, solicitud: { opcion: 'RESOLVER_FECHA', fecha } }
+  return { ok: true, solicitud: importe === '' ? { opcion: 'VIABILIDAD_GASTO', fecha } : { opcion: 'VIABILIDAD_GASTO', importe, fecha } }
 }
 
 // ---- cómo se muestra la pregunta en la conversación (solo en pantalla, en memoria) -----------------------------------------------------------------------------
@@ -119,7 +125,23 @@ function textoDeFecha(f: FechaGuiada): string {
 }
 
 export function descripcionDeSolicitud(s: SolicitudGuiada): string {
-  return s.opcion === 'SIMULAR_GASTO' ? `Simular un gasto de ${s.importe} ${textoDeFecha(s.fecha)}` : `Resolver una fecha: ${textoDeFecha(s.fecha)}`
+  if (s.opcion === 'SIMULAR_GASTO') return `Simular un gasto de ${s.importe} ${textoDeFecha(s.fecha)}`
+  if (s.opcion === 'RESOLVER_FECHA') return `Resolver una fecha: ${textoDeFecha(s.fecha)}`
+  return s.importe === undefined ? `¿Cuánto hay disponible ${textoDeFecha(s.fecha)}?` : `¿Cabe un gasto de ${s.importe} ${textoDeFecha(s.fecha)}?`
+}
+
+// ---- seguir desde una respuesta -----------------------------------------------------------------------------------------------------------------------
+
+/** El formulario listo para indicar el costo: el mismo mes ya resuelto (de calendario, no «dentro de N meses»). Solo en memoria. */
+export const entradaParaElCosto = (m: { anio: number; mes: number }): Partial<EntradaGuiada> => ({
+  opcion: 'VIABILIDAD_GASTO', importe: '', modoFecha: 'CALENDARIO', anio: String(m.anio), mes: String(m.mes),
+})
+
+/** Aplica una sugerencia al formulario. «Otro importe» (solo vacía el importe) no saca de «¿Cabe un gasto?». */
+export function conSugerencia(entrada: EntradaGuiada, parte: Partial<EntradaGuiada>): EntradaGuiada {
+  const soloOtroImporte = parte.opcion === 'SIMULAR_GASTO' && parte.importe === '' && parte.modoFecha === undefined
+  const nueva = { ...entrada, ...parte }
+  return soloOtroImporte && entrada.opcion === 'VIABILIDAD_GASTO' ? { ...nueva, opcion: 'VIABILIDAD_GASTO' } : nueva
 }
 
 // ---- qué respuestas remiten al modo guiado ---------------------------------------------------------------------------------------------------------------------
