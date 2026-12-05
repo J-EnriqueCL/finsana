@@ -362,7 +362,7 @@ async function main() {
     await p.esperarTexto('Respaldo guardado y verificado', 20000)
     const { bytes } = traer('finsana-respaldo-')
     const cab = JSON.parse(bytes.toString('utf8').split('\n')[0])
-    afirmar(cab.formato === 'finsana-respaldo' && cab.version === 1 && cab.esquema === 4, 'encabezado del respaldo: ' + JSON.stringify(cab))
+    afirmar(cab.formato === 'finsana-respaldo' && cab.version === 1 && cab.esquema === 5, 'encabezado del respaldo: ' + JSON.stringify(cab))
     afirmar(bytes.toString('utf8').includes('Caja comercial e2e'), 'el respaldo interno va en claro (compatible con la app personal)')
     await irA('Más')
     await p.esperarTexto('Última exportación:', 15000)
