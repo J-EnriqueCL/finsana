@@ -71,6 +71,8 @@ tabla marcador→importe, y rechaza lo que no pueda enmascarar.
 herramientas que lean indicadores, saldos, deudas, movimientos ni análisis. Agregar otra exige aprobación y actualizar este
 documento y la prueba de exposición.
 
+**Cambio posterior (2026-12-04, aprobado):** se añadió una tercera herramienta, `viabilidad_gasto`, que sí lee el historial (§18).
+
 Reglas:
 - **«2 meses» son meses de calendario contados desde la fecha de negocio de hoy**, no 60 días.
 - **Mes futuro**: la simulación responde con el **efecto del gasto sobre lo líquido**. No proyecta ingresos futuros, ni cierra, ni
@@ -800,3 +802,54 @@ supabase projects delete <ref>                   (al terminar, con permiso expre
 **NO se usan `supabase login` ni `supabase link`** (decisión del usuario, ver el punto 2) ni `supabase functions logs` (no validado en esta versión). La contraseña de la base de datos la fija el usuario; cómo pasársela al CLI en `db push --remote` (la ayuda ofrece `--password`) **no está validado** y debe evitar dejarla en el historial de la terminal.
 
 Condiciones: la ayuda indica que los cambios alojados solo aceptan `--yes` o `SUPABASE_YES` exportado en la terminal; **no se sabe** si es obligatorio en cada cambio o solo sin terminal interactiva. **Decisión: no se permite `--yes` de forma general**; cada cambio alojado lo aprueba el usuario uno a uno, tras `--dry-run` cuando exista. Además: sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
+
+## 18. Viabilidad de un gasto: `viabilidad_gasto(fecha, importe opcional)` (2026-12-04; rama `feat/chat-viabilidad`)
+
+**Aprobado por el usuario:** la herramienta; los umbrales de historial (0–2, 3–5, 6–11, 12+, 24+ meses cerrados consecutivos); el veredicto
+(sí / con ajustes / no) y la confianza (baja / media / alta); la reserva de emergencia es **intocable**; la redacción es **solo con
+plantillas en el teléfono** (Gemini solo identificará herramienta y fecha; sin segunda llamada y sin enviar historial). Con menos de 3 meses
+cerrados no hay veredicto.
+
+**Hecho:** proyección, veredicto, confianza, herramienta, intérprete, plantillas y acceso desde el **modo guiado de `prueba`**, con petición
+del costo (el mes ya resuelto se retiene solo en memoria). **No hecho:** el proxy (no propone esta herramienta: una pregunta escrita sigue
+como antes) y el motor difuso. Sin cambios en cálculos existentes, FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
+
+### 18.1 Cómo se calcula
+
+- Meses usados: los CERRADOS consecutivos que terminan en el mes anterior al actual (máximo 24). Abierto o sin cabecera corta la secuencia.
+- Disponible hasta el mes preguntado = líquidos − reserva + lo que falta del mes en curso + (ingresos − gastos − cuotas previstas) de cada
+  mes hasta él. «Lo que falta» = estimado − ya registrado, nunca menor que cero. Los pagos de deuda históricos no se usan.
+- **Sí:** el costo cabe en el disponible prudente. **Con ajustes:** no, pero cabe en el típico más el gasto no esencial estimado.
+  **No:** ni así.
+
+### 18.2 Parámetros PROVISIONALES (`ParametrosViabilidad`; el diseño no los fijaba y están pendientes de aprobación)
+
+| Parámetro | Valor |
+|---|---|
+| Típico | mediana; con 24+ meses, si el mismo mes de dos años se aparta hacia el mismo lado, su promedio |
+| Prudente | cuartil bajo de ingresos y alto del gasto variable; máximo de cada categoría estable; con 12+ incluye el mismo mes de años anteriores |
+| Categoría estable | aparece todos los meses y (máximo − mínimo) ≤ 15 % de su mediana |
+| Recorte posible | hasta el 100 % del gasto no esencial estimado |
+| Variación (rango entre cuartiles del excedente / mediana de ingresos) | ≤ 0.10 permite confianza alta (con 12+); > 0.25 baja un nivel |
+| Saldo antiguo | más de 45 días baja un nivel |
+| Horizonte | más de 2 meses: confianza baja (regla añadida al implementar) |
+
+### 18.3 Límites conocidos
+
+- Supone que los saldos declarados ya incluyen lo registrado este mes; los movimientos no actualizan saldos.
+- Se compara el costo con el acumulado al final del mes preguntado, no con el día del pago.
+- No proyecta el fin de una deuda ni pagos de pasivos sin cuota; las compras con tarjeta siguen sin soportarse.
+- Un mes cerrado con captura incompleta distorsiona el resultado.
+
+### 18.4 Textos
+
+Todos los textos nuevos son **provisionales**, pendientes de aprobación: los de `PlantillasDeRespuesta` (viabilidad),
+`SupuestoViabilidad`, la opción «¿Cabe un gasto?», `TEXTOS_GUIADO` (costo) y la sugerencia del chat.
+
+### 18.5 Comprobado por Claude (datos ficticios)
+
+Pruebas del dominio del asistente en `backend` 142 de 142; Vitest 929 y `typecheck`; JVM `prueba` 395, comercial 435,
+comercialDepuracion 432, debug 105; proxy 176 aprobadas y 26 omitidas; emulador: `viabilidad-prueba.mjs` 10 de 10 con letra 1.0 y 1.5,
+`rediseno-ronda2-prueba.mjs` 12 de 12 en ambas y `rediseno-fase0-prueba.mjs` 3 de 3.
+**No comprobado:** teléfono real, TalkBack, el modelo real (el proxy no cambió), historiales de 6 o más meses en el emulador (solo en
+pruebas JVM), la suite completa de `backend` con PostgreSQL, y si las estimaciones se parecen a la realidad de ninguna persona.

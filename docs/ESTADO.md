@@ -1482,6 +1482,12 @@ La etapa 2.1 queda cerrada para el alcance aprobado. La etapa 3 (conectar la aut
 - **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 867, JVM 105/389/433/430, autopruebas de `prueba` 38 de 38 y 14 guiones del emulador, incluido exportar y restaurar con el selector real, también en otra cuenta.
 - **No comprobado:** teléfono real y guiones de la comercial.
 
+### Chat: viabilidad de un gasto (2026-12-04; rama `feat/chat-viabilidad`)
+
+- **Detalle, parámetros pendientes de aprobación y lo no comprobado:** `docs/asistente-chat.md` §18.
+- **Ejecutado por Claude (emulador y PC, datos ficticios):** Vitest 929, dominio del asistente 142/142, JVM 105/395/435/432 y los guiones del chat en `prueba`, aprobados.
+- **No comprobado:** teléfono real, modelo real (el proxy no cambió) y suite completa de `backend` con PostgreSQL.
+
 ### Rediseño visual, Ronda 2: fases 3, 4 y 6 (2026-12-04; rama `feat/rediseno-ronda2`)
 
 - **Detalle, resultados y lo no comprobado:** `docs/plan-rediseño-visual.md` §16. La fase 7 se omite por decisión del proyecto.
