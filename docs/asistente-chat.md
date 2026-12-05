@@ -807,32 +807,36 @@ Condiciones: la ayuda indica que los cambios alojados solo aceptan `--yes` o `SU
 
 **Aprobado por el usuario:** la herramienta; los umbrales de historial (0–2, 3–5, 6–11, 12+, 24+ meses cerrados consecutivos); el veredicto
 (sí / con ajustes / no) y la confianza (baja / media / alta); la reserva de emergencia es **intocable**; la redacción es **solo con
-plantillas en el teléfono** (Gemini solo identificará herramienta y fecha; sin segunda llamada y sin enviar historial). Con menos de 3 meses
-cerrados no hay veredicto.
+plantillas en el teléfono** (Gemini solo identifica herramienta y fecha; sin segunda llamada y sin enviar historial). Con menos de 3 meses
+cerrados no hay veredicto. En una segunda ronda aprobó los parámetros y los textos de §18.2 y §18.4, con cuatro cambios: «con ajustes»
+recorta como máximo la mitad del gasto no esencial estimado; texto nuevo para cuando no queda dinero fuera de la reserva; la advertencia
+«Es una estimación…» siempre a la vista; y, con letra grande, el veredicto se lee sin subir.
 
-**Hecho:** proyección, veredicto, confianza, herramienta, intérprete, plantillas y acceso desde el **modo guiado de `prueba`**, con petición
-del costo (el mes ya resuelto se retiene solo en memoria). **No hecho:** el proxy (no propone esta herramienta: una pregunta escrita sigue
-como antes) y el motor difuso. Sin cambios en cálculos existentes, FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
+**Hecho:** proyección, veredicto, confianza, herramienta, intérprete, plantillas, acceso desde el **modo guiado de `prueba`** con petición
+del costo (el mes ya resuelto se retiene solo en memoria) y, **solo en código y pruebas**, la propuesta del proxy para preguntas escritas
+(§18.6). **No hecho:** desplegar el proxy, medir el prompt nuevo con el modelo real y el motor difuso. Sin cambios en cálculos existentes,
+FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
 
 ### 18.1 Cómo se calcula
 
 - Meses usados: los CERRADOS consecutivos que terminan en el mes anterior al actual (máximo 24). Abierto o sin cabecera corta la secuencia.
 - Disponible hasta el mes preguntado = líquidos − reserva + lo que falta del mes en curso + (ingresos − gastos − cuotas previstas) de cada
   mes hasta él. «Lo que falta» = estimado − ya registrado, nunca menor que cero. Los pagos de deuda históricos no se usan.
-- **Sí:** el costo cabe en el disponible prudente. **Con ajustes:** no, pero cabe en el típico más el gasto no esencial estimado.
-  **No:** ni así.
+- **Sí:** el costo cabe en el disponible prudente. **Con ajustes:** no, pero cabe en el típico más **la mitad** del gasto no esencial
+  estimado hasta ese mes (redondeada hacia abajo al centavo). **No:** ni así.
+- En los textos, la cifra entre paréntesis es el gasto no esencial estimado **completo**; lo que faltaría ya descuenta su mitad.
 
-### 18.2 Parámetros PROVISIONALES (`ParametrosViabilidad`; el diseño no los fijaba y están pendientes de aprobación)
+### 18.2 Parámetros (`ParametrosViabilidad`; aprobados el 2026-12-04; académicos, no una escala validada)
 
 | Parámetro | Valor |
 |---|---|
 | Típico | mediana; con 24+ meses, si el mismo mes de dos años se aparta hacia el mismo lado, su promedio |
 | Prudente | cuartil bajo de ingresos y alto del gasto variable; máximo de cada categoría estable; con 12+ incluye el mismo mes de años anteriores |
 | Categoría estable | aparece todos los meses y (máximo − mínimo) ≤ 15 % de su mediana |
-| Recorte posible | hasta el 100 % del gasto no esencial estimado |
+| Recorte posible | como máximo el 50 % del gasto no esencial estimado |
 | Variación (rango entre cuartiles del excedente / mediana de ingresos) | ≤ 0.10 permite confianza alta (con 12+); > 0.25 baja un nivel |
 | Saldo antiguo | más de 45 días baja un nivel |
-| Horizonte | más de 2 meses: confianza baja (regla añadida al implementar) |
+| Horizonte | más de 2 meses: confianza baja |
 
 ### 18.3 Límites conocidos
 
@@ -840,16 +844,72 @@ como antes) y el motor difuso. Sin cambios en cálculos existentes, FCL, esquema
 - Se compara el costo con el acumulado al final del mes preguntado, no con el día del pago.
 - No proyecta el fin de una deuda ni pagos de pasivos sin cuota; las compras con tarjeta siguen sin soportarse.
 - Un mes cerrado con captura incompleta distorsiona el resultado.
+- Una pregunta escrita con un mes sin año («en julio») sigue dando «fuera de lista», como en las demás herramientas (§17.19).
 
-### 18.4 Textos
+### 18.4 Textos y presentación
 
-Todos los textos nuevos son **provisionales**, pendientes de aprobación: los de `PlantillasDeRespuesta` (viabilidad),
-`SupuestoViabilidad`, la opción «¿Cabe un gasto?», `TEXTOS_GUIADO` (costo) y la sugerencia del chat.
+- Aprobados: los de `PlantillasDeRespuesta` (viabilidad) con los dos cambios pedidos, `SupuestoViabilidad`, la opción «¿Cabe un gasto?»,
+  `TEXTOS_GUIADO` (costo) y la sugerencia del chat.
+- «Es una estimación con tu historial: no es un análisis ni una garantía.» es la segunda línea de toda proyección, nunca va plegada.
+- Al llegar cualquier respuesta, el chat la muestra desde su primera línea (antes iba al final de la página).
+- Si falta el costo, «Indicar el costo» va dentro de la respuesta, antes de la pregunta que lo pide.
+- **Provisional (nuevo, pendiente de aprobación):** la introducción del chat: «Pregunta si un gasto o un plan cabría en un mes, qué pasa
+  si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.»
+- **Sin cambiar:** las plantillas de «fuera de lista» y de «no pude entender» todavía no mencionan la función.
 
 ### 18.5 Comprobado por Claude (datos ficticios)
 
-Pruebas del dominio del asistente en `backend` 142 de 142; Vitest 929 y `typecheck`; JVM `prueba` 395, comercial 435,
-comercialDepuracion 432, debug 105; proxy 176 aprobadas y 26 omitidas; emulador: `viabilidad-prueba.mjs` 10 de 10 con letra 1.0 y 1.5,
-`rediseno-ronda2-prueba.mjs` 12 de 12 en ambas y `rediseno-fase0-prueba.mjs` 3 de 3.
-**No comprobado:** teléfono real, TalkBack, el modelo real (el proxy no cambió), historiales de 6 o más meses en el emulador (solo en
-pruebas JVM), la suite completa de `backend` con PostgreSQL, y si las estimaciones se parecen a la realidad de ninguna persona.
+Pruebas del dominio del asistente en `backend` 146 de 146; Vitest 930 y `typecheck`; JVM `prueba` 397, comercial 435,
+comercialDepuracion 432, debug 105; proxy 204: 178 aprobadas y 26 omitidas; emulador con letra 1.0 y 1.5: `viabilidad-prueba.mjs` 12 de 12,
+`rediseno-ronda2-prueba.mjs` 12 de 12 y `rediseno-fase0-prueba.mjs` 3 de 3. `viabilidad-prueba.mjs` comprueba sin desplazar a mano que el
+titular, la advertencia y, cuando aplica, «Indicar el costo» se leen enteros, y envía la pregunta escrita contra un **proxy simulado**
+(`TransporteFalso`, solo variantes de prueba, respuesta fija).
+**No comprobado:** teléfono real, TalkBack, el modelo real con el prompt nuevo, la función desplegada, historiales de 6 o más meses en el
+emulador (solo en pruebas JVM), la suite completa de `backend` con PostgreSQL, las pruebas del proxy que se omiten sin la pila local, y si
+las estimaciones se parecen a la realidad de ninguna persona.
+
+### 18.6 El proxy propone `viabilidad_gasto` (en código; **NO desplegado**)
+
+- `propuesta.ts`: cuarta herramienta; `meses` obligatorio e `importe` opcional, solo como marcador. Las fechas de calendario se calculan
+  como en las demás (`fecha-calendario.ts`).
+- `prompt.ts`: describe cuándo usarla («si es posible, si puede, si le alcanza o si cabe un gasto o un plan»), acota `simular_gasto` a
+  «qué pasa o cómo queda su dinero» y explica «el mes que entra» = `"1"`. **El prompt cambió: la medición anterior con Gemini (65 de 65,
+  §17) no vale para este texto.** Efecto buscado pero sin medir: «¿Puedo gastar X…?» debería pasar a viabilidad.
+- Sin migración, sin secretos nuevos y sin cambio de modelo.
+- **Orden obligatorio:** primero la app, después el proxy. La app instalada antes de esta rama rechaza `viabilidad_gasto` («No pude
+  entender bien tu pregunta») y esa consulta se descuenta. La app nueva con el proxy anterior sigue funcionando como antes.
+
+#### Pasos de despliegue (ninguno ejecutado; cada uno requiere permiso del titular)
+
+Opciones vistas solo en el `--help` del CLI 3.4.0 local; **los comandos no se han ejecutado**. Sin `supabase login` ni `link`; sin `--yes`
+ni `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`).
+
+1. **App `prueba` para el teléfono.** Compilar con la configuración real de `android/local.properties` (el APK que dejan las pruebas usa una
+   URL ficticia y **no sirve**): en `android/`, `.\compilar.ps1 assemblePrueba`. Instalar con
+   `adb -s <serie> install -r app\build\outputs\apk\prueba\app-prueba.apk`. Si falla por firma, detenerse y no desinstalar.
+2. **Terminal del titular** (el token no se escribe en archivos ni en el chat; necesita `edge_functions_write` y `edge_functions_read`):
+
+   ```powershell
+   Set-Location 'C:\Users\jesus\finsana-tramo3\servicio-asistente'
+   $cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
+   $env:SUPABASE_HOME = 'C:\Users\jesus\finsana-tramo3\servicio-asistente\.herramientas\home-supabase'
+   $env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
+   & $cli functions list --remote=<ref>
+   ```
+3. **Respaldo de lo desplegado** (no consta que coincida con ningún commit):
+
+   ```powershell
+   $respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
+   New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
+   Copy-Item .\supabase\config.toml "$respaldo\supabase\"
+   & $cli functions download asistente --remote=<ref> --use-api --workdir $respaldo
+   ```
+4. **Desplegar:** `& $cli functions deploy asistente --remote=<ref> --use-api`
+5. **Comprobar desde el teléfono** (gasta 4 de las 20 consultas del día): «¿es posible viajar a Miami el mes que entra?» (proyección, o
+   aviso de que faltan meses cerrados); «¿Qué pasa si gasto 500 dentro de 2 meses?» (simulación); «¿Qué mes es dentro de 3 meses?»
+   (fecha); «¿Cómo está el clima?» (fuera de lista). Detenerse al primer resultado inesperado.
+6. **Volver atrás:** `& $cli functions deploy asistente --remote=<ref> --use-api --workdir $respaldo` (si el respaldo falló, desplegar
+   `servicio-asistente` del commit `6eb019e` desde un árbol aparte).
+7. **Al terminar:** `Remove-Item Env:SUPABASE_ACCESS_TOKEN` y cerrar la terminal.
+
+El proyecto del plan gratuito puede estar pausado por inactividad (§9): si es así, se reactiva desde el panel antes del paso 2.
