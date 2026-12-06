@@ -2,6 +2,9 @@ package com.finsana.finanzas.domain
 
 import java.math.BigDecimal
 import java.text.Normalizer
+import java.time.Clock
+import java.time.Year
+import java.time.ZoneId
 
 enum class MotivoRechazoMensaje(val mensaje: String) {
     MENSAJE_VACIO("Escribe tu pregunta."),
@@ -40,10 +43,19 @@ sealed interface ResultadoExtraccion {
  * Formatos reconocidos: `5000`, `5,000`, `$5000`, `$5,000` y `5k` (k en minúscula, sin `$`). Importes con palabras («cinco mil»)
  * se detectan solo para rechazar la pregunta. Los números de fecha («2 meses», «el 15», «marzo de 2027») no se enmascaran.
  *
+ * Un año SIN mes («en 2027», «en el 2027», «para 2027», «el año 2027», «del año 2027») solo es fecha si está cerca: desde el año en curso hasta
+ * [ANIOS_ADELANTE] más, y sin «pesos» detrás. Fuera de ese rango sigue siendo un importe.
+ *
  * Límite conocido: un número de uno o dos dígitos tras «el» o «día» se toma por fecha aunque el usuario lo hubiera escrito como
- * importe; no es un formato reconocido de importe y por eso no se enmascara.
+ * importe; no es un formato reconocido de importe y por eso no se enmascara. Lo mismo un importe escrito sin `$`, separador ni
+ * «pesos» que parezca un año cercano tras «en».
+ *
+ * @param reloj junto con [zonaDeNegocio], solo sirve para saber cuál es el año en curso.
  */
-class ExtractorDeImportes {
+class ExtractorDeImportes(
+    private val reloj: Clock = Clock.systemUTC(),
+    private val zonaDeNegocio: ZoneId = ZoneId.of("America/Mazatlan"),
+) {
 
     fun enmascarar(mensaje: String): ResultadoExtraccion {
         if (mensaje.isBlank()) return rechazo(MotivoRechazoMensaje.MENSAJE_VACIO)
@@ -60,6 +72,13 @@ class ExtractorDeImportes {
             for (m in patron.findAll(plano)) {
                 // Solo cubre el grupo numérico: lo demás del patrón son palabras.
                 val g = m.groups[1] ?: continue
+                for (i in g.range) esFecha[i] = true
+            }
+        }
+        val anioActual = Year.now(reloj.withZone(zonaDeNegocio)).value
+        for (m in ANIO_SIN_MES.findAll(plano)) {
+            val g = m.groups[1] ?: continue
+            if (g.value.toInt() in anioActual..anioActual + ANIOS_ADELANTE) {
                 for (i in g.range) esFecha[i] = true
             }
         }
@@ -117,6 +136,18 @@ class ExtractorDeImportes {
 
     private companion object {
         const val MAX_DIGITOS = 15
+
+        /**
+         * El horizonte del asistente ([ParametrosAsistente.HORIZONTE_MAXIMO_MESES], 24 meses) alcanza como mucho dos años por
+         * delante. Los tres de margen son para que un año algo más lejano llegue como fecha y no se calcule como dinero.
+         */
+        const val ANIOS_ADELANTE = ParametrosAsistente.HORIZONTE_MAXIMO_MESES / 12 + 3
+
+        /**
+         * «en 2027», «en el 2027», «para 2027», «para el 2027», «el año 2027», «del año 2027» y las mismas con «año» (texto sin
+         * acentos). No si es parte de una cifra mayor o le sigue «pesos».
+         */
+        val ANIO_SIN_MES = Regex("""\b(?:(?:en|para)(?:\s+el)?(?:\s+ano)?|el\s+ano|del\s+ano)\s+(20\d{2})\b(?![.,]\d)(?!\s+pesos?\b)""")
         val MIL: BigDecimal = BigDecimal(1000)
 
         /** `$` opcional, cuerpo `[1-9]\d*` o con miles de tres en tres, y `k` opcional. */
@@ -134,7 +165,7 @@ class ExtractorDeImportes {
         val PATRONES_DE_FECHA = listOf(
             Regex("""\b(\d{1,2})\s+(?:mes|meses|dia|dias|semana|semanas|ano|anos)\b"""),
             Regex("""\b(?:dia|el)\s+(\d{1,2})\b"""),
-            Regex("""\b(?:$MESES)\s+(?:de\s+)?(20\d{2})\b"""),
+            Regex("""\b(?:$MESES)\s+(?:del?\s+)?(20\d{2})\b"""),
             Regex("""\b(\d{4}-\d{2})\b"""),
         )
 
