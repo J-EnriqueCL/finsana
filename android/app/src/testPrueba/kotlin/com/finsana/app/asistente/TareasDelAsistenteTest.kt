@@ -2,6 +2,7 @@ package com.finsana.app.asistente
 
 import com.finsana.finanzas.domain.AsistenteGuiado
 import com.finsana.finanzas.domain.ExpresionDeFecha.EnMeses
+import com.finsana.finanzas.domain.ExpresionDeFecha.MesCalendario
 import com.finsana.finanzas.domain.ExtractorDeImportes
 import com.finsana.finanzas.domain.HerramientasDeLectura
 import com.finsana.finanzas.domain.InterpreteDeLlamadaPropuesta
@@ -352,17 +353,18 @@ class TareasDelAsistenteTest {
         val asistente = AsistenteGuiado(HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), { error("sin historial") }) { posicion }, PlantillasDeRespuesta())
         val formatos = listOf("5000", "5,000", "\$5000", "\$5,000", "5k")
         val plantillas = listOf(
-            "¿Puedo gastar %s dentro de 2 meses?",
-            "Quiero gastar %s este mes, ¿qué pasa?",
-            "¿Qué pasa si gasto %s en marzo de 2027?",
-            "Si gasto %s dentro de 6 meses, ¿cómo quedo?",
-            "¿Me alcanza para %s dentro de 3 meses?",
-            "Simula un gasto de %s para diciembre de 2026",
+            // La propuesta simulada dice siempre «2 meses»: el teléfono calcula el mes que dice la pregunta.
+            "¿Puedo gastar %s dentro de 2 meses?" to EnMeses(2),
+            "Quiero gastar %s este mes, ¿qué pasa?" to EnMeses(0),
+            "¿Qué pasa si gasto %s en marzo de 2027?" to MesCalendario(2027, 3),
+            "Si gasto %s dentro de 6 meses, ¿cómo quedo?" to EnMeses(6),
+            "¿Me alcanza para %s dentro de 3 meses?" to EnMeses(3),
+            "Simula un gasto de %s para diciembre de 2026" to MesCalendario(2026, 12),
         )
         val aviso = object : AvisosDelAsistente by AvisosProvisionales {}
         var n = 0
         for (formato in formatos) {
-            for (plantilla in plantillas) {
+            for ((plantilla, dicho) in plantillas) {
                 val ejecutor = EjecutorManual()
                 val cliente = ClienteCapturador(RespuestaDelProxy.Propuesta("simular_gasto", mapOf("importe" to "{IMPORTE_1}", "meses" to "2"), 19, 5))
                 val pasos = OrquestadorDeConsulta(ExtractorDeImportes(), InterpreteDeLlamadaPropuesta(), asistente, aviso, cliente)
@@ -376,7 +378,7 @@ class TareasDelAsistenteTest {
                 assertFalse("el importe $formato salió en: $enviado", enviado.contains(formato))
                 assertFalse(enviado, enviado.contains('$'))
                 assertFalse(enviado, enviado.contains("5000") || enviado.contains("5,000"))
-                assertEquals(asistente.simularGasto(BigDecimal(5000), EnMeses(2)), r.resultado.respuesta)
+                assertEquals(asistente.simularGasto(BigDecimal(5000), dicho), r.resultado.respuesta)
                 assertNotEquals(ModoDeRespuesta.LOCAL, r.resultado.modo)
             }
         }

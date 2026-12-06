@@ -151,11 +151,11 @@ class OrquestadorDeConsultaTest {
     }
 
     @Test
-    fun `fuera de lista del modelo da la plantilla de fuera de lista, como respuesta normal`() {
+    fun `fuera de lista del modelo da la plantilla de fuera de lista, con su aviso`() {
         val cliente = ClienteFalso { propuesta("fuera_de_lista") }
         val r = orquestador(cliente).consultar("¿Cómo está el clima hoy?")
         assertEquals(asistente.fueraDeLista(), r.respuesta)
-        assertNull(r.aviso)
+        assertEquals(AvisoDelAsistente.FUERA_DE_LISTA, r.aviso)
         assertEquals(ModoDeRespuesta.MODELO, r.modo)
     }
 
@@ -283,16 +283,17 @@ class OrquestadorDeConsultaTest {
     fun `ningun importe real sale del telefono en 30 preguntas con los 5 formatos`() {
         val formatos = listOf("5000", "5,000", "\$5000", "\$5,000", "5k")
         val plantillas = listOf(
-            "¿Puedo gastar %s dentro de 2 meses?",
-            "Quiero gastar %s este mes, ¿qué pasa?",
-            "¿Qué pasa si gasto %s en marzo de 2027?",
-            "Si gasto %s dentro de 6 meses, ¿cómo quedo?",
-            "¿Me alcanza para %s dentro de 3 meses?",
-            "Simula un gasto de %s para diciembre de 2026",
+            // La propuesta simulada dice siempre «2 meses»: el teléfono calcula el mes que dice la pregunta.
+            "¿Puedo gastar %s dentro de 2 meses?" to EnMeses(2),
+            "Quiero gastar %s este mes, ¿qué pasa?" to EnMeses(0),
+            "¿Qué pasa si gasto %s en marzo de 2027?" to MesCalendario(2027, 3),
+            "Si gasto %s dentro de 6 meses, ¿cómo quedo?" to EnMeses(6),
+            "¿Me alcanza para %s dentro de 3 meses?" to EnMeses(3),
+            "Simula un gasto de %s para diciembre de 2026" to MesCalendario(2026, 12),
         )
         var n = 0
         for (formato in formatos) {
-            for (plantilla in plantillas) {
+            for ((plantilla, dicho) in plantillas) {
                 val cliente = ClienteFalso { gasto2Meses }
                 val r = orquestador(cliente).consultar(plantilla.format(formato))
                 n++
@@ -302,7 +303,7 @@ class OrquestadorDeConsultaTest {
                 assertFalse("el importe $formato salió en: $enviado", enviado.contains(formato))
                 assertFalse(enviado, enviado.contains('$'))
                 assertFalse(enviado, enviado.contains("5000") || enviado.contains("5,000"))
-                assertEquals(asistente.simularGasto(BigDecimal(5000), EnMeses(2)), r.respuesta)
+                assertEquals(asistente.simularGasto(BigDecimal(5000), dicho), r.respuesta)
             }
         }
         assertEquals(30, n)

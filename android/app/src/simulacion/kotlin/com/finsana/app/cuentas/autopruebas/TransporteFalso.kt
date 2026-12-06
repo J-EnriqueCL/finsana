@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * Supabase SIMULADO para las autopruebas del emulador (solo variante `prueba`; lo instala la actividad de autopruebas, protegida con DUMP). No hay
  * red real ni credenciales reales: usuarios, contraseñas y UID son inventados. Responde a lo mismo que el cliente real usa: `POST /auth/v1/token`,
- * `GET /auth/v1/user` y `POST /auth/v1/logout`, más una respuesta fija del proxy del asistente. Anota solo MÉTODO y RUTA de cada solicitud (nunca correos, contraseñas ni tokens).
+ * `GET /auth/v1/user` y `POST /auth/v1/logout`, más la ruta del proxy del asistente (sus respuestas las pone la variante `prueba`). Anota solo MÉTODO y RUTA de cada solicitud (nunca correos, contraseñas ni tokens).
  *
  * Usuarios simulados (la contraseña es `clave-ficticia-<letra>`): ana (A), beto (B), nored (la consulta de usuario falla por red), mismatch (la
  * consulta de usuario devuelve OTRO UID), mayus (el UID del inicio de sesión viene en mayúsculas).
@@ -87,11 +87,17 @@ object TransporteFalso : TransporteHttp {
         }
     }
 
-    /** Proxy del asistente SIMULADO: solo reconoce la pregunta de un viaje «el mes que entra» (como `viabilidad_gasto` sin costo); a lo demás, 404. */
+    /**
+     * Las respuestas del proxy del asistente SIMULADO: de la pregunta enmascarada al cuerpo de un `200`, o `null`. `null` por omisión: solo la
+     * variante `prueba` tiene asistente y la instala (`ProxyAsistenteSimulado`); en `comercialDepuracion` esta ruta responde 404.
+     */
+    @Volatile
+    var respuestasDelAsistente: ((String) -> String?)? = null
+
     private fun asistente(s: SolicitudHttp): RespuestaHttp {
         val pregunta = (Json.leer(s.cuerpo ?: "{}") as? Map<*, *>)?.get("pregunta") as? String ?: ""
-        if (cuentaDe(s) == null || !pregunta.contains("viajar") || !pregunta.contains("el mes que entra")) return RespuestaHttp(404, "{}")
-        return RespuestaHttp(200, """{"herramienta":"viabilidad_gasto","parametros":{"meses":"1"},"consultasRestantes":19,"fallosRestantes":5}""")
+        val cuerpo = if (cuentaDe(s) == null) null else respuestasDelAsistente?.invoke(pregunta)
+        return if (cuerpo == null) RespuestaHttp(404, "{}") else RespuestaHttp(200, cuerpo)
     }
 
     private fun token(s: SolicitudHttp): RespuestaHttp {

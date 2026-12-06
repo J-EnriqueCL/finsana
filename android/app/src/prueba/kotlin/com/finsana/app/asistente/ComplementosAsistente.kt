@@ -8,6 +8,7 @@ import com.finsana.app.api.Ruta
 import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.finanzas.domain.AsistenteGuiado
+import com.finsana.finanzas.domain.Entendido
 import com.finsana.finanzas.domain.ExtractorDeImportes
 import com.finsana.finanzas.domain.FuenteDeHistorial
 import com.finsana.finanzas.domain.HerramientasDeLectura
@@ -74,7 +75,7 @@ class ComplementosAsistente(
                 PlantillasDeRespuesta(),
             )
             val cliente = ClienteDelProxyHttp(transporte, urlBase, claveApi, token, renovarSesion)
-            val orquestador = OrquestadorDeConsulta(ExtractorDeImportes(), InterpreteDeLlamadaPropuesta(), asistente, avisos, cliente)
+            val orquestador = OrquestadorDeConsulta(ExtractorDeImportes(reloj, ZONA_DE_NEGOCIO),InterpreteDeLlamadaPropuesta(), asistente, avisos, cliente)
             val vivo = AtomicBoolean(true)
             val tareas = TareasDelAsistente(orquestador, redes, reloj, vigente = vivo::get, generacion = generacion)
             return ComplementosAsistente(tareas, redes, vivo, asistente)
@@ -120,4 +121,14 @@ internal fun cuerpoDeLista(r: ResultadoDeConsulta): Map<String, Any?> = mapOf<St
     "respuesta" to mapOf("lineas" to r.respuesta.lineas, "supuestos" to r.respuesta.supuestos, "descargo" to r.respuesta.descargo),
     "consultasRestantes" to r.consultasRestantes,
     "fallosRestantes" to r.fallosRestantes,
-) + (r.respuesta.pideCosto?.let { mapOf("pideCosto" to mapOf("anio" to it.year, "mes" to it.monthValue)) } ?: emptyMap())
+) + (r.respuesta.pideCosto?.let { mapOf("pideCosto" to mapOf("anio" to it.year, "mes" to it.monthValue)) } ?: emptyMap()) +
+    (r.entendido?.let { mapOf("entendido" to cuerpoDeEntendido(it)) } ?: emptyMap())
+
+/** Lo entendido, para la pantalla. El importe viaja como cadena decimal (regla del proyecto) y no sale del teléfono. */
+private fun cuerpoDeEntendido(e: Entendido): Map<String, Any?> = mapOf<String, Any?>(
+    "opcion" to e.opcion.name,
+    "lineas" to e.lineas,
+    "despuesDe" to e.despuesDe,
+    "opcionesDeMes" to e.opcionesDeMes.map { mapOf("etiqueta" to it.etiqueta, "anio" to it.mes.year, "mes" to it.mes.monthValue) },
+) + (e.importe?.let { mapOf("importe" to it.toPlainString()) } ?: emptyMap()) +
+    (e.mes?.let { mapOf("anio" to it.year, "mes" to it.monthValue) } ?: emptyMap())

@@ -1,6 +1,7 @@
 package com.finsana.app.asistente
 
 import com.finsana.finanzas.domain.AsistenteGuiado
+import com.finsana.finanzas.domain.Entendido
 import com.finsana.finanzas.domain.ExtractorDeImportes
 import com.finsana.finanzas.domain.InterpreteDeLlamadaPropuesta
 import com.finsana.finanzas.domain.LlamadaPropuesta
@@ -94,14 +95,18 @@ class OrquestadorDeConsulta(
     private fun deLaPropuesta(p: RespuestaDelProxy.Propuesta, extraccion: ResultadoExtraccion.Enmascarada): ResultadoDeConsulta {
         val texto: TextoDeRespuesta
         val aviso: AvisoDelAsistente?
+        var entendido: Entendido? = null
         when (val r = interprete.interpretar(LlamadaPropuesta(p.herramienta, p.parametros), extraccion)) {
+            // El mes sale de la pregunta, calculado aquí; sin fecha (o con dos meses distintos) se pide, diga lo que diga la propuesta.
             is ResultadoInterpretacion.Valida -> {
-                texto = asistente.responder(r.solicitud)
-                aviso = null
+                val e = asistente.entender(r.solicitud, extraccion)
+                texto = e.respuesta
+                entendido = e.entendido
+                aviso = if (e.entendido != null && e.entendido?.mes == null) AvisoDelAsistente.FALTA_FECHA else null
             }
             ResultadoInterpretacion.FueraDeLista -> {
                 texto = asistente.fueraDeLista()
-                aviso = null
+                aviso = AvisoDelAsistente.FUERA_DE_LISTA
             }
             // Una propuesta que el teléfono rechaza (herramienta desconocida, marcador inexistente, parámetros mal formados): el proxy ya la contó
             // como correcta; aquí se informa sin adivinar nada (limitación aceptada, `docs/asistente-chat-etapa4.md` §3.B).
@@ -110,7 +115,7 @@ class OrquestadorDeConsulta(
                 aviso = AvisoDelAsistente.RESPUESTA_INVALIDA
             }
         }
-        return ResultadoDeConsulta(ModoDeRespuesta.MODELO, aviso, texto, p.consultasRestantes, p.fallosRestantes)
+        return ResultadoDeConsulta(ModoDeRespuesta.MODELO, aviso, texto, p.consultasRestantes, p.fallosRestantes, entendido)
     }
 
     /** El `422` del proxy se traduce a los motivos que el teléfono ya sabe explicar; `CARACTERES_NO_PERMITIDOS` no tiene plantilla en el núcleo. */
@@ -144,6 +149,10 @@ enum class AvisoDelAsistente {
     SESION,
     SERVICIO_NO_DISPONIBLE,
     RESPUESTA_INVALIDA,
+    FALTA_FECHA,
+
+    /** La pregunta no cabe en la lista: no es un resultado, así que la pantalla no ofrece seguir desde ella. */
+    FUERA_DE_LISTA,
 }
 
 /**
@@ -156,4 +165,6 @@ data class ResultadoDeConsulta(
     val respuesta: TextoDeRespuesta,
     val consultasRestantes: Int?,
     val fallosRestantes: Int?,
+    /** Lo que el teléfono entendió; `null` si la respuesta no lo muestra. */
+    val entendido: Entendido? = null,
 )

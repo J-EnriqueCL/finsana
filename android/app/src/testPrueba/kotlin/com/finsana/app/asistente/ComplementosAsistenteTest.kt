@@ -124,7 +124,7 @@ class ComplementosAsistenteTest {
         val lista = esperarLista(api, mapa(creada)["tarea"] as String)
         assertEquals(200, lista.estado)
         val cuerpo = mapa(lista)
-        assertEquals(setOf("estado", "modo", "aviso", "respuesta", "consultasRestantes", "fallosRestantes"), cuerpo.keys)
+        assertEquals(setOf("estado", "modo", "aviso", "respuesta", "consultasRestantes", "fallosRestantes", "entendido"), cuerpo.keys)
         assertEquals("LISTA", cuerpo["estado"])
         assertEquals("MODELO", cuerpo["modo"])
         assertNull(cuerpo["aviso"])

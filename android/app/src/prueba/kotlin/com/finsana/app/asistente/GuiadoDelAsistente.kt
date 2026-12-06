@@ -9,6 +9,7 @@ import com.finsana.app.api.Ruta
 import com.finsana.finanzas.domain.AsistenteGuiado
 import com.finsana.finanzas.domain.ExpresionDeFecha
 import com.finsana.finanzas.domain.OpcionDeMenu
+import com.finsana.finanzas.domain.SolicitudDeHerramienta
 import java.math.BigDecimal
 
 /**
@@ -37,6 +38,9 @@ sealed interface SolicitudGuiada {
 
 /** Un importe: cadena decimal plana, hasta 12 enteros y 2 decimales, sin signo (la regla del proyecto: los importes viajan como cadena). */
 private val FORMA_DE_IMPORTE = Regex("[0-9]{1,12}(\\.[0-9]{1,2})?")
+
+/** La clave que marca un mes elegido con un botón de la conversación. */
+private const val MES_ELEGIDO = "mesElegido"
 
 private const val MAXIMO_DE_MESES = 9999
 private const val MAXIMO_DE_ANIO = 9999
@@ -84,7 +88,11 @@ private fun leerImporte(cuerpo: Map<String, Any?>): BigDecimal {
 /** Valida el cuerpo de `POST /asistente/guiado`. Solo valida: no ejecuta nada ni cambia ningún estado. */
 fun leerSolicitudGuiada(cuerpo: Map<String, Any?>?): SolicitudGuiada {
     if (cuerpo == null) throw CuerpoInvalido("El cuerpo de la solicitud no es un JSON válido")
-    sinClavesDeMas(cuerpo, setOf("opcion", "importe", "fecha"), "")
+    sinClavesDeMas(cuerpo, setOf("opcion", "importe", "fecha", MES_ELEGIDO), "")
+    if (MES_ELEGIDO in cuerpo) {
+        if (cuerpo[MES_ELEGIDO] != true) invalido(MES_ELEGIDO, "solo admite verdadero")
+        if (leerFecha(cuerpo["fecha"]) !is ExpresionDeFecha.MesCalendario) invalido(MES_ELEGIDO, "exige anio y mes")
+    }
     val nombre = cuerpo["opcion"] as? String
     val opcion = OpcionDeMenu.entries.firstOrNull { it.name == nombre } ?: invalido("opcion", "debe ser SIMULAR_GASTO, RESOLVER_FECHA o VIABILIDAD_GASTO")
     return when (opcion) {
@@ -116,10 +124,17 @@ private fun menu(asistente: AsistenteGuiado, p: Peticion): Respuesta {
 }
 
 private fun guiado(asistente: AsistenteGuiado, p: Peticion): Respuesta {
-    val texto = when (val s = leerSolicitudGuiada(p.solicitud.cuerpo)) {
-        is SolicitudGuiada.Simular -> asistente.simularGasto(s.importe, s.fecha)
-        is SolicitudGuiada.Resolver -> asistente.resolverFecha(s.fecha)
-        is SolicitudGuiada.Viabilidad -> asistente.viabilidadDeGasto(s.importe, s.fecha)
+    val solicitud = when (val s = leerSolicitudGuiada(p.solicitud.cuerpo)) {
+        is SolicitudGuiada.Simular -> SolicitudDeHerramienta.SimularGasto(s.importe, s.fecha)
+        is SolicitudGuiada.Resolver -> SolicitudDeHerramienta.ResolverFecha(s.fecha)
+        is SolicitudGuiada.Viabilidad -> SolicitudDeHerramienta.ViabilidadDeGasto(s.importe, s.fecha)
     }
-    return Respuesta.ok(cuerpoDeLista(ResultadoDeConsulta(ModoDeRespuesta.LOCAL, null, texto, null, null)))
+    // Un mes elegido con un botón sigue a una pregunta escrita: muestra «Entendí». Lo que se llena en el formulario, no.
+    val resultado = if (p.solicitud.cuerpo?.get(MES_ELEGIDO) == true) {
+        val e = asistente.entenderElegida(solicitud)
+        ResultadoDeConsulta(ModoDeRespuesta.LOCAL, null, e.respuesta, null, null, e.entendido)
+    } else {
+        ResultadoDeConsulta(ModoDeRespuesta.LOCAL, null, asistente.responder(solicitud), null, null)
+    }
+    return Respuesta.ok(cuerpoDeLista(resultado))
 }
