@@ -1,5 +1,5 @@
 import { ApiError } from '../api/http'
-import type { AvisoChat, FechaGuiada, OpcionGuiada, ResultadoChat, SolicitudGuiada } from '../api/chat'
+import type { AvisoChat, EntendidoChat, FechaGuiada, OpcionGuiada, ResultadoChat, SolicitudGuiada } from '../api/chat'
 
 /**
  * Lógica pura del MODO GUIADO del chat (Etapa 4, bloque 4.5b): el formulario, sus validaciones y qué respuestas remiten a él. Sin React ni red.
@@ -39,6 +39,8 @@ export const TEXTOS_GUIADO = {
   costoOpcional: 'Costo (opcional)',
   costoAyuda: 'Si aún no lo sabes, déjalo vacío: verás cuánto hay disponible y podrás indicarlo después.',
   indicarCosto: 'Indicar el costo',
+  corregir: 'Corregir',
+  otroMes: 'Otro mes…',
 } as const
 
 // ---- validación -------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -137,6 +139,24 @@ export const entradaParaElCosto = (m: { anio: number; mes: number }): Partial<En
   opcion: 'VIABILIDAD_GASTO', importe: '', modoFecha: 'CALENDARIO', anio: String(m.anio), mes: String(m.mes),
 })
 
+/** «Corregir»: el formulario con lo entendido. El mes va de calendario, para que no cambie si pasa el mes. Nada se calcula hasta «Consultar». */
+export const entradaParaCorregir = (e: EntendidoChat): Partial<EntradaGuiada> => ({
+  opcion: e.opcion, importe: e.importe ?? '', modoFecha: 'CALENDARIO', anio: String(e.anio ?? ''), mes: String(e.mes ?? ''),
+})
+
+/** «Otro mes…»: la herramienta y el importe puestos, y el mes por elegir. */
+export const entradaParaOtroMes = (e: EntendidoChat): Partial<EntradaGuiada> => ({
+  opcion: e.opcion, importe: e.importe ?? '', modoFecha: 'CALENDARIO', anio: '', mes: '',
+})
+
+/** Un botón de mes: se calcula en el teléfono por el modo guiado, sin gastar otra consulta. */
+export function solicitudDeMesElegido(e: EntendidoChat, m: { anio: number; mes: number }): SolicitudGuiada {
+  const comun = { fecha: { anio: m.anio, mes: m.mes }, mesElegido: true as const }
+  if (e.opcion === 'RESOLVER_FECHA') return { opcion: 'RESOLVER_FECHA', ...comun }
+  if (e.opcion === 'SIMULAR_GASTO') return { opcion: 'SIMULAR_GASTO', importe: e.importe ?? '', ...comun }
+  return e.importe === undefined ? { opcion: 'VIABILIDAD_GASTO', ...comun } : { opcion: 'VIABILIDAD_GASTO', importe: e.importe, ...comun }
+}
+
 /** Aplica una sugerencia al formulario. «Otro importe» (solo vacía el importe) no saca de «¿Cabe un gasto?». */
 export function conSugerencia(entrada: EntradaGuiada, parte: Partial<EntradaGuiada>): EntradaGuiada {
   const soloOtroImporte = parte.opcion === 'SIMULAR_GASTO' && parte.importe === '' && parte.modoFecha === undefined
@@ -148,8 +168,8 @@ export function conSugerencia(entrada: EntradaGuiada, parte: Partial<EntradaGuia
 
 /**
  * Los avisos cuyo texto dice «usa el modo guiado» (sesión vencida, sin conexión, servicio no disponible, cuota de consultas, cuota de fallos y respuesta
- * inválida del modelo). Para cada uno la pantalla ofrece un botón que lleva al modo guiado. Una prueba lee los textos de Kotlin y comprueba que son exactamente
- * los que lo mencionan.
+ * inválida del modelo). Para cada uno la pantalla ofrece un botón que lleva al modo guiado. La pregunta sin fecha tiene sus propios botones de mes. Una
+ * prueba lee los textos de Kotlin y comprueba que son exactamente los que lo mencionan.
  */
 const REMITEN_AL_MODO_GUIADO: ReadonlySet<AvisoChat> = new Set<AvisoChat>([
   'SESION', 'SIN_RED', 'SERVICIO_NO_DISPONIBLE', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'RESPUESTA_INVALIDA',

@@ -30,7 +30,7 @@ export const MAXIMO_DE_MENSAJES = 50
 export const TEXTOS = {
   titulo: 'Asistente',
   intro:
-    'Pregunta si un gasto o un plan cabría en un mes, qué pasa si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.',
+    'Pregunta si un gasto o un plan cabría en un mes, qué pasa si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada. Para indicar dinero, escribe «pesos» o $ (por ejemplo, «2027 pesos» o «$2027»); sin eso, un número como 2027 puede leerse como año.',
   privacidad: 'Tus importes no salen de tu teléfono: el servicio solo recibe tu pregunta con marcadores en lugar de cifras.',
   vacio: 'Escribe tu pregunta.',
   largo: `El mensaje supera ${LIMITE_MENSAJE} caracteres.`,
@@ -119,8 +119,8 @@ export async function consultarChat(texto: string, d: Dependencias): Promise<Res
 
 /** El tono visual de una respuesta con aviso (`null` = respuesta normal). */
 export function tonoDeAviso(aviso: AvisoChat | null): 'normal' | 'info' | 'alerta' {
-  if (aviso === null) return 'normal'
-  return aviso === 'MENSAJE_RECHAZADO' ? 'info' : 'alerta'
+  if (aviso === null || aviso === 'FUERA_DE_LISTA') return 'normal'
+  return aviso === 'MENSAJE_RECHAZADO' || aviso === 'FALTA_FECHA' ? 'info' : 'alerta'
 }
 
 /** Texto para los resultados que no son una respuesta del asistente (`null` si no hay nada que decir). */

@@ -134,12 +134,14 @@ describe('una consulta de punta a punta', () => {
 })
 
 describe('avisos', () => {
-  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA']
+  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA', 'FALTA_FECHA', 'FUERA_DE_LISTA']
 
-  it('sin aviso la respuesta es normal; el mensaje rechazado es informativo y el resto es una alerta', () => {
+  it('sin aviso la respuesta es normal; el mensaje rechazado y la falta de fecha son informativos y el resto es una alerta', () => {
     expect(tonoDeAviso(null)).toBe('normal')
     expect(tonoDeAviso('MENSAJE_RECHAZADO')).toBe('info')
-    for (const a of todos.filter((x) => x !== 'MENSAJE_RECHAZADO')) expect(tonoDeAviso(a), a).toBe('alerta')
+    expect(tonoDeAviso('FALTA_FECHA')).toBe('info')
+    expect(tonoDeAviso('FUERA_DE_LISTA')).toBe('normal')
+    for (const a of todos.filter((x) => x !== 'MENSAJE_RECHAZADO' && x !== 'FALTA_FECHA' && x !== 'FUERA_DE_LISTA')) expect(tonoDeAviso(a), a).toBe('alerta')
   })
 
   it('cada resultado que no es una respuesta tiene su texto; las respuestas y la cancelación, ninguno', () => {

@@ -192,7 +192,7 @@ describe('descripción de la pregunta en la conversación', () => {
 // ---- (5) los textos «usa el modo guiado» llevan a algo real ----------------------------------------------------------------------------------------------------------
 
 describe('los textos que dicen «modo guiado» llevan a un control real', () => {
-  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA']
+  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA', 'FALTA_FECHA', 'FUERA_DE_LISTA']
   // se cuentan solo los textos, no los comentarios del código (un comentario puede explicar el modo guiado sin ser un texto de la pantalla)
   const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const menciones = (t: string) => (sinComentarios(t).match(/modo guiado/gi) ?? []).length
@@ -210,7 +210,7 @@ describe('los textos que dicen «modo guiado» llevan a un control real', () => 
   it('exactamente los avisos cuyo texto lo menciona ofrecen el botón (7 menciones en Kotlin, 6 avisos)', () => {
     const enKotlin = menciones(avisosKotlin) + menciones(plantillasKotlin)
     expect(menciones(avisosKotlin), 'AvisosProvisionales: sesión vencida, sin conexión, servicio no disponible y límite de uso').toBe(4)
-    expect(menciones(plantillasKotlin), 'PlantillasDeRespuesta: cuota de consultas, cuota de fallos y respuesta inválida').toBe(3)
+    expect(menciones(plantillasKotlin), 'PlantillasDeRespuesta: cuota de consultas, cuota de fallos y respuesta inválida (la fecha que falta ofrece botones)').toBe(3)
     const remiten = todos.filter((a) => ofreceModoGuiado(a))
     expect(remiten.sort()).toEqual(['CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'RESPUESTA_INVALIDA', 'SERVICIO_NO_DISPONIBLE', 'SESION', 'SIN_RED'])
     // textos de Kotlin que repiten un aviso que ya tiene otro texto: solo puede haber uno (servicioNoDisponible y limiteDeUso)

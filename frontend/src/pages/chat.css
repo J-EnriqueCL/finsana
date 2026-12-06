@@ -186,6 +186,27 @@
 .chat-respuesta p.chat-costo {
   margin: var(--e-1) 0 var(--e-2);
 }
+/* Falta el mes: un botón por fila, justo bajo la pregunta. */
+.chat-meses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: var(--e-1) 0 var(--e-3);
+}
+.chat-meses .boton {
+  width: 100%;
+  min-height: 48px;
+}
+/* «Entendí»: nunca plegado. */
+.chat-entendido {
+  margin: var(--e-1) 0 var(--e-3);
+  padding: var(--e-1) 0 var(--e-1) var(--e-3);
+  border-left: 3px solid var(--asistente);
+  font-size: var(--t-sm);
+}
+.chat-entendido .boton {
+  min-height: 48px;
+}
 
 /* Entrada fija abajo, sobre la navegación. */
 .chat-abajo {

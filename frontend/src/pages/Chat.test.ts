@@ -166,7 +166,7 @@ describe('las respuestas que dicen «usa el modo guiado» ofrecen un botón que 
     { id: 1, autor: 'PERSONA', texto: 'x' },
     { id: 2, autor: 'ASISTENTE', resultado: resultado({ modo: 'LOCAL', aviso, consultasRestantes: null }) },
   ]
-  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA']
+  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA', 'FALTA_FECHA', 'FUERA_DE_LISTA']
 
   it('cada aviso que lo menciona muestra «Usar el modo guiado»; los demás no', () => {
     for (const aviso of todos) {
