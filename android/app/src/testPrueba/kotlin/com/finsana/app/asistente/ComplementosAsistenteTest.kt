@@ -74,7 +74,7 @@ class ComplementosAsistenteTest {
     private fun complemento(t: TransporteHttp, repo: RepositorioFalso, generacion: () -> Long = { 1L }): ComplementosAsistente =
         ComplementosAsistente.crear(
             transporte = t, urlBase = "https://proyecto-ficticio.supabase.co", claveApi = "sb_publishable_CLAVE_FICTICIA_DE_PRUEBA",
-            token = { "TOKEN_FICTICIO" }, renovarSesion = { false }, posicion = repo, reloj = reloj, generacion = generacion,
+            token = { "TOKEN_FICTICIO" }, renovarSesion = { false }, posicion = repo, historial = { error("sin historial") }, reloj = reloj, generacion = generacion,
         ).also { abiertos += it }
 
     private fun api(c: ComplementosAsistente) = ApiLocal(c.rutas, ControlRestrictivoPrueba.control)
@@ -124,7 +124,7 @@ class ComplementosAsistenteTest {
         val lista = esperarLista(api, mapa(creada)["tarea"] as String)
         assertEquals(200, lista.estado)
         val cuerpo = mapa(lista)
-        assertEquals(setOf("estado", "modo", "aviso", "respuesta", "consultasRestantes", "fallosRestantes"), cuerpo.keys)
+        assertEquals(setOf("estado", "modo", "aviso", "respuesta", "consultasRestantes", "fallosRestantes", "entendido"), cuerpo.keys)
         assertEquals("LISTA", cuerpo["estado"])
         assertEquals("MODELO", cuerpo["modo"])
         assertNull(cuerpo["aviso"])

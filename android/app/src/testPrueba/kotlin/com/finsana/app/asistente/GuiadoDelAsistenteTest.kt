@@ -9,9 +9,13 @@ import com.finsana.app.prueba.RespuestaHttp
 import com.finsana.app.prueba.SolicitudHttp
 import com.finsana.app.prueba.TransporteHttp
 import com.finsana.finanzas.domain.AsistenteGuiado
+import com.finsana.finanzas.domain.CategoriaMovimiento
 import com.finsana.finanzas.domain.ExpresionDeFecha.EnMeses
 import com.finsana.finanzas.domain.ExpresionDeFecha.MesCalendario
+import com.finsana.finanzas.domain.FuenteDeHistorial
 import com.finsana.finanzas.domain.HerramientasDeLectura
+import com.finsana.finanzas.domain.HistorialParaProyeccion
+import com.finsana.finanzas.domain.MesDeHistorial
 import com.finsana.finanzas.domain.PlantillasDeRespuesta
 import com.finsana.finanzas.domain.PosicionActual
 import com.finsana.finanzas.domain.PosicionPatrimonial
@@ -29,6 +33,8 @@ import java.io.IOException
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.ExecutorService
@@ -81,20 +87,37 @@ class GuiadoDelAsistenteTest {
         abiertos.forEach { it.cerrar() }
     }
 
-    private fun entorno(conDatos: Boolean = true): Entorno {
+    /** Historial en memoria: [meses] meses cerrados iguales antes de noviembre de 2026 (ingresos 10000, vivienda 6000), con la posición de la prueba. */
+    private class HistorialFalso(private val posicion: PosicionPatrimonial, private val meses: Int) : FuenteDeHistorial {
+        val pedidos: MutableList<YearMonth> = Collections.synchronizedList(mutableListOf())
+        override fun leer(mesActual: YearMonth): HistorialParaProyeccion {
+            pedidos += mesActual
+            fun mes(m: YearMonth) = MesDeHistorial(m, BigDecimal("10000"), mapOf(CategoriaMovimiento.VIVIENDA to BigDecimal("6000")), BigDecimal.ZERO)
+            return HistorialParaProyeccion(
+                posicion, LocalDate.of(2026, 11, 1), (meses downTo 1).map { mes(mesActual.minusMonths(it.toLong())) },
+                if (meses < 3) listOf(mesActual.minusMonths(meses + 1L)) else emptyList(),
+                MesDeHistorial(mesActual, BigDecimal.ZERO, emptyMap(), BigDecimal.ZERO),
+            )
+        }
+    }
+
+    private fun entorno(conDatos: Boolean = true, historial: FuenteDeHistorial = HistorialFalso(posicion, 3)): Entorno {
         val repo = RepositorioFalso(posicion, conDatos)
         val transporte = TransporteProhibido()
         val redes = RedesContadas()
         val c = ComplementosAsistente.crear(
             transporte = transporte, urlBase = "https://proyecto-ficticio.supabase.co", claveApi = "sb_publishable_CLAVE_FICTICIA_DE_PRUEBA",
-            token = { "TOKEN_FICTICIO" }, renovarSesion = { false }, posicion = repo, reloj = reloj, generacion = { 1L }, redes = redes,
+            token = { "TOKEN_FICTICIO" }, renovarSesion = { false }, posicion = repo, historial = historial, reloj = reloj, generacion = { 1L }, redes = redes,
         ).also { abiertos += it }
         return Entorno(repo, transporte, redes, ApiLocal(c.rutas, ControlRestrictivoPrueba.control), c)
     }
 
     /** El asistente con las mismas piezas reales, para comparar el texto que sale por la ruta. */
-    private fun esperado(conDatos: Boolean = true) = AsistenteGuiado(
-        HerramientasDeLectura(ResolutorDeFechas(reloj, ComplementosAsistente.ZONA_DE_NEGOCIO), SimuladorDeGasto(), FuentePosicionDeCuenta(RepositorioFalso(posicion, conDatos))),
+    private fun esperado(conDatos: Boolean = true, meses: Int = 3) = AsistenteGuiado(
+        HerramientasDeLectura(
+            ResolutorDeFechas(reloj, ComplementosAsistente.ZONA_DE_NEGOCIO), SimuladorDeGasto(), HistorialFalso(posicion, meses),
+            FuentePosicionDeCuenta(RepositorioFalso(posicion, conDatos)),
+        ),
         PlantillasDeRespuesta(),
     )
 
@@ -116,12 +139,12 @@ class GuiadoDelAsistenteTest {
     // ---- el menú -------------------------------------------------------------------------------------------------------------------
 
     @Test
-    fun `el menu lista las dos opciones del asistente guiado`() {
+    fun `el menu lista las tres opciones del asistente guiado`() {
         val e = entorno()
         val r = e.api.manejar(s("GET", "/asistente/menu"))
         assertEquals(200, r.estado)
         assertEquals(
-            mapOf("opciones" to listOf(mapOf("codigo" to "SIMULAR_GASTO", "titulo" to "Simular un gasto"), mapOf("codigo" to "RESOLVER_FECHA", "titulo" to "Resolver una fecha"))),
+            mapOf("opciones" to listOf(mapOf("codigo" to "SIMULAR_GASTO", "titulo" to "Simular un gasto"), mapOf("codigo" to "RESOLVER_FECHA", "titulo" to "Resolver una fecha"), mapOf("codigo" to "VIABILIDAD_GASTO", "titulo" to "¿Cabe un gasto?"))),
             mapa(r),
         )
         assertTrue(Json.escribir(mapa(r)).contains("SIMULAR_GASTO"))
@@ -182,6 +205,60 @@ class GuiadoDelAsistenteTest {
         for (importe in listOf("0.01", "5000", "5000.5", "999999999999.99")) assertEquals(importe, 200, guiado(e, simular(importe, meses(0))).estado)
         for (n in listOf(0, 9999)) assertEquals("meses $n", 200, guiado(e, resolver(meses(n))).estado)
         for ((a, m) in listOf(1 to 1, 9999 to 12, 2027 to 3)) assertEquals("$a-$m", 200, guiado(e, resolver(calendario(a, m))).estado)
+    }
+
+    // ---- viabilidad de un gasto --------------------------------------------------------------------------------------------------------------------------
+
+    private fun viabilidad(fecha: Any?, importe: String? = null) =
+        mapOf<String, Any?>("opcion" to "VIABILIDAD_GASTO", "fecha" to fecha) + (importe?.let { mapOf("importe" to it) } ?: emptyMap())
+
+    @Test
+    fun `sin costo informa lo disponible y pide el costo con el mes ya resuelto`() {
+        val e = entorno()
+        val r = guiado(e, viabilidad(meses(1)))
+        assertEquals(200, r.estado)
+        assertEquals(setOf("estado", "modo", "aviso", "respuesta", "consultasRestantes", "fallosRestantes", "pideCosto"), mapa(r).keys)
+        assertEquals(mapOf("anio" to 2026, "mes" to 12), mapa(r)["pideCosto"])
+        assertEquals(esperado().viabilidadDeGasto(null, EnMeses(1)).lineas, lineasDe(r))
+        assertTrue(e.transporte.llamadas.isEmpty())
+        assertEquals(0, e.redes.trabajos)
+    }
+
+    @Test
+    fun `con costo da el veredicto con el texto del nucleo y ya no pide nada`() {
+        val e = entorno()
+        val r = guiado(e, viabilidad(calendario(2026, 12), "5000.00"))
+        assertEquals(200, r.estado)
+        assertFalse("pideCosto" in mapa(r).keys)
+        assertEquals(esperado().viabilidadDeGasto(BigDecimal("5000.00"), MesCalendario(2026, 12)).lineas, lineasDe(r))
+        assertTrue(lineasDe(r)[0].startsWith("Con tus datos, este gasto"))
+    }
+
+    @Test
+    fun `con menos de tres meses cerrados no hay veredicto ni se pide el costo`() {
+        val e = entorno(historial = HistorialFalso(posicion, 2))
+        for (cuerpo in listOf(viabilidad(meses(1)), viabilidad(meses(1), "10.00"))) {
+            val r = guiado(e, cuerpo)
+            assertEquals(200, r.estado)
+            assertFalse("pideCosto" in mapa(r).keys)
+            assertEquals(esperado(meses = 2).viabilidadDeGasto(null, EnMeses(1)).lineas, lineasDe(r))
+            assertTrue(lineasDe(r)[0].startsWith("Todavía no puedo proyectar"))
+        }
+    }
+
+    @Test
+    fun `el costo mal escrito o una fecha mal formada son 400 y no leen el historial`() {
+        val h = HistorialFalso(posicion, 3)
+        val e = entorno(historial = h)
+        val malos = listOf(
+            viabilidad(meses(1), "0"), viabilidad(meses(1), "-5"), viabilidad(meses(1), "5,000"), viabilidad(meses(1), ""),
+            viabilidad(meses(1)) + mapOf("importe" to null), viabilidad(meses(1)) + mapOf("importe" to BigDecimal(5)),
+            viabilidad(meses(1)) + mapOf("destino" to "x"), viabilidad(null),
+        )
+        for (cuerpo in malos) assertEquals(cuerpo.toString(), 400, guiado(e, cuerpo).estado)
+        assertTrue(h.pedidos.isEmpty())
+        assertEquals(200, guiado(e, viabilidad(meses(25))).estado) // fuera de horizonte: texto del resolutor, sin leer
+        assertTrue(h.pedidos.isEmpty())
     }
 
     // ---- (a) nunca usa la red ni las tareas, y solo lee -------------------------------------------------------------------------------------------

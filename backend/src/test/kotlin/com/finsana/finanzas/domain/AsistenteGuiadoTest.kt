@@ -21,18 +21,18 @@ class AsistenteGuiadoTest {
     private var lecturas = 0
 
     private fun asistente(pos: PosicionPatrimonial? = posicion()) =
-        AsistenteGuiado(HerramientasDeLectura(resolutor, SimuladorDeGasto()) { lecturas++; pos }, plantillas)
+        AsistenteGuiado(HerramientasDeLectura(resolutor, SimuladorDeGasto(), { error("sin historial") }) { lecturas++; pos }, plantillas)
 
     @Test
-    fun `el menu ofrece solo las dos opciones de la lista cerrada`() {
+    fun `el menu ofrece solo las tres opciones de la lista cerrada`() {
         val menu = asistente().menu()
-        assertEquals(listOf(OpcionDeMenu.SIMULAR_GASTO, OpcionDeMenu.RESOLVER_FECHA), menu)
-        assertEquals(listOf("Simular un gasto", "Resolver una fecha"), menu.map { it.titulo })
+        assertEquals(listOf(OpcionDeMenu.SIMULAR_GASTO, OpcionDeMenu.RESOLVER_FECHA, OpcionDeMenu.VIABILIDAD_GASTO), menu)
+        assertEquals(listOf("Simular un gasto", "Resolver una fecha", "¿Cabe un gasto?"), menu.map { it.titulo })
     }
 
     @Test
     fun `simular un gasto da la misma respuesta que la plantilla`() {
-        val herramientas = HerramientasDeLectura(resolutor, SimuladorDeGasto()) { posicion() }
+        val herramientas = HerramientasDeLectura(resolutor, SimuladorDeGasto(), { error("sin historial") }) { posicion() }
         val esperado = plantillas.redactar(herramientas.ejecutar(SolicitudDeHerramienta.SimularGasto(bd("3000"), EnMeses(2))))
         assertEquals(esperado, asistente().simularGasto(bd("3000"), EnMeses(2)))
     }
@@ -99,7 +99,8 @@ class AsistenteGuiadoTest {
         assertEquals(
             setOf(
                 "menu", "responder", "simularGasto", "resolverFecha", "fueraDeLista", "mensajeRechazado", "cuotaAgotada",
-                "respuestaInvalidaDelModelo",
+                "respuestaInvalidaDelModelo", "viabilidadDeGasto",
+                "faltaFecha", "entender", "entenderElegida", // solo redacta: pide la fecha que la pregunta no dice
             ),
             publicos,
         )

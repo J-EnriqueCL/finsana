@@ -18,11 +18,32 @@ export type AvisoChat =
   | 'SESION'
   | 'SERVICIO_NO_DISPONIBLE'
   | 'RESPUESTA_INVALIDA'
+  | 'FALTA_FECHA'
+  | 'FUERA_DE_LISTA'
 
 export interface TextoChat {
   lineas: string[]
   supuestos: string[]
   descargo: string
+}
+
+export interface MesOfrecido {
+  etiqueta: string
+  anio: number
+  mes: number
+}
+
+/** Lo que el teléfono entendió de la pregunta. Las líneas ya vienen redactadas; el resto sirve para corregir o elegir el mes. */
+export interface EntendidoChat {
+  opcion: OpcionGuiada
+  importe?: string
+  /** Sin `anio` ni `mes`: falta el mes y hay que elegirlo. */
+  anio?: number
+  mes?: number
+  lineas: string[]
+  /** Tras cuántas líneas de la respuesta va el bloque. */
+  despuesDe: number
+  opcionesDeMes: MesOfrecido[]
 }
 
 export interface ResultadoChat {
@@ -32,6 +53,9 @@ export interface ResultadoChat {
   respuesta: TextoChat
   consultasRestantes: number | null
   fallosRestantes: number | null
+  /** Solo cuando la respuesta pide el costo de un gasto: el mes ya resuelto por el calendario del teléfono. */
+  pideCosto?: { anio: number; mes: number }
+  entendido?: EntendidoChat
 }
 
 /** `200` con la respuesta ya lista (mensaje rechazado en el teléfono) o `202` con la tarea a consultar. */
@@ -48,7 +72,7 @@ export const consultarTarea = (tarea: string) => get<EstadoTarea>(`/asistente/me
 
 // ---- modo guiado (sin red: no sale nada del teléfono; funciona con la cuota agotada o sin conexión) ----------------------------------------------------
 
-export type OpcionGuiada = 'SIMULAR_GASTO' | 'RESOLVER_FECHA'
+export type OpcionGuiada = 'SIMULAR_GASTO' | 'RESOLVER_FECHA' | 'VIABILIDAD_GASTO'
 
 export interface OpcionDeMenu {
   codigo: OpcionGuiada
@@ -63,7 +87,15 @@ export interface MenuGuiado {
 export type FechaGuiada = { meses: number } | { anio: number; mes: number }
 
 /** El importe viaja como CADENA decimal (regla del proyecto), nunca como número. */
-export type SolicitudGuiada = { opcion: 'SIMULAR_GASTO'; importe: string; fecha: FechaGuiada } | { opcion: 'RESOLVER_FECHA'; fecha: FechaGuiada }
+export type SolicitudGuiada = (
+  | { opcion: 'SIMULAR_GASTO'; importe: string; fecha: FechaGuiada }
+  | { opcion: 'RESOLVER_FECHA'; fecha: FechaGuiada }
+  /** Sin `importe` el teléfono informa lo disponible y pide el costo. */
+  | { opcion: 'VIABILIDAD_GASTO'; importe?: string; fecha: FechaGuiada }
+) & {
+  /** Solo en los botones de mes de la conversación: la respuesta muestra «Entendí». */
+  mesElegido?: true
+}
 
 export const menuGuiado = () => get<MenuGuiado>('/asistente/menu')
 

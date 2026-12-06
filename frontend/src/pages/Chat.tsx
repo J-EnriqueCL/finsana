@@ -1,30 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ApiError } from '../api/http'
 import { consultaGuiada, consultarTarea, iniciarConsulta, menuGuiado } from '../api/chat'
-import type { OpcionDeMenu, ResultadoChat } from '../api/chat'
+import type { EntendidoChat, MesOfrecido, OpcionDeMenu, ResultadoChat } from '../api/chat'
 import { Cargando } from '../components/ui'
 import { Hoja } from '../components/Hoja'
 import { IconoAsistente, IconoAtras, IconoCierre, IconoEnviar } from '../components/Iconos'
 import { Chip, ControlSegmentado, TarjetaDeEleccion } from '../diseno/componentes'
 import { useVolver } from '../util/useVolver'
 import { LIMITE_MENSAJE, TEXTOS, conRespuesta, consultarChat, consultasRestantes, textoDeValidacion, tonoDeAviso, validarTexto } from '../util/chat'
-import type { MensajeChat } from '../util/chat'
+import type { MensajeChat, ResultadoConsulta } from '../util/chat'
 import {
-  ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, MESES_DEL_ANIO, TEXTOS_GUIADO, consultarGuiado, descripcionDeSolicitud, ofreceModoGuiado, validarEntradaGuiada,
+  ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, MESES_DEL_ANIO, TEXTOS_GUIADO, conSugerencia, consultarGuiado, descripcionDeSolicitud, entradaParaCorregir,
+  entradaParaElCosto, entradaParaOtroMes, ofreceModoGuiado, solicitudDeMesElegido, validarEntradaGuiada,
 } from '../util/chatGuiado'
 import type { EntradaGuiada, ErroresGuiado } from '../util/chatGuiado'
 import './chat.css'
 
 /**
  * Chat financiero (Etapa 4, SOLO variante `prueba`, capacidad `asistente`): la persona escribe una pregunta, el teléfono oculta sus importes, consulta al
- * servicio y responde con plantillas fijas (el modelo nunca ve una cifra de la persona). Responde solo sobre simular un gasto y resolver fechas. La
- * conversación va al centro y la entrada abajo; el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
+ * servicio y responde con plantillas fijas (el modelo nunca ve una cifra de la persona). Responde solo sobre si un gasto cabría en un mes, simular un gasto
+ * y resolver fechas. La conversación va al centro y la entrada abajo; el «Modo guiado» es una hoja con un formulario que funciona sin conexión, sin límite y sin enviar nada fuera
  * del teléfono. Las sugerencias solo abren ese formulario ya rellenado. Los textos son PROVISIONALES. Nada se guarda en el navegador: la conversación vive en
  * la memoria de esta pantalla y nada se escribe en la consola.
  */
 
 /** Lo que una sugerencia deja ya rellenado en el modo guiado. Nada se envía hasta que la persona pulsa «Consultar». */
 export const SUGERENCIAS: ReadonlyArray<readonly [string, Partial<EntradaGuiada>]> = [
+  ['¿Cabe un gasto el mes que entra?', { opcion: 'VIABILIDAD_GASTO', importe: '', modoFecha: 'MESES', meses: '1' }],
   ['Simular un gasto', { opcion: 'SIMULAR_GASTO', importe: '', modoFecha: 'MESES', meses: '1' }],
   ['¿Qué mes será en 3 meses?', { opcion: 'RESOLVER_FECHA', modoFecha: 'MESES', meses: '3' }],
 ]
@@ -33,16 +36,66 @@ export const SIGUIENTES: ReadonlyArray<readonly [string, Partial<EntradaGuiada>]
   ['Otro mes', { meses: '', mes: '', anio: '' }],
 ]
 
-/** Una respuesta del asistente: la primera línea destacada, el resto, los supuestos plegados y el descargo, que siempre va a la vista. El texto no cambia. */
-function Respuesta({ r }: { r: ResultadoChat }) {
+/** Lo que se puede hacer desde la ÚLTIMA respuesta; las anteriores no llevan controles. */
+interface AccionesDeRespuesta {
+  alIndicarCosto?: () => void
+  alCorregir?: () => void
+  alElegirMes?: (mes: MesOfrecido) => void
+  alOtroMes?: () => void
+}
+
+/**
+ * Una respuesta del asistente: la primera línea destacada, el resto, los supuestos plegados y el descargo, que siempre va a la vista. El texto no cambia.
+ * Si falta el costo, el botón para indicarlo va dentro de la respuesta, justo antes de la pregunta que lo pide. Si falta el mes, los botones van justo
+ * después de la pregunta. «Entendí» va donde indica el teléfono, con «Corregir».
+ */
+function Respuesta({ r, alIndicarCosto, alCorregir, alElegirMes, alOtroMes }: { r: ResultadoChat } & AccionesDeRespuesta) {
   const tono = tonoDeAviso(r.aviso)
+  const e = r.entendido
+  const pregunta = r.respuesta.lineas.findIndex((l) => l.startsWith('¿'))
+  const total = r.respuesta.lineas.length
+  const botonDelCosto = alIndicarCosto !== undefined && (
+    <p className="chat-costo">
+      <button type="button" className="boton" data-indicar-costo onClick={alIndicarCosto}>
+        {TEXTOS_GUIADO.indicarCosto}
+      </button>
+    </p>
+  )
+  const botonesDeMes = e !== undefined && e.opcionesDeMes.length > 0 && alElegirMes !== undefined && (
+    <div className="chat-meses" data-elegir-mes>
+      {e.opcionesDeMes.map((m) => (
+        <button key={m.etiqueta} type="button" className="boton secundario" data-mes-elegido aria-label={m.etiqueta.replace(' · ', ', ')} onClick={() => alElegirMes(m)}>
+          {m.etiqueta}
+        </button>
+      ))}
+      <button type="button" className="boton secundario" data-otro-mes onClick={alOtroMes}>
+        {TEXTOS_GUIADO.otroMes}
+      </button>
+    </div>
+  )
+  const bloque = e !== undefined && (
+    <div className="chat-entendido" data-entendido>
+      {e.lineas.map((l, i) => (
+        <p key={i}>{l}</p>
+      ))}
+      {alCorregir !== undefined && e.mes !== undefined && (
+        <button type="button" className="boton secundario" data-corregir onClick={alCorregir}>
+          {TEXTOS_GUIADO.corregir}
+        </button>
+      )}
+    </div>
+  )
   return (
     <div className={`chat-respuesta chat-${tono}`} data-aviso={r.aviso ?? undefined} data-modo={r.modo}>
       {r.respuesta.lineas.map((l, i) => (
-        <p key={i} className={i === 0 ? 'chat-principal' : undefined}>
-          {l}
-        </p>
+        <Fragment key={i}>
+          {i === pregunta && botonDelCosto}
+          <p className={i === 0 ? 'chat-principal' : undefined}>{l}</p>
+          {i === 0 && botonesDeMes}
+          {e !== undefined && i === Math.min(e.despuesDe, total) - 1 && bloque}
+        </Fragment>
       ))}
+      {pregunta < 0 && botonDelCosto}
       {r.respuesta.supuestos.length > 0 && (
         <details className="chat-plegado">
           <summary>Supuestos ({r.respuesta.supuestos.length})</summary>
@@ -94,10 +147,10 @@ export function GuiadoVista({ opciones, errorDeMenu, entrada, errores, enviando,
           ))}
         </fieldset>
       )}
-      {entrada.opcion === 'SIMULAR_GASTO' && (
+      {entrada.opcion !== 'RESOLVER_FECHA' && (
         <div className="chat-campos">
           <label htmlFor="guiado-importe" className="chat-etiqueta">
-            Importe
+            {entrada.opcion === 'VIABILIDAD_GASTO' ? TEXTOS_GUIADO.costoOpcional : 'Importe'}
           </label>
           <input
             id="guiado-importe"
@@ -110,6 +163,7 @@ export function GuiadoVista({ opciones, errorDeMenu, entrada, errores, enviando,
             aria-describedby={errores.importe !== undefined ? 'guiado-importe-error' : undefined}
             disabled={enviando}
           />
+          {entrada.opcion === 'VIABILIDAD_GASTO' && <p className="nota">{TEXTOS_GUIADO.costoAyuda}</p>}
           {errores.importe !== undefined && (
             <p id="guiado-importe-error" className="chat-error" role="alert">
               {errores.importe}
@@ -197,13 +251,14 @@ export interface ChatVistaProps {
   alVolver?: () => void
   /** Abre el modo guiado, opcionalmente ya rellenado. */
   alAbrirGuiado?: (parte?: Partial<EntradaGuiada>) => void
+  alElegirMes?: (entendido: EntendidoChat, mes: MesOfrecido) => void
   alCerrarGuiado?: () => void
   /** La hoja del modo guiado está abierta si llega `guiado`. */
   guiado?: GuiadoVistaProps
 }
 
 /** La vista del chat, sin estado ni red (se prueba renderizada en el servidor). */
-export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarTexto, alEnviar, alVolver, alAbrirGuiado = () => undefined, alCerrarGuiado = () => undefined, guiado }: ChatVistaProps) {
+export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarTexto, alEnviar, alVolver, alAbrirGuiado = () => undefined, alElegirMes = () => undefined, alCerrarGuiado = () => undefined, guiado }: ChatVistaProps) {
   const restantes = consultasRestantes(mensajes)
   const enviando = pendiente !== null
   const caracteres = Array.from(texto).length
@@ -214,7 +269,18 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
   const ultimo = mensajes.length > 0 ? mensajes[mensajes.length - 1] : null
   const remiteAlModoGuiado = !enviando && ultimo !== null && ultimo.autor === 'ASISTENTE' && ofreceModoGuiado(ultimo.resultado.aviso)
   const vacio = mensajes.length === 0 && !enviando
-  const siguientes = !enviando && !remiteAlModoGuiado && ultimo !== null && ultimo.autor === 'ASISTENTE'
+  // Solo se ofrece seguir desde un resultado: ni fuera de la lista, ni sin fecha, ni tras un rechazo o un fallo.
+  const siguientes = !enviando && ultimo !== null && ultimo.autor === 'ASISTENTE' && ultimo.resultado.aviso === null
+  const costoPendiente = !enviando && ultimo !== null && ultimo.autor === 'ASISTENTE' ? ultimo.resultado.pideCosto : undefined
+  const acciones = (r: ResultadoChat): AccionesDeRespuesta => {
+    const e = r.entendido
+    return {
+      alIndicarCosto: costoPendiente !== undefined ? () => alAbrirGuiado(entradaParaElCosto(costoPendiente)) : undefined,
+      alCorregir: e?.mes !== undefined ? () => alAbrirGuiado(entradaParaCorregir(e)) : undefined,
+      alElegirMes: e !== undefined ? (mes) => alElegirMes(e, mes) : undefined,
+      alOtroMes: e !== undefined ? () => alAbrirGuiado(entradaParaOtroMes(e)) : undefined,
+    }
+  }
   const chips = (lista: typeof SUGERENCIAS) => (
     <div className="chat-sugerencias">
       {lista.map(([rotulo, parte]) => (
@@ -256,7 +322,9 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
         {mensajes.map((m) => (
           <li key={m.id} className={`chat-mensaje chat-${m.autor.toLowerCase()}`}>
             {m.autor === 'PERSONA' && <p className="chat-persona-texto">{m.texto}</p>}
-            {m.autor === 'ASISTENTE' && <Respuesta r={m.resultado} />}
+            {m.autor === 'ASISTENTE' && (
+              <Respuesta r={m.resultado} {...(m === ultimo && !enviando ? acciones(m.resultado) : {})} />
+            )}
             {m.autor === 'AVISO' && <p className="chat-aviso-texto" role="status">{m.texto}</p>}
           </li>
         ))}
@@ -281,7 +349,7 @@ export function ChatVista({ mensajes, pendiente, texto, errorDeTexto, alCambiarT
           </button>
         </p>
       )}
-      {siguientes && chips(SIGUIENTES)}
+      {siguientes && costoPendiente === undefined && chips(SIGUIENTES)}
 
       <div className="chat-abajo">
         {errorDeTexto !== null && (
@@ -356,9 +424,17 @@ export function Chat() {
     }
   }, [])
 
-  // Lo último de la conversación queda a la vista, sobre la entrada.
+  // Mientras se consulta se ve la pregunta, al final. Al llegar la respuesta se muestra desde su primera línea (el veredicto), bajo la barra superior: con
+  // letra grande una respuesta larga obligaba a subir. Si es corta, el navegador no puede pasar del final y se ve igual que antes.
   useEffect(() => {
-    if (mensajes.length > 0 || pendiente !== null) window.scrollTo(0, document.documentElement.scrollHeight)
+    if (mensajes.length === 0 && pendiente === null) return
+    const ultima = pendiente === null ? document.querySelector('.chat-lista > li:last-child') : null
+    if (ultima === null) {
+      window.scrollTo(0, document.documentElement.scrollHeight)
+      return
+    }
+    const barra = document.querySelector<HTMLElement>('.barra')?.offsetHeight ?? 0
+    window.scrollTo(0, ultima.getBoundingClientRect().top + window.scrollY - barra - 8)
   }, [mensajes, pendiente])
 
   // El menú del modo guiado se pide la primera vez que se abre (es local: no usa la red).
@@ -420,6 +496,23 @@ export function Chat() {
     setPendiente(null)
   }
 
+  /** Un botón de mes: la elección aparece en la conversación y se calcula en el teléfono. */
+  const elegirMes = async (entendido: EntendidoChat, mes: MesOfrecido) => {
+    if (pendiente !== null) return
+    setPendiente(mes.etiqueta)
+    let resultado: ResultadoConsulta
+    try {
+      resultado = { tipo: 'RESPUESTA', resultado: await consultaGuiada(solicitudDeMesElegido(entendido, mes)) }
+    } catch (e) {
+      resultado = { tipo: 'ERROR', codigo: e instanceof ApiError ? e.codigo : 'DESCONOCIDO' }
+    }
+    if (!activo.current) return
+    const id = siguienteId.current
+    siguienteId.current += 2
+    setMensajes((previos) => conRespuesta(previos, mes.etiqueta, resultado, id))
+    setPendiente(null)
+  }
+
   return (
     <ChatVista
       mensajes={mensajes}
@@ -433,10 +526,11 @@ export function Chat() {
       alEnviar={() => void enviar()}
       alVolver={volver}
       alAbrirGuiado={(parte) => {
-        if (parte) setEntrada((e) => ({ ...e, ...parte }))
+        if (parte) setEntrada((e) => conSugerencia(e, parte))
         setErrores({})
         setGuiadoAbierto(true)
       }}
+      alElegirMes={(entendido, mes) => void elegirMes(entendido, mes)}
       alCerrarGuiado={() => setGuiadoAbierto(false)}
       guiado={
         guiadoAbierto

@@ -64,6 +64,13 @@ try {
     await esperarCuentaAbierta('la pantalla de datos', 30000)
     S.p = await conectarPrueba()
     await p().esperarTexto(BIENVENIDA, 20000)
+    // La app de prueba conserva el tema que dejó otro guion (p. ej. `tema-prueba` lo deja en «oscuro»); este guion supone que sigue al sistema. Se devuelve a
+    // «sistema» por el MISMO canal que usa la pantalla de apariencia, sin tocar archivos.
+    if ((await js("document.documentElement.getAttribute('data-tema')")) !== null) {
+      await js("window.finsanaApariencia.postMessage('sistema'); document.documentElement.removeAttribute('data-tema'); 1")
+      console.log('      el tema guardado no era «sistema»: se devolvió a «sistema» por el canal de la app')
+      await dormir(500)
+    }
     const m = await js("({ oscuro: matchMedia('(prefers-color-scheme: dark)').matches, quieto: matchMedia('(prefers-reduced-motion: reduce)').matches, fondo: getComputedStyle(document.body).backgroundColor })")
     console.log('      ' + JSON.stringify(m))
     afirmar(m.oscuro === (MODO === 'oscuro'), 'el tema no sigue al sistema: ' + JSON.stringify(m))

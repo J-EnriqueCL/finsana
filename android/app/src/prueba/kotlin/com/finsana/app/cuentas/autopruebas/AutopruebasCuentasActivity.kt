@@ -31,6 +31,7 @@ class AutopruebasCuentasActivity : Activity() {
         when (intent?.getStringExtra("modo")) {
             "transporte-falso" -> {
                 SesionPrueba.iniciar(applicationContext)
+                TransporteFalso.respuestasDelAsistente = ProxyAsistenteSimulado
                 VariantePrueba.transporteDePrueba = TransporteFalso
                 TransporteFalso.registro.clear()
                 Log.i(ETIQUETA, "Transporte de Supabase simulado instalado")

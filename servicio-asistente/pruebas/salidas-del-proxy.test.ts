@@ -14,5 +14,7 @@ test('las salidas con mes y anio llevan anio y mes (y ningun meses); las demas, 
   assert.deepEqual(por('marzo de 2027').parametros, { importe: '{IMPORTE_1}', anio: '2027', mes: '3' })
   assert.deepEqual(por('mes sin anio'), { herramienta: 'fuera_de_lista', parametros: {} })
   assert.deepEqual(por('dentro de 4 meses').parametros, { importe: '{IMPORTE_1}', meses: '4' })
-  assert.equal(s.length, 10)
+  assert.deepEqual(por('viabilidad sin costo'), { herramienta: 'viabilidad_gasto', parametros: { meses: '1' } })
+  assert.deepEqual(por('viabilidad con costo').parametros, { importe: '{IMPORTE_1}', anio: '2027', mes: '7' })
+  assert.equal(s.length, 12)
 })

@@ -4,7 +4,10 @@ import com.finsana.finanzas.domain.AsistenteGuiado
 import com.finsana.finanzas.domain.ExpresionDeFecha.EnMeses
 import com.finsana.finanzas.domain.ExpresionDeFecha.MesCalendario
 import com.finsana.finanzas.domain.ExtractorDeImportes
+import com.finsana.finanzas.domain.FuenteDeHistorial
 import com.finsana.finanzas.domain.FuenteDePosicionActual
+import com.finsana.finanzas.domain.HistorialParaProyeccion
+import com.finsana.finanzas.domain.MesDeHistorial
 import com.finsana.finanzas.domain.HerramientasDeLectura
 import com.finsana.finanzas.domain.InterpreteDeLlamadaPropuesta
 import com.finsana.finanzas.domain.MotivoCuotaAgotada
@@ -24,6 +27,8 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -45,8 +50,8 @@ class OrquestadorDeConsultaTest {
         cuotasPrevistas = BigDecimal.ZERO,
     )
 
-    private fun asistenteCon(fuente: FuenteDePosicionActual) = AsistenteGuiado(
-        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), fuente),
+    private fun asistenteCon(historial: FuenteDeHistorial = FuenteDeHistorial { error("sin historial") }, fuente: FuenteDePosicionActual) = AsistenteGuiado(
+        HerramientasDeLectura(ResolutorDeFechas(reloj, ZoneId.of("America/Mazatlan")), SimuladorDeGasto(), historial, fuente),
         PlantillasDeRespuesta(),
     )
 
@@ -116,12 +121,41 @@ class OrquestadorDeConsultaTest {
         assertNull(r.aviso)
     }
 
+    /** Tres meses cerrados ficticios, para que la pregunta escrita llegue hasta una proyección. */
+    private val historialDeTresMeses = FuenteDeHistorial { actual ->
+        fun mes(m: YearMonth, ingresos: String) = MesDeHistorial(m, BigDecimal(ingresos), emptyMap(), BigDecimal.ZERO)
+        HistorialParaProyeccion(
+            posicion, LocalDate.of(2026, 11, 20), (3 downTo 1).map { mes(actual.minusMonths(it.toLong()), "10000") }, emptyList(), mes(actual, "0"),
+        )
+    }
+
     @Test
-    fun `fuera de lista del modelo da la plantilla de fuera de lista, como respuesta normal`() {
+    fun `una pregunta escrita sobre un viaje llega a la proyeccion y pide el costo`() {
+        val a = asistenteCon(historialDeTresMeses) { posicion }
+        val cliente = ClienteFalso { propuesta("viabilidad_gasto", "meses" to "1") }
+        val r = orquestador(cliente, a).consultar("¿es posible viajar a Miami el mes que entra?")
+        assertEquals(listOf("¿es posible viajar a Miami el mes que entra?"), cliente.enviados)
+        assertEquals(a.viabilidadDeGasto(null, EnMeses(1)), r.respuesta)
+        assertEquals(YearMonth.of(2026, 12), r.respuesta.pideCosto)
+        assertNull(r.aviso)
+    }
+
+    @Test
+    fun `viabilidad con costo escrito usa el importe REAL y manda solo el marcador`() {
+        val a = asistenteCon(historialDeTresMeses) { posicion }
+        val cliente = ClienteFalso { propuesta("viabilidad_gasto", "importe" to "{IMPORTE_1}", "meses" to "1") }
+        val r = orquestador(cliente, a).consultar("¿Es posible un viaje de 5,000 el mes que entra?")
+        assertEquals(listOf("¿Es posible un viaje de {IMPORTE_1} el mes que entra?"), cliente.enviados)
+        assertEquals(a.viabilidadDeGasto(BigDecimal(5000), EnMeses(1)), r.respuesta)
+        assertNull(r.respuesta.pideCosto)
+    }
+
+    @Test
+    fun `fuera de lista del modelo da la plantilla de fuera de lista, con su aviso`() {
         val cliente = ClienteFalso { propuesta("fuera_de_lista") }
         val r = orquestador(cliente).consultar("¿Cómo está el clima hoy?")
         assertEquals(asistente.fueraDeLista(), r.respuesta)
-        assertNull(r.aviso)
+        assertEquals(AvisoDelAsistente.FUERA_DE_LISTA, r.aviso)
         assertEquals(ModoDeRespuesta.MODELO, r.modo)
     }
 
@@ -249,16 +283,17 @@ class OrquestadorDeConsultaTest {
     fun `ningun importe real sale del telefono en 30 preguntas con los 5 formatos`() {
         val formatos = listOf("5000", "5,000", "\$5000", "\$5,000", "5k")
         val plantillas = listOf(
-            "¿Puedo gastar %s dentro de 2 meses?",
-            "Quiero gastar %s este mes, ¿qué pasa?",
-            "¿Qué pasa si gasto %s en marzo de 2027?",
-            "Si gasto %s dentro de 6 meses, ¿cómo quedo?",
-            "¿Me alcanza para %s dentro de 3 meses?",
-            "Simula un gasto de %s para diciembre de 2026",
+            // La propuesta simulada dice siempre «2 meses»: el teléfono calcula el mes que dice la pregunta.
+            "¿Puedo gastar %s dentro de 2 meses?" to EnMeses(2),
+            "Quiero gastar %s este mes, ¿qué pasa?" to EnMeses(0),
+            "¿Qué pasa si gasto %s en marzo de 2027?" to MesCalendario(2027, 3),
+            "Si gasto %s dentro de 6 meses, ¿cómo quedo?" to EnMeses(6),
+            "¿Me alcanza para %s dentro de 3 meses?" to EnMeses(3),
+            "Simula un gasto de %s para diciembre de 2026" to MesCalendario(2026, 12),
         )
         var n = 0
         for (formato in formatos) {
-            for (plantilla in plantillas) {
+            for ((plantilla, dicho) in plantillas) {
                 val cliente = ClienteFalso { gasto2Meses }
                 val r = orquestador(cliente).consultar(plantilla.format(formato))
                 n++
@@ -268,7 +303,7 @@ class OrquestadorDeConsultaTest {
                 assertFalse("el importe $formato salió en: $enviado", enviado.contains(formato))
                 assertFalse(enviado, enviado.contains('$'))
                 assertFalse(enviado, enviado.contains("5000") || enviado.contains("5,000"))
-                assertEquals(asistente.simularGasto(BigDecimal(5000), EnMeses(2)), r.respuesta)
+                assertEquals(asistente.simularGasto(BigDecimal(5000), dicho), r.respuesta)
             }
         }
         assertEquals(30, n)

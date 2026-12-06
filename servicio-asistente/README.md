@@ -1,6 +1,6 @@
 # Proxy del asistente de chat de FinSana
 
-Etapa 3a de `docs/asistente-chat.md`. **Solo código y pruebas: nada se ha desplegado, no existe ningún proyecto, cuenta ni clave, y nada se ha ejecutado contra Gemini ni Supabase.**
+Etapa 3a de `docs/asistente-chat.md`. **Estado:** una versión anterior se desplegó y se probó en un proyecto desechable (`docs/asistente-chat-etapa4.md` §12). El cambio que agrega `viabilidad_gasto` (2026-12-04) está **solo en el código y las pruebas: no se ha desplegado ni medido con el modelo real** (`docs/asistente-chat.md` §18.6).
 
 Es una función de Supabase (Edge Function) que recibe la pregunta del usuario **ya enmascarada por el teléfono** (los importes son marcadores `{IMPORTE_1}`...), se la pasa a un modelo
 (hoy Gemini, detrás de `ProveedorDeModelo`) y devuelve solo una propuesta `{herramienta, parametros}`. El modelo **no calcula ni redacta**: el teléfono ejecuta la herramienta con sus propios
@@ -23,7 +23,7 @@ datos y redacta con plantillas locales (`nucleo/.../PlantillasDeRespuesta.kt`).
 
 Pregunta de 1 a 500 caracteres, sin caracteres de control, sin más llaves que las de un marcador, y **sin importes**: ni `$`, ni cifras de 3 o más dígitos (salvo años 20xx), ni `5k`,
 ni importes con palabras. Los números de fecha (1 o 2 dígitos, años) pasan. Cuerpo máximo de 4096 caracteres y solo el campo `pregunta`.
-De la respuesta del modelo se acepta únicamente `{herramienta, parametros}` con las tres herramientas de la lista cerrada, parámetros solo como texto y el importe solo como marcador.
+De la respuesta del modelo se acepta únicamente `{herramienta, parametros}` con las cuatro herramientas de la lista cerrada (`resolver_fecha`, `simular_gasto`, `viabilidad_gasto` con importe opcional y `fuera_de_lista`), parámetros solo como texto y el importe solo como marcador.
 El teléfono (`InterpreteDeLlamadaPropuesta.kt`) vuelve a validarla: esta es una defensa adicional, no la única.
 
 ## Respuestas HTTP

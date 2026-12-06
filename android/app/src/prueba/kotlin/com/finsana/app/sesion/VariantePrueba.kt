@@ -3,12 +3,17 @@ package com.finsana.app.sesion
 import android.content.Context
 import com.finsana.app.BuildConfig
 import com.finsana.app.api.ControlAcceso
+import com.finsana.app.api.UsuarioLocal
 import com.finsana.app.asistente.ComplementosAsistente
 import com.finsana.app.cuentas.ComplementosDeCuenta
 import com.finsana.app.cuentas.ControlRestrictivoPrueba
 import com.finsana.app.cuentas.CuentaId
 import com.finsana.app.datos.Almacen
+import com.finsana.app.datos.ConexionSqlite
+import com.finsana.app.datos.MovimientoRepositorioSqlite
+import com.finsana.app.datos.PeriodoRepositorioSqlite
 import com.finsana.app.datos.PosicionPatrimonialRepositorioSqlite
+import com.finsana.app.datos.TransaccionesLocales
 import com.finsana.app.prueba.MensajesPrueba
 import com.finsana.app.prueba.RespuestaHttp
 import com.finsana.app.prueba.SolicitudHttp
@@ -17,6 +22,7 @@ import com.finsana.app.prueba.TransporteUrlConnection
 import com.finsana.app.respaldo.ArchivosAndroid
 import com.finsana.app.sugerencia.UsoDeSugerenciaSqlite
 import com.finsana.app.sugerencia.rutasDeSugerencia
+import com.finsana.finanzas.domain.HistorialDesdeRepositorios
 import java.time.Clock
 
 /**
@@ -53,6 +59,15 @@ object VariantePrueba : VarianteDeCuentas {
                 token = { SesionPrueba.accesoParaElServicio(false) },
                 renovarSesion = { SesionPrueba.accesoParaElServicio(true) != null },
                 posicion = PosicionPatrimonialRepositorioSqlite(almacen),
+                // Viabilidad de un gasto: solo lectura de los meses cerrados de ESTA base, en su propia transacción de lectura.
+                historial = HistorialDesdeRepositorios(
+                    MovimientoRepositorioSqlite(almacen),
+                    PeriodoRepositorioSqlite(almacen),
+                    PosicionPatrimonialRepositorioSqlite(almacen),
+                    UsuarioLocal.ID,
+                    ComplementosAsistente.ZONA_DE_NEGOCIO,
+                    TransaccionesLocales(ConexionSqlite(almacen)),
+                ),
                 reloj = reloj,
                 generacion = { SesionPrueba.controlador.generacion },
             ),

@@ -2,6 +2,10 @@ package com.finsana.finanzas.domain
 
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -10,7 +14,10 @@ import kotlin.test.assertTrue
 
 class ExtractorDeImportesTest {
 
-    private val extractor = ExtractorDeImportes()
+    private fun extractorEn(instante: String) =
+        ExtractorDeImportes(Clock.fixed(Instant.parse(instante), ZoneOffset.UTC), ZoneId.of("America/Mazatlan"))
+
+    private val extractor = extractorEn("2026-12-05T18:00:00Z")
 
     private fun enmascarada(texto: String) = assertIs<ResultadoExtraccion.Enmascarada>(extractor.enmascarar(texto))
     private fun motivo(texto: String) = assertIs<ResultadoExtraccion.Rechazada>(extractor.enmascarar(texto)).motivo
@@ -71,6 +78,119 @@ class ExtractorDeImportesTest {
             assertTrue(r.marcadores.isEmpty(), f)
             assertEquals("¿Puedo gastar algo $f?", r.textoSeguro, f)
         }
+    }
+
+    /** Un año escrito como fecha no es un importe: ni se enmascara ni se calcula como dinero. */
+    private fun seConservaComoFecha(fecha: String) {
+        val solo = enmascarada("¿Puedo viajar $fecha?")
+        assertEquals("¿Puedo viajar $fecha?", solo.textoSeguro)
+        assertTrue(solo.marcadores.isEmpty(), fecha)
+        val conImporte = enmascarada("¿Puedo gastar 5,000 $fecha?")
+        assertEquals("¿Puedo gastar {IMPORTE_1} $fecha?", conImporte.textoSeguro)
+        assertEquals(BigDecimal(5000), conImporte.importeDe("{IMPORTE_1}"))
+    }
+
+    @Test
+    fun `el anio de «en 2027» es una fecha`() = seConservaComoFecha("en 2027")
+
+    @Test
+    fun `el anio de «el año 2027» es una fecha`() = seConservaComoFecha("el año 2027")
+
+    @Test
+    fun `el anio de «marzo del 2027» es una fecha`() = seConservaComoFecha("en marzo del 2027")
+
+    @Test
+    fun `una cifra con forma de anio sin contexto de fecha sigue siendo importe`() {
+        for (escrito in listOf("2027", "\$2027", "\$2,027")) {
+            val r = enmascarada("¿Puedo gastar $escrito este mes?")
+            assertEquals("¿Puedo gastar {IMPORTE_1} este mes?", r.textoSeguro, escrito)
+            assertEquals(BigDecimal(2027), r.importeDe("{IMPORTE_1}"), escrito)
+        }
+    }
+
+    private fun esAnio(e: ExtractorDeImportes, texto: String) {
+        val r = assertIs<ResultadoExtraccion.Enmascarada>(e.enmascarar(texto), texto)
+        assertEquals(texto, r.textoSeguro)
+        assertTrue(r.marcadores.isEmpty(), texto)
+    }
+
+    private fun esImporte(e: ExtractorDeImportes, texto: String, escrito: String, valor: Int) {
+        val r = assertIs<ResultadoExtraccion.Enmascarada>(e.enmascarar(texto), texto)
+        assertEquals(texto.replace(escrito, "{IMPORTE_1}"), r.textoSeguro)
+        assertEquals(BigDecimal(valor), r.importeDe("{IMPORTE_1}"), texto)
+    }
+
+    @Test
+    fun `el anio en curso y hasta cinco mas son fecha`() {
+        for (anio in listOf(2026, 2028, 2031)) {
+            esAnio(extractor, "¿Puedo viajar en $anio?")
+            esAnio(extractor, "¿Puedo viajar el año $anio?")
+            esAnio(extractor, "¿Puedo viajar a finales del año $anio?")
+        }
+        esAnio(extractor, "¿Puedo viajar EN EL AÑO 2027?")
+    }
+
+    @Test
+    fun `un anio fuera de rango sigue siendo importe`() {
+        for (anio in listOf(2000, 2025, 2032, 2099)) {
+            esImporte(extractor, "¿Puedo gastar en $anio?", "$anio", anio)
+            esImporte(extractor, "¿Puedo viajar el año $anio?", "$anio", anio)
+        }
+    }
+
+    @Test
+    fun `el rango sale del reloj y de la zona de negocio`() {
+        // A las 03:00 UTC del 1 de enero, en Mazatlan todavia es 2026.
+        val finDeAnio = extractorEn("2027-01-01T03:00:00Z")
+        esAnio(finDeAnio, "¿Puedo viajar en 2026?")
+        esImporte(finDeAnio, "¿Puedo gastar en 2032?", "2032", 2032)
+        val en2030 = extractorEn("2030-06-15T18:00:00Z")
+        esAnio(en2030, "¿Puedo viajar en 2035?")
+        esImporte(en2030, "¿Puedo gastar en 2027?", "2027", 2027)
+    }
+
+    @Test
+    fun `en 2027 pesos sigue siendo importe`() {
+        esImporte(extractor, "¿Puedo gastar en 2027 pesos?", "2027", 2027)
+        esImporte(extractor, "¿Puedo gastar en 2027 PESOS?", "2027", 2027)
+    }
+
+    @Test
+    fun `en con signo de pesos sigue siendo importe`() = esImporte(extractor, "¿Puedo gastar en \$2027?", "\$2027", 2027)
+
+    @Test
+    fun `en con separador de miles sigue siendo importe`() = esImporte(extractor, "¿Puedo gastar en 2,027?", "2,027", 2027)
+
+    @Test
+    fun `un mes con anio es fecha aunque el anio quede fuera del rango`() {
+        // El rango solo limita el anio SIN mes: aqui el mes deja claro que es una fecha y el resolutor decide si es valida.
+        for (f in listOf("marzo del 2020", "marzo de 2040", "para marzo del 2027")) esAnio(extractor, "¿Puedo viajar $f?")
+    }
+
+    @Test
+    fun `el anio de «en el 2027» es una fecha`() = seConservaComoFecha("en el 2027")
+
+    @Test
+    fun `el anio de «para 2027» es una fecha`() = seConservaComoFecha("para 2027")
+
+    @Test
+    fun `para el 2027 y para el año 2027 son fecha`() {
+        for (f in listOf("para el 2027", "para el año 2027", "PARA 2031", "En El 2026")) esAnio(extractor, "¿Puedo viajar $f?")
+    }
+
+    @Test
+    fun `con en el y para siguen siendo importe fuera de rango o con marcas de dinero`() {
+        for (antes in listOf("en el", "para", "para el")) {
+            esImporte(extractor, "¿Me alcanza $antes 2032?", "2032", 2032)
+            esImporte(extractor, "¿Me alcanza $antes 2025?", "2025", 2025)
+            esImporte(extractor, "¿Me alcanza $antes 2027 pesos?", "2027", 2027)
+            esImporte(extractor, "¿Me alcanza $antes \$2027?", "\$2027", 2027)
+        }
+        esImporte(extractor, "¿Me alcanza para 2,027?", "2,027", 2027)
+        // Tras «el», una cifra con separador ya se rechazaba antes de este cambio («el 2» parece un día): no se envía ni se calcula.
+        for (antes in listOf("en el", "para el")) assertEquals(MotivoRechazoMensaje.FORMATO_NO_RECONOCIDO, motivo("¿Me alcanza $antes 2,027?"), antes)
+        // «el» sin «en» ni «para» delante no basta.
+        esImporte(extractor, "¿Me alcanza el 2027?", "2027", 2027)
     }
 
     @Test

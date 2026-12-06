@@ -1,6 +1,7 @@
 package com.finsana.finanzas.domain
 
 import java.math.BigDecimal
+import java.time.YearMonth
 
 /** Lo que una herramienta puede leer del usuario: solo la posición patrimonial actual, y de solo lectura. */
 fun interface FuenteDePosicionActual {
@@ -9,14 +10,18 @@ fun interface FuenteDePosicionActual {
 }
 
 /**
- * Lo que el modelo puede pedir. **Lista cerrada de la primera versión: solo estas dos herramientas.** No hay lectura de
- * indicadores, saldos, deudas, movimientos ni análisis, y no hay ninguna escritura. Agregar una exige aprobación y
- * actualizar `docs/asistente-chat.md` y la prueba de exposición.
+ * Lo que se puede pedir. **Lista cerrada: resolver una fecha, simular un gasto y evaluar su viabilidad** (la tercera, aprobada
+ * después de la primera versión). La viabilidad lee el historial de meses cerrados, pero solo devuelve agregados proyectados; no
+ * entrega movimientos, deudas ni análisis, y no hay ninguna escritura. Agregar otra exige aprobación y actualizar
+ * `docs/asistente-chat.md` y la prueba de exposición.
  */
 sealed interface SolicitudDeHerramienta {
     data class ResolverFecha(val expresion: ExpresionDeFecha) : SolicitudDeHerramienta
 
     data class SimularGasto(val importe: BigDecimal, val expresion: ExpresionDeFecha) : SolicitudDeHerramienta
+
+    /** @property importe el costo del gasto, o `null` si todavía no se sabe. */
+    data class ViabilidadDeGasto(val importe: BigDecimal?, val expresion: ExpresionDeFecha) : SolicitudDeHerramienta
 }
 
 enum class MotivoHerramientaRechazada(val mensaje: String) {
@@ -29,6 +34,8 @@ sealed interface RespuestaDeHerramienta {
     data class FechaDeterminada(val fecha: FechaResuelta) : RespuestaDeHerramienta
 
     data class GastoSimulado(val simulacion: ResultadoSimulacion) : RespuestaDeHerramienta
+
+    data class ViabilidadEvaluada(val resultado: ResultadoViabilidad) : RespuestaDeHerramienta
 
     /** Nunca un cero inventado: lo que no se puede calcular se rechaza con su motivo. */
     data class Rechazada(
@@ -44,8 +51,11 @@ sealed interface RespuestaDeHerramienta {
 class HerramientasDeLectura(
     private val resolutor: ResolutorDeFechas,
     private val simulador: SimuladorDeGasto,
+    private val historial: FuenteDeHistorial,
     private val posicion: FuenteDePosicionActual,
 ) {
+
+    private val evaluador = EvaluadorDeViabilidad()
 
     fun ejecutar(solicitud: SolicitudDeHerramienta): RespuestaDeHerramienta = when (solicitud) {
         is SolicitudDeHerramienta.ResolverFecha -> when (val r = resolutor.resolver(solicitud.expresion)) {
@@ -54,6 +64,20 @@ class HerramientasDeLectura(
         }
 
         is SolicitudDeHerramienta.SimularGasto -> simular(solicitud)
+
+        is SolicitudDeHerramienta.ViabilidadDeGasto -> viabilidad(solicitud)
+    }
+
+    private fun viabilidad(solicitud: SolicitudDeHerramienta.ViabilidadDeGasto): RespuestaDeHerramienta {
+        if (solicitud.importe != null && solicitud.importe.signum() <= 0) {
+            return RespuestaDeHerramienta.Rechazada(MotivoHerramientaRechazada.IMPORTE_INVALIDO)
+        }
+        val fecha = when (val r = resolutor.resolver(solicitud.expresion)) {
+            is ResultadoFecha.Resuelta -> r.fecha
+            is ResultadoFecha.NoResuelta -> return noResuelta(r)
+        }
+        val datos = historial.leer(YearMonth.from(fecha.hoy))
+        return RespuestaDeHerramienta.ViabilidadEvaluada(evaluador.evaluar(datos, solicitud.importe, fecha))
     }
 
     private fun simular(solicitud: SolicitudDeHerramienta.SimularGasto): RespuestaDeHerramienta {

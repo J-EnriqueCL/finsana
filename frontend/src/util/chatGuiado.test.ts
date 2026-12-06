@@ -6,7 +6,7 @@ import { ApiError } from '../api/http'
 import type { AvisoChat, ResultadoChat, SolicitudGuiada } from '../api/chat'
 import {
   ENTRADA_INICIAL, ETIQUETA_MODO_GUIADO, FORMA_DE_IMPORTE, MAXIMO_DE_ANIO, MAXIMO_DE_MESES, MES_MAXIMO, MES_MINIMO, MINIMO_DE_ANIO, MINIMO_DE_MESES, TEXTOS_GUIADO,
-  consultarGuiado, descripcionDeSolicitud, entero, ofreceModoGuiado, validarEntradaGuiada, validarImporte,
+  conSugerencia, consultarGuiado, descripcionDeSolicitud, entero, entradaParaElCosto, ofreceModoGuiado, validarEntradaGuiada, validarImporte,
 } from './chatGuiado'
 import type { EntradaGuiada } from './chatGuiado'
 
@@ -192,7 +192,7 @@ describe('descripción de la pregunta en la conversación', () => {
 // ---- (5) los textos «usa el modo guiado» llevan a algo real ----------------------------------------------------------------------------------------------------------
 
 describe('los textos que dicen «modo guiado» llevan a un control real', () => {
-  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA']
+  const todos: AvisoChat[] = ['MENSAJE_RECHAZADO', 'CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'SIN_RED', 'SESION', 'SERVICIO_NO_DISPONIBLE', 'RESPUESTA_INVALIDA', 'FALTA_FECHA', 'FUERA_DE_LISTA']
   // se cuentan solo los textos, no los comentarios del código (un comentario puede explicar el modo guiado sin ser un texto de la pantalla)
   const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const menciones = (t: string) => (sinComentarios(t).match(/modo guiado/gi) ?? []).length
@@ -210,7 +210,7 @@ describe('los textos que dicen «modo guiado» llevan a un control real', () => 
   it('exactamente los avisos cuyo texto lo menciona ofrecen el botón (7 menciones en Kotlin, 6 avisos)', () => {
     const enKotlin = menciones(avisosKotlin) + menciones(plantillasKotlin)
     expect(menciones(avisosKotlin), 'AvisosProvisionales: sesión vencida, sin conexión, servicio no disponible y límite de uso').toBe(4)
-    expect(menciones(plantillasKotlin), 'PlantillasDeRespuesta: cuota de consultas, cuota de fallos y respuesta inválida').toBe(3)
+    expect(menciones(plantillasKotlin), 'PlantillasDeRespuesta: cuota de consultas, cuota de fallos y respuesta inválida (la fecha que falta ofrece botones)').toBe(3)
     const remiten = todos.filter((a) => ofreceModoGuiado(a))
     expect(remiten.sort()).toEqual(['CUOTA_CONSULTAS', 'CUOTA_FALLOS', 'RESPUESTA_INVALIDA', 'SERVICIO_NO_DISPONIBLE', 'SESION', 'SIN_RED'])
     // textos de Kotlin que repiten un aviso que ya tiene otro texto: solo puede haber uno (servicioNoDisponible y limiteDeUso)
@@ -260,5 +260,33 @@ describe('consultarGuiado', () => {
       throw new ApiError(500, 'ERROR_INTERNO', 'x')
     })
     expect(r).toMatchObject({ tipo: 'ERROR', codigo: 'ERROR_INTERNO' })
+  })
+})
+
+describe('¿cabe un gasto?', () => {
+  const v = (extra: Partial<EntradaGuiada>) => validarEntradaGuiada(entrada({ opcion: 'VIABILIDAD_GASTO', ...extra }))
+
+  it('el costo es opcional: vacío no se envía; escrito, se valida como al simular', () => {
+    expect(v({ importe: '  ' })).toEqual({ ok: true, solicitud: { opcion: 'VIABILIDAD_GASTO', fecha: { meses: 4 } } })
+    expect(v({ importe: ' 5000.50 ' })).toEqual({ ok: true, solicitud: { opcion: 'VIABILIDAD_GASTO', importe: '5000.50', fecha: { meses: 4 } } })
+    expect(v({ importe: '0' })).toEqual({ ok: false, errores: { importe: TEXTOS_GUIADO.importeCero } })
+    expect(v({ importe: '5,000' })).toEqual({ ok: false, errores: { importe: TEXTOS_GUIADO.importeFormato } })
+  })
+
+  it('la pregunta se describe con o sin costo', () => {
+    expect(descripcionDeSolicitud({ opcion: 'VIABILIDAD_GASTO', fecha: { meses: 1 } })).toBe('¿Cuánto hay disponible dentro de 1 mes?')
+    expect(descripcionDeSolicitud({ opcion: 'VIABILIDAD_GASTO', importe: '5000', fecha: { anio: 2027, mes: 1 } })).toBe('¿Cabe un gasto de 5000 en enero de 2027?')
+  })
+
+  it('indicar el costo conserva el mes ya resuelto, de calendario', () => {
+    const e = { ...entrada({ importe: '' }), ...entradaParaElCosto({ anio: 2027, mes: 1 }) }
+    expect(validarEntradaGuiada({ ...e, importe: '5000' })).toEqual({ ok: true, solicitud: { opcion: 'VIABILIDAD_GASTO', importe: '5000', fecha: { anio: 2027, mes: 1 } } })
+  })
+
+  it('«Otro importe» no saca de «¿Cabe un gasto?»; elegir otra cosa sí', () => {
+    const e = entrada({ opcion: 'VIABILIDAD_GASTO' })
+    expect(conSugerencia(e, { opcion: 'SIMULAR_GASTO', importe: '' })).toMatchObject({ opcion: 'VIABILIDAD_GASTO', importe: '' })
+    expect(conSugerencia(e, { opcion: 'SIMULAR_GASTO', importe: '', modoFecha: 'MESES', meses: '1' }).opcion).toBe('SIMULAR_GASTO')
+    expect(conSugerencia(entrada({ opcion: 'RESOLVER_FECHA' }), { opcion: 'SIMULAR_GASTO', importe: '' }).opcion).toBe('SIMULAR_GASTO')
   })
 })

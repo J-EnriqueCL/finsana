@@ -71,6 +71,8 @@ tabla marcador→importe, y rechaza lo que no pueda enmascarar.
 herramientas que lean indicadores, saldos, deudas, movimientos ni análisis. Agregar otra exige aprobación y actualizar este
 documento y la prueba de exposición.
 
+**Cambio posterior (2026-12-04, aprobado):** se añadió una tercera herramienta, `viabilidad_gasto`, que sí lee el historial (§18).
+
 Reglas:
 - **«2 meses» son meses de calendario contados desde la fecha de negocio de hoy**, no 60 días.
 - **Mes futuro**: la simulación responde con el **efecto del gasto sobre lo líquido**. No proyecta ingresos futuros, ni cierra, ni
@@ -800,3 +802,275 @@ supabase projects delete <ref>                   (al terminar, con permiso expre
 **NO se usan `supabase login` ni `supabase link`** (decisión del usuario, ver el punto 2) ni `supabase functions logs` (no validado en esta versión). La contraseña de la base de datos la fija el usuario; cómo pasársela al CLI en `db push --remote` (la ayuda ofrece `--password`) **no está validado** y debe evitar dejarla en el historial de la terminal.
 
 Condiciones: la ayuda indica que los cambios alojados solo aceptan `--yes` o `SUPABASE_YES` exportado en la terminal; **no se sabe** si es obligatorio en cada cambio o solo sin terminal interactiva. **Decisión: no se permite `--yes` de forma general**; cada cambio alojado lo aprueba el usuario uno a uno, tras `--dry-run` cuando exista. Además: sin descargar nada nuevo, una sola pasada y detenerse al primer resultado inesperado.
+
+## 18. Viabilidad de un gasto: `viabilidad_gasto(fecha, importe opcional)` (2026-12-04; rama `feat/chat-viabilidad`)
+
+**Aprobado por el usuario:** la herramienta; los umbrales de historial (0–2, 3–5, 6–11, 12+, 24+ meses cerrados consecutivos); el veredicto
+(sí / con ajustes / no) y la confianza (baja / media / alta); la reserva de emergencia es **intocable**; la redacción es **solo con
+plantillas en el teléfono** (Gemini solo identifica herramienta y fecha; sin segunda llamada y sin enviar historial). Con menos de 3 meses
+cerrados no hay veredicto. En una segunda ronda aprobó los parámetros y los textos de §18.2 y §18.4, con cuatro cambios: «con ajustes»
+recorta como máximo la mitad del gasto no esencial estimado; texto nuevo para cuando no queda dinero fuera de la reserva; la advertencia
+«Es una estimación…» siempre a la vista; y, con letra grande, el veredicto se lee sin subir.
+
+**Hecho:** proyección, veredicto, confianza, herramienta, intérprete, plantillas, acceso desde el **modo guiado de `prueba`** con petición
+del costo (el mes ya resuelto se retiene solo en memoria) y, **solo en código y pruebas**, la propuesta del proxy para preguntas escritas
+(§18.6). **No hecho:** desplegar el proxy, medir el prompt nuevo con el modelo real y el motor difuso. Sin cambios en cálculos existentes,
+FCL, esquema ni dependencias. Las demás variantes no la ofrecen.
+
+### 18.1 Cómo se calcula
+
+- Meses usados: los CERRADOS consecutivos que terminan en el mes anterior al actual (máximo 24). Abierto o sin cabecera corta la secuencia.
+- Disponible hasta el mes preguntado = líquidos − reserva + lo que falta del mes en curso + (ingresos − gastos − cuotas previstas) de cada
+  mes hasta él. «Lo que falta» = estimado − ya registrado, nunca menor que cero. Los pagos de deuda históricos no se usan.
+- **Sí:** el costo cabe en el disponible prudente. **Con ajustes:** no, pero cabe en el típico más **la mitad** del gasto no esencial
+  estimado hasta ese mes (redondeada hacia abajo al centavo). **No:** ni así.
+- En «Aun recortando la mitad…» la cifra entre paréntesis es esa mitad (el recorte real); en «habría que recortar al menos eso…» es el
+  gasto no esencial estimado completo.
+
+### 18.2 Parámetros (`ParametrosViabilidad`; aprobados el 2026-12-04; académicos, no una escala validada)
+
+| Parámetro | Valor |
+|---|---|
+| Típico | mediana; con 24+ meses, si el mismo mes de dos años se aparta hacia el mismo lado, su promedio |
+| Prudente | cuartil bajo de ingresos y alto del gasto variable; máximo de cada categoría estable; con 12+ incluye el mismo mes de años anteriores |
+| Categoría estable | aparece todos los meses y (máximo − mínimo) ≤ 15 % de su mediana |
+| Recorte posible | como máximo el 50 % del gasto no esencial estimado |
+| Variación (rango entre cuartiles del excedente / mediana de ingresos) | ≤ 0.10 permite confianza alta (con 12+); > 0.25 baja un nivel |
+| Saldo antiguo | más de 45 días baja un nivel |
+| Horizonte | más de 2 meses: confianza baja |
+
+### 18.3 Límites conocidos
+
+- Supone que los saldos declarados ya incluyen lo registrado este mes; los movimientos no actualizan saldos.
+- Se compara el costo con el acumulado al final del mes preguntado, no con el día del pago.
+- No proyecta el fin de una deuda ni pagos de pasivos sin cuota; las compras con tarjeta siguen sin soportarse.
+- Un mes cerrado con captura incompleta distorsiona el resultado.
+- Una pregunta escrita con un mes sin año («en julio») sigue dando «fuera de lista», como en las demás herramientas (§17.19).
+
+### 18.4 Textos y presentación
+
+- Aprobados: los de `PlantillasDeRespuesta` (viabilidad) con los dos cambios pedidos, `SupuestoViabilidad`, la opción «¿Cabe un gasto?»,
+  `TEXTOS_GUIADO` (costo) y la sugerencia del chat.
+- «Es una estimación con tu historial: no es un análisis ni una garantía.» es la segunda línea de toda proyección, nunca va plegada.
+- Al llegar cualquier respuesta, el chat la muestra desde su primera línea (antes iba al final de la página).
+- Si falta el costo, «Indicar el costo» va dentro de la respuesta, antes de la pregunta que lo pide.
+- **Provisional (nuevo, pendiente de aprobación):** la introducción del chat: «Pregunta si un gasto o un plan cabría en un mes, qué pasa
+  si gastas un importe, o qué mes será dentro de unos meses. Es educativo y general: no es asesoría financiera personalizada.»
+- Aprobados y aplicados (2026-12-04): «fuera de lista» pasa a cuatro líneas, con «• Ver si un gasto o un plan cabría en un mes, con tus
+  meses cerrados.» como primer punto; «no pude entender» sugiere el modo guiado «para ver si un gasto cabría, simular un gasto o resolver
+  una fecha». Un aviso admite ahora hasta cuatro líneas.
+
+### 18.5 Comprobado por Claude (datos ficticios)
+
+Pruebas del dominio del asistente en `backend` 146 de 146; Vitest 930 y `typecheck`; JVM `prueba` 397, comercial 435,
+comercialDepuracion 432, debug 105; proxy 204: 178 aprobadas y 26 omitidas; emulador con letra 1.0 y 1.5: `viabilidad-prueba.mjs` 12 de 12,
+`rediseno-ronda2-prueba.mjs` 12 de 12 y `rediseno-fase0-prueba.mjs` 3 de 3. `viabilidad-prueba.mjs` comprueba sin desplazar a mano que el
+titular, la advertencia y, cuando aplica, «Indicar el costo» se leen enteros, y envía la pregunta escrita contra un **proxy simulado**
+(`TransporteFalso`, solo variantes de prueba, respuesta fija).
+Tras aplicar los textos de «fuera de lista» y «no pude entender» se repitieron el dominio del asistente (146 de 146), la JVM `prueba`
+(397) y `viabilidad-prueba.mjs` (12 de 12 con ambas letras). La primera pasada de ese guion, recién arrancado el emulador, falló en el
+primer paso con las dos letras y no se guardó el detalle; al arrancarlo de nuevo pasó completo (causa no confirmada). Los dos textos
+nuevos no se vieron en el emulador.
+**No comprobado:** teléfono real, TalkBack, el modelo real con el prompt nuevo, la función desplegada, historiales de 6 o más meses en el
+emulador (solo en pruebas JVM), la suite completa de `backend` con PostgreSQL, las pruebas del proxy que se omiten sin la pila local, y si
+las estimaciones se parecen a la realidad de ninguna persona.
+**Después (2026-12-04 y 05):** se ejecutaron la suite completa de `backend` (873, 1 omitida) y los guiones restantes del emulador (detalle
+en `ESTADO.md`, «Chat: viabilidad de un gasto»); sobre el teléfono y la función desplegada, ver §18.6. Antes de redactar el PR (2026-12-05)
+se repitieron proxy (178 aprobadas y 26 omitidas), `typecheck`, Vitest 930, dominio del asistente 146/146 y JVM 397/105/435/432.
+
+### 18.6 El proxy propone `viabilidad_gasto` (en código; desplegado una vez como versión 4 y **revertido**)
+
+> **No desplegar este prompt sin medirlo antes con Gemini real.** Fusionar la rama no lo despliega: la función alojada solo cambia con el
+> paso F. Estado al 2026-12-05: `asistente` en la **versión 5**, con el código de `6eb019e` (sin `viabilidad_gasto`).
+
+#### Lo ocurrido con las versiones 4 y 5 (2026-12-04 y 05)
+
+| Cuándo | Qué pasó | Quién lo comprobó |
+|---|---|---|
+| 2026-12-04 | App `prueba` de esta rama instalada en el teléfono (paso C), sin borrar datos | Claude |
+| 2026-12-04 | Primer D y E del titular: «Respaldo listo», pero la copia no estaba en disco; no se sabe por qué | Reportado; la ausencia de la carpeta, Claude |
+| 2026-12-04 | D y E repetidos: CLI 3.4.0, versión 3 (2026-12-02 03:47:17 UTC). Copia en disco; sus 16 `.ts` iguales a `6eb019e` salvo finales de línea; sin `deno.lock` | Claude, con autorización |
+| 2026-12-05 07:17:39 UTC | F: **versión 4** con el código de `f4e84d3`. El CLI rechazó el primer intento sin `--yes` sin cambiar nada | Claude, con autorización (incluido `--yes`) |
+| 2026-12-05, después de F | G: en una pregunta, el chat mostró «El asistente en línea no está disponible por ahora…». Sin reportar cuál, la hora, el código ni el registro; las demás, sin reportar | Reportado |
+| 2026-12-05 07:41:50 UTC | H: se desplegó la copia de E; **versión 5**, ACTIVE | Claude, con autorización (incluido `--yes`) |
+| 2026-12-05 01:03 MST (08:03 UTC) | La pregunta que había fallado, repetida una vez: respondió que enero de 2027 está a 1 mes de calendario | Reportado |
+
+- **La causa del fallo de la versión 4 no está confirmada.** Que la versión 5 respondiera la hace sospechosa, pero no descarta un fallo
+  pasajero. La revisión de sus registros (07:17 a 07:41 UTC) quedó aplazada.
+- **Hipótesis sin comprobar, a partir del código:** `viabilidad_gasto` admite no traer `importe`, pero si el modelo lo envía vacío o sin
+  forma de marcador, el proxy rechaza toda la respuesta (`502 FALLO_DEL_PROVEEDOR`) y la app muestra ese aviso. No se vio qué respondió Gemini.
+- **Antes de volver a desplegar:** medir el prompt nuevo con Gemini real sin desplegar (incluidas preguntas de viabilidad sin importe),
+  corregir lo que salga, y pedir permiso de nuevo.
+- La vuelta atrás desde la copia (H) quedó **probada** en el sentido de que desplegó sin error y el asistente respondió una pregunta
+  (reportado). El CLI no informó que subiera `deno.lock` en F ni en H.
+
+#### Qué cambia en el código
+
+- `propuesta.ts`: cuarta herramienta; `meses` obligatorio e `importe` opcional, solo como marcador. Las fechas de calendario se calculan
+  como en las demás (`fecha-calendario.ts`).
+- `prompt.ts`: describe cuándo usarla («si es posible, si puede, si le alcanza o si cabe un gasto o un plan»), acota `simular_gasto` a
+  «qué pasa o cómo queda su dinero» y explica «el mes que entra» = `"1"`. **El prompt cambió: la medición anterior con Gemini (65 de 65,
+  §17) no vale para este texto.** Efecto buscado pero sin medir: «¿Puedo gastar X…?» debería pasar a viabilidad.
+- Sin migración, sin secretos nuevos y sin cambio de modelo.
+- **La app personal no usa este proxy.** En los APK `debug` y `release` de `com.finsana.app` compilados desde esta rama no hay permiso de
+  internet, ni el cliente del proxy, ni la ruta del chat; sí van las clases del núcleo (incluida la constante `viabilidad_gasto`), sin
+  nada en la app que las llame. El cliente solo está en `src/prueba`.
+- **Orden obligatorio:** primero la app, después el proxy. La app instalada antes de esta rama rechaza `viabilidad_gasto` («No pude
+  entender bien tu pregunta») y esa consulta se descuenta. La app nueva con el proxy anterior sigue funcionando como antes.
+
+#### Orden exacto
+
+1. Comprobaciones en la PC (paso A).
+2. **App:** compilar con la configuración real, comprobar el APK e instalarlo en el teléfono (pasos B y C).
+3. **Proxy:** preparar la terminal, respaldar lo desplegado y desplegar (pasos D, E y F).
+4. Probar desde el teléfono (paso G). Si falla, volver atrás (paso H).
+5. Cerrar (paso I).
+
+#### Pasos de despliegue (ejecutados una vez, ver la tabla de arriba; cada nueva ejecución requiere permiso del titular)
+
+Sin `supabase login` ni `link`; sin `--no-verify-jwt` (`config.toml` mantiene `verify_jwt = true`). Si el CLI pide confirmación, se responde
+a mano; ejecutado por un agente no puede preguntar y exige `--yes`, que requiere autorización expresa. **La carpeta de respaldo de la
+ejecución anterior ya existe** (copia de la versión 3): el paso E se detiene a propósito; no sobrescribirla sin revisarla. El paso F
+**no se ejecuta sin la medición con Gemini real**.
+Todo en PowerShell. **Ante el primer resultado inesperado, detenerse.**
+
+**A. Comprobaciones previas**
+
+```powershell
+$repo = 'C:\Users\jesus\finsana-tramo3'
+git -C $repo branch --show-current          # feat/chat-viabilidad
+git -C $repo status --short                 # sin salida
+Set-Location "$repo\servicio-asistente"
+npm test                                    # 0 fallos
+```
+
+**B. Compilar la app `prueba`** (usa `android/local.properties`; el APK que dejan las pruebas usa una URL ficticia y **no sirve**).
+El `<ref>` del paso D tiene que ser el del mismo proyecto que `supabase.url` en ese archivo (`https://<ref>.supabase.co`); lo comprueba el
+titular sin copiar claves. Pegar el bloque entero, en la ventana del paso A: borra el APK anterior antes de compilar y, si la compilación
+falla, se detiene sin revisar nada y sin dejar un APK viejo que instalar. Debe terminar con «APK listo».
+
+```powershell
+. {
+  $apk = "$repo\android\app\build\outputs\apk\prueba\app-prueba.apk"
+  if (Test-Path $apk) { Remove-Item $apk -Confirm:$false -ErrorAction Stop }
+  Set-Location "$repo\android" -ErrorAction Stop
+  .\compilar.ps1 assemblePrueba
+  if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo: no seguir' }
+  if (-not (Test-Path $apk)) { throw 'La compilacion no dejo el APK: no seguir' }
+  $tmp = Join-Path $env:TEMP ('fs-apk-' + [guid]::NewGuid())
+  Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+  [IO.Compression.ZipFile]::ExtractToDirectory($apk, $tmp)
+  $ficticio = [bool](Get-ChildItem $tmp -Filter *.dex | Select-String -SimpleMatch 'ejemplo.invalid' -List)
+  Remove-Item $tmp -Recurse -Force -Confirm:$false
+  "APK con URL ficticia: $ficticio"
+  if ($ficticio) { Remove-Item $apk -Confirm:$false; throw 'El APK usa la URL ficticia: no instalar' }
+  'APK listo'
+}
+```
+
+**C. Instalar en el teléfono** (conserva los datos; sin desinstalar)
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices                              # anotar la serie del telefono
+$serie = '<serie>'
+& $adb -s $serie install -r --user 0 $apk   # debe decir Success
+```
+
+Si falla por firma o por cualquier otro motivo: detenerse y **no desinstalar**. Después, abrir la app `prueba`: la sesión y los datos
+siguen, el chat vacío menciona «si un gasto o un plan cabría» y «Modo guiado» ofrece «¿Cabe un gasto?».
+
+**De D a I: pegar UN bloque cada vez, en la misma ventana.** Cada bloque va dentro de `. { … }`: PowerShell lo lee entero antes de
+ejecutarlo, así un error detiene el resto del bloque, la petición del token no se traga la línea siguiente y las variables quedan para el
+bloque siguiente. Pegar dos bloques juntos pierde esa protección. Estos pasos no usan `<serie>`. El paso C va antes que F.
+
+**D. Terminal para el proxy.** Sustituir `<ref>` **solo en la línea `$ref`** (los 20 caracteres que aparecen en la dirección del panel,
+`https://supabase.com/dashboard/project/<ref>`; el mismo proyecto que `supabase.url`). El token lo escribe el titular cuando se le pide:
+no va en archivos ni en el chat, y necesita `edge_functions_write` y `edge_functions_read`. El proyecto del plan gratuito puede estar
+pausado por inactividad (§9): si es así, se reactiva antes desde el panel. Debe mostrar la versión 3.4.0 y la función `asistente`.
+
+```powershell
+. {
+  $ref = '<ref>'
+  if ($ref -cnotmatch '^[a-z]{20}$') { throw 'Falta poner el ref del proyecto en $ref' }
+  $repo = 'C:\Users\jesus\finsana-tramo3'
+  $proxy = "$repo\servicio-asistente"
+  $cli = 'C:\Users\jesus\finsana\servicio-asistente\.herramientas\supabase-3.4.0\supabase.exe'
+  $respaldo = 'C:\Users\jesus\finsana-proxy-respaldo'
+  $respaldoListo = $false
+  $env:SUPABASE_HOME = "$proxy\.herramientas\home-supabase"
+  New-Item -ItemType Directory -Force $env:SUPABASE_HOME | Out-Null
+  $env:SUPABASE_ACCESS_TOKEN = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Token de Supabase')).Password
+  & $cli --version
+  & $cli functions list "--remote=$ref"
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo listar las funciones' }
+}
+```
+
+**E. Respaldar lo desplegado.** Debe terminar con «Respaldo listo». La disposición que deja la descarga se comprobó el 2026-12-04
+(`supabase\functions\asistente` y `_compartido`). Además de ese mensaje, comprobar que los archivos están en disco. Si el bloque se detiene,
+no desplegar hasta revisarlo.
+
+```powershell
+. {
+  if (Test-Path $respaldo) { throw 'La carpeta de respaldo ya existe: no se sobrescribe' }
+  New-Item -ItemType Directory -Force "$respaldo\supabase" | Out-Null
+  Copy-Item "$proxy\supabase\config.toml" "$respaldo\supabase\"
+  & $cli functions download asistente "--remote=$ref" --use-api --workdir $respaldo
+  if ($LASTEXITCODE -ne 0) { throw 'La descarga fallo: no desplegar' }
+  Get-ChildItem "$respaldo\supabase\functions" -Recurse -File | Select-Object -ExpandProperty FullName
+  $indice = "$respaldo\supabase\functions\asistente\index.ts"
+  $propuesta = "$respaldo\supabase\functions\_compartido\propuesta.ts"
+  if (-not (Test-Path $indice) -or -not (Test-Path $propuesta)) { throw 'El respaldo no tiene la estructura esperada: no desplegar' }
+  if (Select-String -Path $propuesta -SimpleMatch 'viabilidad_gasto' -Quiet) { throw 'Lo desplegado ya incluye viabilidad_gasto: revisar antes de seguir' }
+  $respaldoListo = $true
+  'Respaldo listo'
+}
+```
+
+**F. Desplegar** (solo con la app nueva ya instalada, paso C)
+
+```powershell
+. {
+  if (-not $respaldoListo) { throw 'No hay respaldo comprobado: no se despliega' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir $proxy
+  if ($LASTEXITCODE -ne 0) { throw 'El despliegue fallo' }
+}
+```
+
+**G. Probar desde el teléfono** (gasta 4 de las 20 consultas del día). Ante el primer resultado inesperado, detenerse.
+
+| Pregunta | Se espera |
+|---|---|
+| «¿es posible viajar a Miami el mes que entra?» | «Disponible estimado hasta…» con «Indicar el costo», o el aviso de que faltan saldos o meses cerrados |
+| «¿Qué pasa si gasto 500 dentro de 2 meses?» | «Si gastas $500.00 en…», o el aviso de que faltan saldos |
+| «¿Qué mes es dentro de 3 meses?» | «Hoy es…» y el mes que corresponde |
+| «¿Cómo está el clima?» | «Solo puedo ayudarte con lo que está en la lista:» con tres puntos; el primero, ver si un gasto cabría |
+
+**H. Volver atrás**, solo si algo falla, con el respaldo:
+
+```powershell
+. {
+  if (-not $respaldoListo) { throw 'No hay respaldo comprobado' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir $respaldo
+  if ($LASTEXITCODE -ne 0) { throw 'La vuelta atras fallo' }
+}
+```
+
+Solo si el respaldo no sirve, desplegar el proxy de `main` anterior a esta rama (puede no ser idéntico a lo que estaba desplegado):
+
+```powershell
+. {
+  git -C $repo worktree add --detach C:\Users\jesus\finsana-proxy-anterior 6eb019e
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la copia anterior' }
+  & $cli functions deploy asistente "--remote=$ref" --use-api --workdir C:\Users\jesus\finsana-proxy-anterior\servicio-asistente
+}
+```
+
+Después, repetir la pregunta de la simulación. La app nueva funciona con el proxy anterior; el modo guiado no depende del proxy.
+
+**I. Cerrar** (siempre, también si algo falló)
+
+```powershell
+Remove-Item Env:SUPABASE_ACCESS_TOKEN
+```

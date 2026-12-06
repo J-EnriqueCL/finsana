@@ -163,4 +163,26 @@ class InterpreteDeLlamadaPropuestaTest {
             assertEquals(true, s is SolicitudDeHerramienta.SimularGasto || s is SolicitudDeHerramienta.ResolverFecha)
         }
     }
+
+    @Test
+    fun `viabilidad_gasto admite el costo como marcador u omitirlo, y nada mas`() {
+        val interprete = InterpreteDeLlamadaPropuesta()
+        val e = ExtractorDeImportes().enmascarar("viajar con 5,000 el mes que entra") as ResultadoExtraccion.Enmascarada
+        fun i(vararg p: Pair<String, String>) = interprete.interpretar(LlamadaPropuesta("viabilidad_gasto", mapOf(*p)), e)
+
+        assertEquals(
+            ResultadoInterpretacion.Valida(SolicitudDeHerramienta.ViabilidadDeGasto(null, ExpresionDeFecha.EnMeses(1))),
+            i("meses" to "1"),
+        )
+        assertEquals(
+            ResultadoInterpretacion.Valida(
+                SolicitudDeHerramienta.ViabilidadDeGasto(java.math.BigDecimal("5000"), ExpresionDeFecha.MesCalendario(2027, 1)),
+            ),
+            i("importe" to "{IMPORTE_1}", "anio" to "2027", "mes" to "1"),
+        )
+        assertEquals(ResultadoInterpretacion.Invalida(MotivoLlamadaInvalida.IMPORTE_NO_ES_MARCADOR), i("importe" to "5000", "meses" to "1"))
+        assertEquals(ResultadoInterpretacion.Invalida(MotivoLlamadaInvalida.MARCADOR_INEXISTENTE), i("importe" to "{IMPORTE_2}", "meses" to "1"))
+        assertEquals(ResultadoInterpretacion.Invalida(MotivoLlamadaInvalida.PARAMETROS_INVALIDOS), i("importe" to "{IMPORTE_1}"))
+        assertEquals(ResultadoInterpretacion.Invalida(MotivoLlamadaInvalida.PARAMETROS_INVALIDOS), i("meses" to "1", "destino" to "x"))
+    }
 }

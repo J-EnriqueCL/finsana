@@ -10,11 +10,21 @@ const valida = (x: unknown) => {
 const invalida = (x: unknown) => assert.equal(normalizarPropuesta(x), null, `se esperaba rechazo: ${JSON.stringify(x)}`)
 const p = (herramienta: unknown, parametros: unknown) => ({ herramienta, parametros })
 
-test('acepta las tres herramientas con parametros bien formados', () => {
+test('viabilidad_gasto: la fecha es obligatoria y el importe opcional, siempre como marcador', () => {
+  assert.deepEqual(valida(p('viabilidad_gasto', { meses: '1' })), p('viabilidad_gasto', { meses: '1' }))
+  assert.deepEqual(valida(p('viabilidad_gasto', { importe: '{IMPORTE_1}', meses: '4' })).parametros, { importe: '{IMPORTE_1}', meses: '4' })
+  invalida(p('viabilidad_gasto', {}))
+  invalida(p('viabilidad_gasto', { importe: '{IMPORTE_1}' }))
+  for (const importe of ['', '5000', '$5000', 'mil', null]) invalida(p('viabilidad_gasto', { importe, meses: '1' }))
+  invalida(p('viabilidad_gasto', { meses: '1', destino: 'Miami' }))
+  invalida(p('viabilidad_gasto', { anio: '2027', mes: '1' }))
+})
+
+test('acepta las demas herramientas con parametros bien formados', () => {
   assert.deepEqual(valida(p('simular_gasto', { importe: '{IMPORTE_1}', meses: '2' })), p('simular_gasto', { importe: '{IMPORTE_1}', meses: '2' }))
   assert.deepEqual(valida(p('resolver_fecha', { meses: '0' })).parametros, { meses: '0' })
   assert.deepEqual(valida(p('fuera_de_lista', {})), p('fuera_de_lista', {}))
-  assert.deepEqual([...HERRAMIENTAS], ['resolver_fecha', 'simular_gasto', 'fuera_de_lista'])
+  assert.deepEqual([...HERRAMIENTAS], ['resolver_fecha', 'simular_gasto', 'viabilidad_gasto', 'fuera_de_lista'])
 })
 
 test('lo que no es un objeto con exactamente herramienta y parametros', () => {
