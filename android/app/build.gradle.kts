@@ -27,7 +27,7 @@ android {
         applicationId = "com.finsana.app"
         minSdk = 26 // java.time (YearMonth, Instant, Clock...) existe desde Android 8.0 (API 26)
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0-personal"
     }
 
