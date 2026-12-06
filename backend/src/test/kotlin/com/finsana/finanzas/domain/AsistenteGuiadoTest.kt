@@ -100,6 +100,7 @@ class AsistenteGuiadoTest {
             setOf(
                 "menu", "responder", "simularGasto", "resolverFecha", "fueraDeLista", "mensajeRechazado", "cuotaAgotada",
                 "respuestaInvalidaDelModelo", "viabilidadDeGasto",
+                "faltaFecha", "entender", "entenderElegida", // solo redacta: pide la fecha que la pregunta no dice
             ),
             publicos,
         )

@@ -107,6 +107,108 @@ class PlantillasDeRespuesta {
         "Puedes usar el modo guiado para ver si un gasto cabría, simular un gasto o resolver una fecha.",
     )
 
+    /** La pregunta no dice para cuándo es ([ReconocedorDeFecha]): la pantalla pone los botones de mes tras esta línea. Texto **provisional**. */
+    fun faltaFecha(): TextoDeRespuesta = conDescargo("¿Para qué mes es?")
+
+    // ---- «Entendí…» (textos en borrador, `docs/asistente-entendi-propuesta.md`) --------------------------------------------------------
+    // Muestra SIEMPRE el importe y el mes: si uno no existe, lo dice.
+
+    fun origenDelMes(dicha: FechaReconocida, hoy: YearMonth): String = when (dicha.forma) {
+        FormaDeFecha.CANTIDAD_DE_MESES -> "Mes: escribiste «${dicha.fragmento}»; contado desde ${FormatoMexicano.mes(hoy)}."
+        FormaDeFecha.ESTE_MES, FormaDeFecha.MES_SIGUIENTE, FormaDeFecha.MES_Y_ANIO -> "Mes: escribiste «${dicha.fragmento}»."
+    }
+
+    fun mesElegido(): String = "Mes: lo elegiste tú."
+
+    fun entendido(
+        solicitud: SolicitudDeHerramienta,
+        mes: YearMonth,
+        origen: String?,
+        respuesta: TextoDeRespuesta,
+        extraccion: ResultadoExtraccion.Enmascarada?,
+        dichas: List<FechaReconocida>,
+    ): Entendido {
+        val nombre = FormatoMexicano.mes(mes)
+        val importe = importeDe(solicitud)
+        val frase = when (solicitud) {
+            is SolicitudDeHerramienta.ViabilidadDeGasto -> solicitud.importe
+                ?.let { "Entendí: ver si cabe un gasto de ${FormatoMexicano.pesos(it)} en $nombre." }
+                ?: "Entendí: ver cuánto hay disponible para un gasto en $nombre. Importe: no lo indicaste."
+            is SolicitudDeHerramienta.SimularGasto -> "Entendí: simular un gasto de ${FormatoMexicano.pesos(solicitud.importe)} en $nombre."
+            is SolicitudDeHerramienta.ResolverFecha -> when (val e = solicitud.expresion) {
+                is ExpresionDeFecha.EnMeses -> "Entendí: saber qué mes es ${dentroDe(e.meses)}: $nombre. Importe: ninguno."
+                is ExpresionDeFecha.MesCalendario -> "Entendí: revisar la fecha $nombre. Importe: ninguno."
+            }
+        }
+        val lineas = listOfNotNull(frase, origen) + detalles(importe, extraccion, dichas)
+        return Entendido(opcionDe(solicitud), importe, mes, lineas, lugarDelBloque(respuesta))
+    }
+
+    fun entendidoSinMes(
+        solicitud: SolicitudDeHerramienta,
+        hoy: YearMonth,
+        variosMeses: Boolean,
+        extraccion: ResultadoExtraccion.Enmascarada,
+        dichas: List<FechaReconocida>,
+    ): Entendido {
+        val importe = importeDe(solicitud)
+        val accion = when (solicitud) {
+            is SolicitudDeHerramienta.ViabilidadDeGasto -> importe
+                ?.let { "ver si cabe un gasto de ${FormatoMexicano.pesos(it)}." }
+                ?: "ver cuánto hay disponible para un gasto. Importe: no lo indicaste."
+            is SolicitudDeHerramienta.SimularGasto -> "simular un gasto de ${FormatoMexicano.pesos(solicitud.importe)}."
+            is SolicitudDeHerramienta.ResolverFecha -> "saber qué mes es. Importe: ninguno."
+        }
+        val lineas = listOfNotNull(
+            "Entendí: $accion Mes: falta. Elegirlo no gasta otra consulta.",
+            "Tu pregunta menciona más de un mes.".takeIf { variosMeses },
+        ) + detalles(importe, extraccion, dichas)
+        val opciones = listOf("Este mes", "El mes que entra", "En 2 meses").mapIndexed { i, rotulo ->
+            val mes = hoy.plusMonths(i.toLong())
+            OpcionDeMes("$rotulo · ${FormatoMexicano.mes(mes)}", mes)
+        }
+        return Entendido(opcionDe(solicitud), importe, null, lineas, 1, opciones)
+    }
+
+    /** Importes de más o sin usar, y cómo indicar dinero cuando un número se leyó como año. */
+    private fun detalles(importe: BigDecimal?, extraccion: ResultadoExtraccion.Enmascarada?, dichas: List<FechaReconocida>): List<String> {
+        if (extraccion == null) return emptyList()
+        val cuantos = extraccion.marcadores.size
+        val sobreImportes = when {
+            importe != null && cuantos > 1 -> "Tu pregunta tenía $cuantos importes; usé ${FormatoMexicano.pesos(importe)}."
+            importe == null && cuantos == 1 -> "Escribiste un importe que no usé."
+            importe == null && cuantos > 1 -> "Escribiste importes que no usé."
+            else -> null
+        }
+        val sinFechas = dichas.fold(extraccion.textoSeguro) { texto, f -> texto.replace(f.fragmento, " ") }
+        return listOfNotNull(sobreImportes, AYUDA_DINERO.takeIf { ANIO_SUELTO.containsMatchIn(sinFechas) })
+    }
+
+    /** Tras cuántas líneas va el bloque: sin separar el veredicto de su advertencia, ni la pregunta del costo de su botón. */
+    private fun lugarDelBloque(r: TextoDeRespuesta): Int = when {
+        r.pideCosto != null -> r.lineas.indexOfFirst { it.startsWith("¿") } + 1
+        r.lineas.getOrNull(1) == ADVERTENCIA_ESTIMACION -> 2
+        else -> 1
+    }
+
+    private fun dentroDe(meses: Int): String = when (meses) {
+        0 -> "este mes"
+        1 -> "dentro de 1 mes"
+        else -> "dentro de $meses meses"
+    }
+
+    private fun importeDe(solicitud: SolicitudDeHerramienta): BigDecimal? = when (solicitud) {
+        is SolicitudDeHerramienta.ResolverFecha -> null
+        is SolicitudDeHerramienta.SimularGasto -> solicitud.importe
+        is SolicitudDeHerramienta.ViabilidadDeGasto -> solicitud.importe
+    }
+
+    private fun opcionDe(solicitud: SolicitudDeHerramienta): OpcionDeMenu = when (solicitud) {
+        is SolicitudDeHerramienta.ResolverFecha -> OpcionDeMenu.RESOLVER_FECHA
+        is SolicitudDeHerramienta.SimularGasto -> OpcionDeMenu.SIMULAR_GASTO
+        is SolicitudDeHerramienta.ViabilidadDeGasto -> OpcionDeMenu.VIABILIDAD_GASTO
+    }
+
     private fun fecha(f: FechaResuelta): TextoDeRespuesta {
         val dist = when (f.mesesDesdeHoy) {
             0 -> "El mes que preguntas es este mes: ${FormatoMexicano.mes(f.mes)}."
@@ -229,7 +331,7 @@ class PlantillasDeRespuesta {
         lineas += "Confianza ${r.confianza.name.lowercase(Locale.ROOT)}: ${r.mesesUsados} meses cerrados seguidos, de " +
             "${FormatoMexicano.mes(r.desde)} a ${FormatoMexicano.mes(r.hasta)}$motivos. Saldos del ${FormatoMexicano.fecha(r.saldoDesde)}."
         // Segunda línea, junto al titular: la advertencia se lee sin desplazarse y nunca va en una parte plegada.
-        lineas.add(1, "Es una estimación con tu historial: no es un análisis ni una garantía.")
+        lineas.add(1, ADVERTENCIA_ESTIMACION)
         return TextoDeRespuesta(lineas, r.supuestos.map { it.mensaje }, DESCARGO, pideCosto = if (importe == null) r.fecha.mes else null)
     }
 
@@ -262,6 +364,13 @@ class PlantillasDeRespuesta {
     private fun conDescargo(vararg lineas: String) = TextoDeRespuesta(lineas.toList(), emptyList(), DESCARGO)
 
     companion object {
+        const val ADVERTENCIA_ESTIMACION = "Es una estimación con tu historial: no es un análisis ni una garantía."
+
+        const val AYUDA_DINERO =
+            "Para indicar dinero, escribe «pesos» o \$ (por ejemplo, «2027 pesos» o «\$2027»); sin eso, un número como 2027 puede leerse como año."
+
+        private val ANIO_SUELTO = Regex("""\b20\d{2}\b""")
+
         const val DESCARGO = "Información educativa y general; no es asesoría financiera personalizada."
     }
 }
