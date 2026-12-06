@@ -102,10 +102,19 @@ export async function estado() {
   return Object.fromEntries(t.split(/\r?\n/).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
 }
 
+/** NO abre el acceso hasta que consta en el registro que el transporte simulado quedó instalado: en un arranque en frío una espera fija no basta y el acceso se
+ * abriría antes, con el transporte real. Sin esa línea el guion falla antes de escribir ninguna credencial. */
 export async function prepararTransporteSimulado() {
   adb('shell', 'am', 'force-stop', PAQ)
   adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.cuentas.autopruebas.AutopruebasCuentasActivity`, '--es', 'modo', 'transporte-falso')
-  await dormir(2500)
+  let instalado = false
+  for (let i = 0; i < 60 && !instalado; i++) {
+    await dormir(500)
+    let pid = ''
+    try { pid = adb('shell', 'pidof', PAQ).split(/\s+/)[0] } catch { /* aún no hay proceso */ }
+    if (pid) instalado = adb('logcat', '-d', `--pid=${pid}`, '-s', 'FinSanaCuentas').includes('Transporte de Supabase simulado instalado')
+  }
+  afirmar(instalado, 'no consta que se instalara el transporte simulado')
   adb('shell', 'am', 'start', '-n', `${PAQ}/com.finsana.app.prueba.AccesoPruebaActivity`)
   await esperarNativo((_x, t) => t.includes('Versión de prueba'), 'la pantalla de acceso')
 }
